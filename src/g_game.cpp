@@ -1088,7 +1088,7 @@ bool G_Responder (event_t *ev)
 	if (gameaction == ga_nothing &&
 		(demoplayback || gamestate == GS_DEMOSCREEN || gamestate == GS_TITLELEVEL))
 	{
-		const char *cmd = Bindings.GetBind (ev->data1);
+		const char *cmd = Bindings.GetBind (ev->data1).GetChars();
 
 		if (ev->type == EV_KeyDown)
 		{

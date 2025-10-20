@@ -31,6 +31,7 @@
 #include "c_cvars.h"
 #include "cmdlib.h"
 #include "printf.h"
+#include "zstring.h"
 
 // MACROS ------------------------------------------------------------------
 
@@ -48,7 +49,7 @@ struct FProduction
 
 struct FStringProd : public FProduction
 {
-	char Value[1];
+	FString Value;
 };
 
 struct FDoubleProd : public FProduction
@@ -73,8 +74,7 @@ bool IsFloat (const char *str);
 
 static FProduction *ParseExpression (FCommandLine &argv, int &parsept, bool nostring = false);
 static const char *CIsNum (const char *str);
-static FStringProd *NewStringProd (const char *str);
-static FStringProd *NewStringProd (size_t len);
+static FStringProd *NewStringProd (const FString& str);
 static FDoubleProd *NewDoubleProd (double val);
 static FStringProd *DoubleToString (FProduction *prod);
 static FDoubleProd *StringToDouble (FProduction *prod);
@@ -294,39 +294,24 @@ static const char *CIsNum (const char *str)
 //
 //==========================================================================
 
-static FStringProd *NewStringProd (const char *str)
+static FStringProd* NewStringProd(const FString& str)
 {
+	FStringProd* prod = new FStringProd;
+	prod->Value = str;
+	prod->Type = PROD_String;
 	if(str[0] == '$' && str[1] != '\0')
 	{
-		FBaseCVar *var = FindCVar (str, NULL);
+		FBaseCVar *var = FindCVar (str.GetChars(), NULL);
 		if (var == NULL)
 		{
-			str = str + 1;
-			Printf ("Unknown variable %s\n", str);
+			Printf ("Unknown variable %s\n", str.GetChars() + 1);
 		}
 		else
 		{
-			str = var->GetGenericRep(CVAR_String).String;
+			prod->Value = var->GetGenericRep(CVAR_String).String;
 		}
 
 	}
-	FStringProd *prod = (FStringProd *)M_Malloc (sizeof(FStringProd)+strlen(str));
-	prod->Type = PROD_String;
-	strcpy (prod->Value, str);
-	return prod;
-}
-
-//==========================================================================
-//
-// NewStringProd (from a length)
-//
-//==========================================================================
-
-static FStringProd *NewStringProd (size_t len)
-{
-	FStringProd *prod = (FStringProd *)M_Malloc (sizeof(FStringProd)+len);
-	prod->Type = PROD_String;
-	prod->Value[0] = 0;
 	return prod;
 }
 
@@ -371,7 +356,7 @@ static FDoubleProd *StringToDouble (FProduction *prod)
 {
 	FDoubleProd *newprod;
 
-	newprod = NewDoubleProd (atof (static_cast<FStringProd *>(prod)->Value));
+	newprod = NewDoubleProd (static_cast<FStringProd *>(prod)->Value.ToDouble());
 	M_Free (prod);
 	return newprod;
 }
@@ -456,13 +441,9 @@ FProduction *ProdAddDbl (FDoubleProd *prod1, FDoubleProd *prod2)
 //
 //==========================================================================
 
-FProduction *ProdAddStr (FStringProd *prod1, FStringProd *prod2)
+FProduction* ProdAddStr (FStringProd* prod1, FStringProd*prod2)
 {
-	size_t len = strlen (prod1->Value) + strlen (prod2->Value) + 1;
-	FStringProd *prod = NewStringProd (len);
-	strcpy (prod->Value, prod1->Value);
-	strcat (prod->Value, prod2->Value);
-	return prod;
+	return NewStringProd(prod1->Value + prod2->Value);
 }
 
 //==========================================================================
@@ -594,7 +575,7 @@ FProduction *ProdNeqDbl (FDoubleProd *prod1, FDoubleProd *prod2)
 
 FProduction *ProdLTStr (FStringProd *prod1, FStringProd *prod2)
 {
-	return NewDoubleProd (stricmp (prod1->Value, prod2->Value) < 0);
+	return NewDoubleProd (stricmp (prod1->Value.GetChars(), prod2->Value.GetChars()) < 0);
 }
 
 //==========================================================================
@@ -605,7 +586,7 @@ FProduction *ProdLTStr (FStringProd *prod1, FStringProd *prod2)
 
 FProduction *ProdLTEStr (FStringProd *prod1, FStringProd *prod2)
 {
-	return NewDoubleProd (stricmp (prod1->Value, prod2->Value) <= 0);
+	return NewDoubleProd (stricmp (prod1->Value.GetChars(), prod2->Value.GetChars()) <= 0);
 }
 
 //==========================================================================
@@ -616,7 +597,7 @@ FProduction *ProdLTEStr (FStringProd *prod1, FStringProd *prod2)
 
 FProduction *ProdGTStr (FStringProd *prod1, FStringProd *prod2)
 {
-	return NewDoubleProd (stricmp (prod1->Value, prod2->Value) > 0);
+	return NewDoubleProd (stricmp (prod1->Value.GetChars(), prod2->Value.GetChars()) > 0);
 }
 
 //==========================================================================
@@ -627,7 +608,7 @@ FProduction *ProdGTStr (FStringProd *prod1, FStringProd *prod2)
 
 FProduction *ProdGTEStr (FStringProd *prod1, FStringProd *prod2)
 {
-	return NewDoubleProd (stricmp (prod1->Value, prod2->Value) >= 0);
+	return NewDoubleProd (stricmp (prod1->Value.GetChars(), prod2->Value.GetChars()) >= 0);
 }
 
 //==========================================================================
@@ -638,7 +619,7 @@ FProduction *ProdGTEStr (FStringProd *prod1, FStringProd *prod2)
 
 FProduction *ProdEqStr (FStringProd *prod1, FStringProd *prod2)
 {
-	return NewDoubleProd (stricmp (prod1->Value, prod2->Value) == 0);
+	return NewDoubleProd (stricmp (prod1->Value.GetChars(), prod2->Value.GetChars()) == 0);
 }
 
 //==========================================================================
@@ -649,7 +630,7 @@ FProduction *ProdEqStr (FStringProd *prod1, FStringProd *prod2)
 
 FProduction *ProdNeqStr (FStringProd *prod1, FStringProd *prod2)
 {
-	return NewDoubleProd (stricmp (prod1->Value, prod2->Value) != 0);
+	return NewDoubleProd (stricmp (prod1->Value.GetChars(), prod2->Value.GetChars()) != 0);
 }
 
 //==========================================================================
@@ -829,7 +810,7 @@ CCMD (eval)
 					}
 					else
 					{
-						val.String = static_cast<FStringProd *>(prod)->Value;
+						val.String = static_cast<FStringProd *>(prod)->Value.GetChars();
 						var->SetGenericRep (val, CVAR_String);
 					}
 				}
@@ -842,7 +823,7 @@ CCMD (eval)
 				}
 				else
 				{
-					Printf ("%s\n", static_cast<FStringProd *>(prod)->Value);
+					Printf ("%s\n", static_cast<FStringProd *>(prod)->Value.GetChars());
 				}
 			}
 			M_Free (prod);
@@ -881,7 +862,7 @@ CCMD (numeval)
 					}
 					else
 					{
-						val.String = static_cast<FStringProd *>(prod)->Value;
+						val.String = static_cast<FStringProd *>(prod)->Value.GetChars();
 						var->SetGenericRep (val, CVAR_String);
 					}
 				}
@@ -894,7 +875,7 @@ CCMD (numeval)
 				}
 				else
 				{
-					Printf ("%s\n", static_cast<FStringProd *>(prod)->Value);
+					Printf ("%s\n", static_cast<FStringProd *>(prod)->Value.GetChars());
 				}
 			}
 			M_Free (prod);

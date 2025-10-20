@@ -415,14 +415,14 @@ void FSoundFontManager::CollectSoundfonts()
 
 	if (GameConfig != NULL && GameConfig->SetSection ("SoundfontSearch.Directories"))
 	{
-		const char *key;
-		const char *value;
+		FString key;
+		FString value;
 
 		while (GameConfig->NextInSection (key, value))
 		{
-			if (stricmp (key, "Path") == 0)
+			if (key == FConfigFile::Tokens::path)
 			{
-				SF_LOG("d", value);
+				SF_LOG("d", value.GetChars());
 
 				FileSys::FileList list;
 

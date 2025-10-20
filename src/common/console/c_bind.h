@@ -42,20 +42,20 @@ class FKeyBindings
 	FString BackupBinds[NUM_KEYS];
 
 public:
-	void PerformBind(FCommandLine &argv, const char *msg);
+	void PerformBind(FCommandLine &argv, const FString& msg);
 	bool DoKey(event_t *ev);
-	void ArchiveBindings(FConfigFile *F, const char *matchcmd = NULL);
-	int  GetKeysForCommand (const char *cmd, int *first, int *second);
-	TArray<int> GetKeysForCommand (const char *cmd);
-	void UnbindACommand (const char *str);
+	void ArchiveBindings(FConfigFile* F, const FString matchcmd = "");
+	int  GetKeysForCommand (const FString& cmd, int* first, int* second);
+	TArray<int> GetKeysForCommand (const FString& cmd);
+	void UnbindACommand (const FString& str);
 	void UnbindAll (const TArray<int> *filter = nullptr);
-	void UnbindKey(const char *key);
-	void DoBind (const char *key, const char *bind);
+	void UnbindKey(const FString& key);
+	void DoBind (const FString& key, const FString& bind);
 	void DoBindsBackup();
 	void RestoreBindsBackup();
-	void DefaultBind(const char *keyname, const char *cmd);
+	void DefaultBind(const FString& keyname, const FString& cmd);
 
-	void SetBind(unsigned int key, const char *bind, bool override = true)
+	void SetBind(unsigned int key, const FString& bind, bool override = true)
 	{
 		if (!override && Binds[key].IsNotEmpty()) return;
 		if (key < NUM_KEYS) Binds[key] = bind;
@@ -66,17 +66,12 @@ public:
 		return Binds[index];
 	}
 
-	const char *GetBind(unsigned int index) const
+	FString GetBind(unsigned int index) const
 	{
-		if (index < NUM_KEYS)
-		{
-			auto c = Binds[index].GetChars();
-			if (*c) return c;
-		}
-		return NULL;
+		return (index < NUM_KEYS)? Binds[index]: "";
 	}
 
-	const char *GetBind(const char *key);
+	FString GetBind(const char *key);
 };
 
 extern FKeyBindings Bindings;
@@ -91,7 +86,7 @@ void C_TickQueuedInputs();
 void C_SetDefaultBindings (const TArray<int> *filter = nullptr);
 void C_UnbindAll (const TArray<int> *filter = nullptr);
 
-extern const char *KeyNames[];
+extern const FString KeyNames[];
 
 struct FKeyAction
 {

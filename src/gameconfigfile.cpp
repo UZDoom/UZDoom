@@ -198,10 +198,9 @@ FGameConfigFile::FGameConfigFile ()
 	EngineLastRunVer = 0;
 	if (SetSection ("LastRun"))
 	{
-		const char *lastver = GetValueForKey ("Version");
-		if (lastver != NULL)
+		if (auto lastver = GetValueForKey("Version"); !lastver.IsEmpty())
 		{
-			EngineLastRunVer = atof(lastver);
+			EngineLastRunVer = lastver.ToDouble();
 		}
 	}
 
@@ -417,8 +416,8 @@ void FGameConfigFile::DoGlobalSetup ()
 	}
 	if (SetSection ("LastRun"))
 	{
-		const char *lastRelease = GetValueForKey ("Release");
-		i_is_new_release = !lastRelease || strcmp(VERSIONSTR, lastRelease) != 0;
+		const FString& lastRelease = GetValueForKey ("Release");
+		i_is_new_release = lastRelease.IsEmpty() || lastRelease.Compare(VERSIONSTR) != 0;
 
 		FBaseCVar *var;
 		if (EngineLastRunVer < 207)
@@ -776,14 +775,16 @@ void FGameConfigFile::DoGlobalSetup ()
 
 void FGameConfigFile::DoGameSetup(FString section)
 {
-	const char *key;
-	const char *value;
+	FString key;
+	FString value;
 
 	GameLastRunVer = 0;
 	if (SetSection (section + ".LastRun"))
 	{
-		const char *lastver = GetValueForKey ("Version");
-		if (lastver != NULL) GameLastRunVer = atof(lastver);
+		if (auto lastver = GetValueForKey("Version"); lastver.IsNotEmpty())
+		{
+			GameLastRunVer = lastver.ToDouble();
+		}
 	}
 
 	if (SetSection (section + ".UnknownConsoleVariables"))
@@ -825,17 +826,17 @@ void FGameConfigFile::DoGameSetup(FString section)
 
 	if (SetSection (section + ".ConsoleAliases"))
 	{
-		const char *name = NULL;
+		FString name;
 		while (NextInSection (key, value))
 		{
-			if (stricmp (key, "Name") == 0)
+			if (key == FConfigFile::Tokens::name)
 			{
 				name = value;
 			}
-			else if (stricmp (key, "Command") == 0 && name != NULL)
+			else if (key == FConfigFile::Tokens::command && !name.IsEmpty())
 			{
-				C_SetAlias (name, value);
-				name = NULL;
+				C_SetAlias (name.GetChars(), value.GetChars());
+				name = FConfigFile::Tokens::empty;
 			}
 		}
 	}
@@ -856,7 +857,8 @@ void FGameConfigFile::DoKeySetup(FString section)
 		{ ".DoubleBindings", &DoubleBindings },
 		{ ".AutomapBindings", &AutomapBindings }
 	};
-	const char *key, *value;
+	FString key;
+	FString value;
 
 	C_SetDefaultBindings ();
 
@@ -937,19 +939,20 @@ void FGameConfigFile::DoModSetup(FString section)
 // to newly-created cvars that were not already defined.
 void FGameConfigFile::ReadCVars(uint32_t flags)
 {
-	const char *key, *value;
+	FString key;
+	FString value;
 	FBaseCVar *cvar;
 	UCVarValue val;
 
 	flags |= CVAR_ARCHIVE|CVAR_UNSETTABLE|CVAR_AUTO;
 	while (NextInSection (key, value))
 	{
-		cvar = FindCVar (key, NULL);
+		cvar = FindCVar (key.GetChars(), NULL);
 		if (cvar == NULL)
 		{
-			cvar = new FStringCVar (key, NULL, flags);
+			cvar = new FStringCVar (key.GetChars(), NULL, flags);
 		}
-		val.String = const_cast<char *>(value);
+		val.String = const_cast<char *>(value.GetChars());
 		cvar->SetGenericRep (val, CVAR_String);
 	}
 }
@@ -1079,8 +1082,8 @@ void FGameConfigFile::CreateStandardAutoExec(const char *section, bool start)
 void FGameConfigFile::AddAutoexec (FArgs *list, const char *game)
 {
 	char section[64];
-	const char *key;
-	const char *value;
+	FString key;
+	FString value;
 
 	mysnprintf (section, countof(section), "%s.AutoExec", game);
 
@@ -1092,12 +1095,12 @@ void FGameConfigFile::AddAutoexec (FArgs *list, const char *game)
 	{
 		while (NextInSection (key, value))
 		{
-			if (stricmp (key, "Path") == 0 && *value != '\0')
+			if (key == Tokens::path && !value[0] != '\0')
 			{
-				FString expanded_path = ExpandEnvVars(value);
+				FString expanded_path = ExpandEnvVars(value.GetChars());
 				if (FileExists(expanded_path))
 				{
-					list->AppendRawArg(ExpandEnvVars(value));
+					list->AppendRawArg(ExpandEnvVars(value.GetChars()));
 				}
 			}
 		}

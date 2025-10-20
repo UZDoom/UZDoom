@@ -474,26 +474,26 @@ int FIWadManager::CheckIWADInfo(const char* fn)
 
 void FIWadManager::CollectSearchPaths()
 {
-	if (GameConfig->SetSection("IWADSearch.Directories"))
+	if (GameConfig->SetSection(FConfigFile::Tokens::iwad_search_directories))
 	{
-		const char *key;
-		const char *value;
+		FString key;
+		FString value;
 
 		while (GameConfig->NextInSection(key, value))
 		{
-			if (stricmp(key, "Path") == 0)
+			if (key == FConfigFile::Tokens::path)
 			{
-				FString nice = NicePath(value);
+				FString nice = NicePath(value.GetChars());
 				if (nice.Len() > 0) mSearchPaths.Push(nice);
 			}
-			else if (stricmp(key, "RecursivePath") == 0)
+			else if (key == FConfigFile::Tokens::recursive_path)
 			{
-				FString nice = NicePath(value);
+				FString nice = NicePath(value.GetChars());
 				if (nice.Len() > 0) mRecursiveSearchPaths.Push(nice);
 			}
-			else if (stricmp(key, "PathList") == 0)
+			else if (key == FConfigFile::Tokens::pathlist)
 			{
-				FString nice = NicePath(value);
+				FString nice = NicePath(value.GetChars());
 				if (nice.Len() > 0)
 				{
 					TArray<FString> niceList = nice.Split(PATH_LIST_SEPARATOR);
