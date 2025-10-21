@@ -195,7 +195,7 @@ void D_AddConfigFiles(std::vector<FileSys::ResourceName>& wadfiles, const char* 
 
 		while (config->NextInSection(key, value))
 		{
-			if (key == FConfigFile::Tokens::path)
+			if (key.IsEqualNoCase(FConfigFile::Tokens::path))
 			{
 				// D_AddWildFile resets config's position, so remember it
 				config->GetPosition(pos);
@@ -273,7 +273,7 @@ const char* _BaseFileSearch(FString prefix, const char*file, const char* ext, bo
 
 		while (config->NextInSection(key, value))
 		{
-			if (key == FConfigFile::Tokens::path)
+			if (key.IsEqualNoCase(FConfigFile::Tokens::path))
 			{
 				FString dir;
 
@@ -288,7 +288,7 @@ const char* _BaseFileSearch(FString prefix, const char*file, const char* ext, bo
 					}
 				}
 			}
-			else if (key == FConfigFile::Tokens::recursive_path)
+			else if (key.IsEqualNoCase(FConfigFile::Tokens::recursive_path))
 			{
 				FString dir = prefix / NicePath(value.GetChars());
 				DEBUG_LOG("%s", dir.GetChars());

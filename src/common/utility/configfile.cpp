@@ -378,7 +378,7 @@ void FConfigFile::ClearKey(const FString& key)
 	}
 	FConfigEntry **prober = &CurrentSection->RootEntry, *probe = *prober;
 
-	while (probe != NULL && (probe->Key != key))
+	while (probe != NULL && (!probe->Key.IsEqualNoCase((key))))
 	{
 		prober = &probe->Next;
 		probe = *prober;
@@ -553,7 +553,7 @@ FConfigFile::FConfigEntry *FConfigFile::FindEntry (
 {
 	FConfigEntry *probe = section->RootEntry;
 
-	while (probe != NULL && (probe->Key != key))
+	while (probe != NULL && (!probe->Key.IsEqualNoCase(key)))
 	{
 		probe = probe->Next;
 	}

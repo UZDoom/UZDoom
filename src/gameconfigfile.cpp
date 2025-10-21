@@ -829,11 +829,11 @@ void FGameConfigFile::DoGameSetup(FString section)
 		FString name;
 		while (NextInSection (key, value))
 		{
-			if (key == FConfigFile::Tokens::name)
+			if (key.IsEqualNoCase(FConfigFile::Tokens::name))
 			{
 				name = value;
 			}
-			else if (key == FConfigFile::Tokens::command && !name.IsEmpty())
+			else if (key.IsEqualNoCase(FConfigFile::Tokens::command) && !name.IsEmpty())
 			{
 				C_SetAlias (name.GetChars(), value.GetChars());
 				name = FConfigFile::Tokens::empty;
@@ -1095,7 +1095,7 @@ void FGameConfigFile::AddAutoexec (FArgs *list, const char *game)
 	{
 		while (NextInSection (key, value))
 		{
-			if (key == Tokens::path && !value[0] != '\0')
+			if (key.IsEqualNoCase(Tokens::path) && !value[0] != '\0')
 			{
 				FString expanded_path = ExpandEnvVars(value.GetChars());
 				if (FileExists(expanded_path))

@@ -420,7 +420,7 @@ void FSoundFontManager::CollectSoundfonts()
 
 		while (GameConfig->NextInSection (key, value))
 		{
-			if (key == FConfigFile::Tokens::path)
+			if (key.IsEqualNoCase(FConfigFile::Tokens::path))
 			{
 				SF_LOG("d", value.GetChars());
 
