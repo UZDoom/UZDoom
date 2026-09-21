@@ -35,12 +35,15 @@
 #include "dikeys.h"
 #include "engineerrors.h"
 #include "i_input.h"
+#include "g_input.h"
 #include "i_interface.h"
 #include "keydef.h"
 #include "m_haptics.h"
 #include "m_joy.h"
+#include "printf.h"
 #include "tarray.h"
 #include "utf8.h"
+#include "v_draw.h"
 #include "v_video.h"
 #include "version.h"
 
@@ -242,14 +245,6 @@ static void I_CheckGUICapture ()
 		{
 			buttonMap.ResetButtonStates();
 		}
-	}
-
-	if (SDL_Window *win = I_GetSDLWindow())
-	{
-		if (GUICapture && !SDL_TextInputActive(win))
-			SDL_StartTextInput(win);
-		else if (!GUICapture && SDL_TextInputActive(win))
-			SDL_StopTextInput(win);
 	}
 }
 
@@ -722,4 +717,24 @@ void I_ProcessJoysticks ();
 void I_StartFrame ()
 {
 	I_ProcessJoysticks();
+}
+
+void I_SetTextCapture(int x, int y, int w, int h, int c)
+{
+	Printf("On %d %d %d %d\n", x, y, w, h);
+	if (SDL_Window *win = I_GetSDLWindow())
+	{
+		SDL_Rect rect { x, y, w, h };
+		SDL_SetTextInputArea(win, ((rect.x|rect.y|rect.w|rect.h) == 0)? nullptr: &rect, c); // TODO: movable cursor
+		SDL_StartTextInput(win);
+	}
+}
+
+void I_ReleaseTextCapture()
+{
+	Printf("Off\n");
+	if (SDL_Window *win = I_GetSDLWindow())
+	{
+		SDL_StopTextInput(win);
+	}
 }
