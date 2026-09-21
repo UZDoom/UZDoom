@@ -182,17 +182,19 @@ void I_StartTic()
 }
 
 void I_StartFrame()
-{
-}
-
+{}
 
 void I_SetMouseCapture()
-{
-}
+{}
 
 void I_ReleaseMouseCapture()
-{
-}
+{}
+
+void I_SetTextCapture(int, int, int, int)
+{}
+
+void I_ReleaseTextCapture()
+{}
 
 void I_SetNativeMouse(bool wantNative)
 {
@@ -224,15 +226,12 @@ void I_SetNativeMouse(bool wantNative)
 	}
 }
 
-
 // ---------------------------------------------------------------------------
-
 
 namespace
 {
 
 const size_t KEY_COUNT = 128;
-
 
 // See Carbon -> HIToolbox -> Events.h for kVK_ constants
 

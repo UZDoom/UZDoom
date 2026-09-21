@@ -771,3 +771,9 @@ bool FInputDevice::WndProcHook(HWND hWnd, UINT message, WPARAM wParam, LPARAM lP
 {
 	return false;
 }
+
+void I_SetTextCapture(int, int, int, int)
+{}
+
+void I_ReleaseTextCapture()
+{}
