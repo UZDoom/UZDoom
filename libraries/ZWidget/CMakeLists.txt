@@ -9,12 +9,14 @@ if (UNIX AND NOT APPLE)
 	endif()
 endif()
 
-# SDL3 finding stuff
-# Optional on all platforms
-find_package(SDL3 CONFIG QUIET)
-if(NOT SDL3_FOUND)
-	include(FindPkgConfig)
-	pkg_search_module(SDL3 sdl3)
+if(NOT WIN32)
+	# SDL3 finding stuff
+	# Optional on all platforms
+	find_package(SDL3 CONFIG QUIET)
+	if(NOT SDL3_FOUND)
+		include(FindPkgConfig)
+		pkg_search_module(SDL3 sdl3)
+	endif()
 endif()
 
 set(ZWIDGET_THIRDPARTY_SOURCES
