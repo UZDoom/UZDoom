@@ -301,7 +301,7 @@ jobs:
             build_opts: &linux_opts
             build_opts_extra: -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
             deps_cmdline: &linux_deps >-
-              sudo apt-get -q install -y
+              sudo apt-get -q install -y --no-install-recommends
                 libopenal-dev
                 waylandpp-dev
                 libwebp-dev
@@ -314,10 +314,12 @@ jobs:
                 ninja-build
                 p7zip-full
                 appstream
+                gpg-agent
                 clang-19
                 ccache
                 cmake
                 fuse
+                gpg
             extra_files: &linux_files_x86_64 >-
               linuxdeploy
                 c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d
@@ -362,7 +364,9 @@ jobs:
             build_opts: -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
             build_opts_extra: -DFORCE_NO_LTO=true
             deps_cmdline: &msys2_deps |
+              pacman -Syu --noconfirm ;
               pacman -S --noconfirm --needed
+                mingw-w64-ucrt-x86_64-libgomp
                 mingw-w64-ucrt-x86_64-ccache
                 mingw-w64-ucrt-x86_64-openal
                 mingw-w64-ucrt-x86_64-libvpx
@@ -372,6 +376,14 @@ jobs:
                 mingw-w64-ucrt-x86_64-clang
                 mingw-w64-ucrt-x86_64-gcc
                 mingw-w64-ucrt-x86_64-git
+            extra_files: ""
+            build_type: RelWithDebInfo
+
+          - name: Windows MSYS2 Clang
+            os: windows-latest
+            build_opts: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+            build_opts_extra:
+            deps_cmdline: *msys2_deps
             extra_files: ""
             build_type: RelWithDebInfo
 
@@ -400,14 +412,6 @@ jobs:
             build_opts: *msvc_opts
             build_opts_extra: ""
             deps_cmdline: *msvc_deps
-            extra_files: ""
-            build_type: RelWithDebInfo
-
-          - name: Windows MSYS2 Clang
-            os: windows-latest
-            build_opts: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-            build_opts_extra:
-            deps_cmdline: *msys2_deps
             extra_files: ""
             build_type: RelWithDebInfo
 

@@ -169,7 +169,7 @@ jobs:
         DEPS_COMMAND: ${{ inputs.deps_cmdline }}
         EXTRA_FILES: ${{ inputs.extra_files }}
       run: |
-        mkdir -p build
+        mkdir -p build/package
         mkdir -p .cache/files && cd .cache/files
 
         attempt() (
@@ -268,40 +268,49 @@ jobs:
         echo ::endgroup::
 
         echo ::group::Configure
+        extra_args=()
+        if [ -n "$BUILD_OPTS" ]; then
+          read -r -a extra_args <<< "$BUILD_OPTS"
+        fi
         cmake \
           -B build \
           -S . \
           -G Ninja \
           -D PK3_QUIET_ZIPDIR=ON \
+          -D COMPACT_DIAGNOSTICS=ON \
           -D CMAKE_C_COMPILER_LAUNCHER=ccache \
           -D CMAKE_CXX_COMPILER_LAUNCHER=ccache \
           -D USE_PCH=OFF \
           -D CMAKE_BUILD_TYPE=$BUILD_TYPE \
-          $BUILD_OPTS
+          "${extra_args[@]}" || fail=$?
         echo ::endgroup::
 
-        echo ::group::Configure Inspect
-        cat build/CMakeCache.txt | grep -Ev '^$|^[#/]'
-        echo ::endgroup::
+        if [ -z "$fail" ]; then
+          echo ::group::Build
+          cmake --build build --config $BUILD_TYPE || fail=$?
+          echo ::endgroup::
+        fi
 
-        echo ::group::Build
-        cmake --build build --config $BUILD_TYPE
-        echo ::endgroup::
-
-        echo ::group::Cache Stats
-        ccache --evict-older-than $((SECONDS+10))s
-        ccache -s
-        echo ::endgroup::
+        if [ -z "$fail" ]; then
+          echo ::group::Cache Stats
+          ccache --evict-older-than $((SECONDS+600))s
+          ccache -s
+          ret=$?
+          echo ::endgroup::
+        else
+          exit $fail
+        fi
 
     - name: Pre Package
       id: package
       shell: bash
       working-directory: build
       run: |
-        mkdir package
         7z a package/licenses.zip ../docs/licenses/*
 
         echo "name=${{ runner.os }}-$(uname -m)-UZDoom-$(git describe --tags --exclude x-*)" | tee -a "$GITHUB_OUTPUT"
+
+        cmake --install . --prefix install_root
 
     - name: Package Windows
       if: runner.os == 'Windows'
@@ -315,9 +324,9 @@ jobs:
             echo "skipping $1"
             return
           fi
-          f=$(unzip -l "$1" | awk -v pattern="$2" '$0 ~ pattern {print $NF; exit}')
+          f=$(7z l -ba -slt "$1" | tr -d '\r' | sed -n 's/^Path = //p' | tr '\\' '/' | grep -E "$2" | head -n1)
           echo "$1: $f"
-          unzip -j "$1" "$f" -d package
+          7z e -y "$1" "$f" -opackage
         }
         unzip_to_package oalsoft.zip 'bin/Win64/soft_oal.dll$'
         unzip_to_package sndfile.zip 'bin/sndfile.dll$'
@@ -325,7 +334,7 @@ jobs:
 
         rm -rf soundfonts fm_banks
 
-        mkdir -p package staging
+        mkdir staging
         cd staging
 
         mkdir -p soundfonts fm_banks
@@ -416,12 +425,10 @@ jobs:
       run: |
         ldd uzdoom
 
-        appdir=AppDir
-        pfx=$(realpath $appdir)/usr
         arch=$(uname -m)
-        mkdir $appdir
-
-        cmake --install . --prefix "${pfx}"
+        mkdir AppDir
+        pfx=$(realpath AppDir)/usr
+        mv install_root "$pfx"
 
         # this is actually in the correct place, but the appimage linter complains
         # copying it for now, just in case some tooling wants it there
@@ -451,7 +458,7 @@ jobs:
 
         chmod +x linuxdeploy
         ./linuxdeploy --output appimage \
-          --appdir $appdir \
+          --appdir AppDir \
           --executable="${pfx}/bin/uzdoom" \
           --desktop-file="${pfx}/share/applications/org.zdoom.UZDoom.desktop" \
           --library "$(library libopenal.so.)" \
@@ -467,8 +474,13 @@ jobs:
       if: always()
       shell: bash
       run: |
-        git status || true
-        find build -ls || true
+        ls -la build/*
+        mkdir -p build/package
+        > build/package/file_tree.txt find build -ls || true
+        git status | tee build/package/git_status.txt
+        cp build/CMakeCache.txt build/package/cache_vars.txt || true
+        cp build/CMakeFiles/CMakeConfigureLog.yaml build/package/config_log.txt || true
+        cp build/build.ninja build/package/build_commands.txt || true
 
     - name: Upload Artifact
       uses: actions/upload-artifact@v7
