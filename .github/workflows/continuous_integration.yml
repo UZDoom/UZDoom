@@ -298,7 +298,7 @@ jobs:
           - name: Linux
             os: ubuntu-latest
             os_image: debian:oldstable # use debian/ubuntu distro with oldest glibc, which supports the needed toolchain
-            build_opts: &linux_opts
+            build_opts: &linux_opts -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold
             build_opts_extra: -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19
             deps_cmdline: &linux_deps >-
               sudo apt-get -q install -y --no-install-recommends
@@ -319,6 +319,7 @@ jobs:
                 ccache
                 cmake
                 fuse
+                mold
                 gpg
             extra_files: &linux_files_x86_64 >-
               linuxdeploy
