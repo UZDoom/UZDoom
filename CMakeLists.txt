@@ -32,6 +32,17 @@ string(TOUPPER "${CMAKE_BUILD_TYPE}" BUILD_TYPE)
 message(STATUS "CMAKE_C_FLAGS_${BUILD_TYPE}: ${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${BUILD_TYPE}}")
 message(STATUS "CMAKE_CXX_FLAGS_${BUILD_TYPE}: ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${BUILD_TYPE}}")
 
+option(COMPACT_DIAGNOSTICS OFF)
+mark_as_advanced(COMPACT_DIAGNOSTICS)
+if (COMPACT_DIAGNOSTICS)
+	add_compile_options(
+		$<$<CXX_COMPILER_ID:MSVC>:/diagnostics:column>
+		$<$<CXX_COMPILER_ID:GNU>:-fdiagnostics-plain-output>
+		$<$<CXX_COMPILER_ID:Clang>:-Xclang>
+		$<$<CXX_COMPILER_ID:Clang>:-fno-caret-diagnostics>
+	)
+endif()
+
 set(ABSL_BUILD_TESTING OFF) # don't build/run abseil tests
 
 # UZDoom itself has no libs. Ensure bundled dependencies are statically linked.
