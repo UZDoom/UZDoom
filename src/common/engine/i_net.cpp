@@ -559,7 +559,7 @@ static void GetPacket(sockaddr_in* const from = nullptr)
 			msgSize = 0;
 		}
 	}
-	else if (msgSize > 0)
+	else if (msgSize >= MIN_MSGLEN)
 	{
 		const uint8_t* dataStart = &TransmitBuffer[4];
 		if (client == -1 && !(*dataStart & NCMD_SETUP))
@@ -613,6 +613,7 @@ static void GetPacket(sockaddr_in* const from = nullptr)
 	else
 	{
 		client = -1;
+		msgSize = 0;
 	}
 
 	RemoteClient = client;
