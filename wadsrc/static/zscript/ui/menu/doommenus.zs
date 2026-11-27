@@ -33,26 +33,55 @@ class GameplayMenu : OptionMenu
 class CompatibilityMenu : OptionMenu
 {
 	clearscope static native int GetCompatOverride(CVar cv);
+	clearscope static native int GetComplvlInfo();
+	clearscope static native int GetBuiltinCompatMask(int slot);
+
+	private clearscope static String FormatCompatHeader(String label, int levelVal, int userVal, int wadFlags, int wadMask, int builtinMask, bool ignWad)
+	{
+		int effMask = (ignWad ? 0 : wadMask) | builtinMask;
+		bool pureOverride = (levelVal != userVal) && ((userVal & ~effMask) == 0);
+		if (pureOverride)
+		{
+			int wadApplied = ignWad ? userVal : ((userVal & ~wadMask) | (wadFlags & wadMask));
+			if (!ignWad && wadApplied != userVal)
+				return String.Format("%s = (WAD: %d)", label, levelVal);
+			if (builtinMask != 0)
+				return String.Format("%s = (%s: %d)", label, StringTable.Localize("$CMPTMNU_SRC_BUILTIN"), levelVal);
+		}
+		return String.Format("%s = %d", label, levelVal);
+	}
 
 	override void Drawer ()
 	{
 		Super.Drawer();
 
-		String s;
-		if (gamestate == GS_LEVEL && (level.compatflags != compatflags || level.compatflags2 != compatflags2))
+		String s1, s2;
+		int wad1 = (gamestate == GS_LEVEL && level.info != null) ? level.info.compatflags : 0;
+		int wad2 = (gamestate == GS_LEVEL && level.info != null) ? level.info.compatflags2 : 0;
+		int mask1 = (gamestate == GS_LEVEL && level.info != null) ? level.info.compatmask : 0;
+		int mask2 = (gamestate == GS_LEVEL && level.info != null) ? level.info.compatmask2 : 0;
+		int builtin1 = (gamestate == GS_LEVEL) ? GetBuiltinCompatMask(0) : 0;
+		int builtin2 = (gamestate == GS_LEVEL) ? GetBuiltinCompatMask(1) : 0;
+		let ignCv = CVar.FindCVar('alwaysapplycompatflags');
+		bool ignWad = (ignCv != null && ignCv.GetBool());
+
+		if (gamestate == GS_LEVEL)
 		{
-			s = String.Format("compatflags = %d (WAD: %d)  compatflags2 = %d (WAD: %d)",
-				compatflags, level.compatflags, compatflags2, level.compatflags2);
+			s1 = FormatCompatHeader("compatflags", level.compatflags, compatflags, wad1, mask1, builtin1, ignWad);
+			s2 = FormatCompatHeader("compatflags2", level.compatflags2, compatflags2, wad2, mask2, builtin2, ignWad);
 		}
 		else
 		{
-			s = String.Format("compatflags = %d  compatflags2 = %d", compatflags, compatflags2);
+			s1 = String.Format("compatflags = %d", compatflags);
+			s2 = String.Format("compatflags2 = %d", compatflags2);
 		}
+		String s = String.Format("%s  %s", s1, s2);
 		screen.DrawText (OptionFont(), OptionMenuSettings.mFontColorValue,
 			(screen.GetWidth() - OptionWidth (s) * CleanXfac_1) / 2, 35 * CleanXfac_1, s,
 			DTA_CleanNoMove_1, true);
 
 		if (gamestate != GS_LEVEL) return;
+		int clInfo = GetComplvlInfo();
 
 		int y = mDesc.mPosition;
 		if (y <= 0)
@@ -78,38 +107,98 @@ class CompatibilityMenu : OptionMenu
 			let opt = OptionMenuItemOption(mDesc.mItems[i]);
 			if (opt != null && opt.mCVar != null)
 			{
-				int ov = GetCompatOverride(opt.mCVar);
-				if (ov != 0)
+				String tag;
+				int col = OptionMenuSettings.mFontColorValue;
+
+				if (opt.mCVar == CVar.FindCVar('compatmode'))
+				{
+					bool hasMapinfo = (clInfo == 0) && ((mask1 | mask2) != 0);
+					bool hasBuiltin = ((builtin1 | builtin2) != 0);
+
+					if (clInfo != 0 || hasMapinfo)
+					{
+						bool ign = (clInfo < 0) || (hasMapinfo && ignWad);
+						bool outOfSpec = ((compatflags & ~(mask1 | builtin1)) != 0) || ((compatflags2 & ~(mask2 | builtin2)) != 0);
+						String lvlName;
+						switch (abs(clInfo))
+						{
+						case 1: lvlName = "Vanilla"; break;
+						case 2: lvlName = "Boom"; break;
+						case 3: lvlName = "MBF"; break;
+						case 4: lvlName = "MBF21"; break;
+						}
+						if (hasMapinfo)
+						{
+							lvlName = "MAPINFO";
+						}
+						if (lvlName.Length() > 0)
+						{
+							if (ign)
+							{
+								String ignText = String.Format(StringTable.Localize("$CMPTMNU_MODE_IGNORED"), lvlName);
+								if (hasBuiltin)
+								{
+									String builtinLabel = StringTable.Localize("$CMPTMNU_SRC_BUILTIN");
+									tag = String.Format("%s (+ %s)", ignText, builtinLabel);
+									col = Font.CR_LIGHTBLUE;
+								}
+								else
+								{
+									tag = ignText;
+									col = Font.CR_DARKGRAY;
+								}
+							}
+							else
+							{
+								tag = outOfSpec ? String.Format("(+ %s)", lvlName) : String.Format("(%s)", lvlName);
+								col = outOfSpec ? Font.CR_RED : OptionMenuSettings.mFontColorValue;
+							}
+						}
+					}
+					else if (hasBuiltin)
+					{
+						bool extraUser = ((compatflags & ~builtin1) != 0) || ((compatflags2 & ~builtin2) != 0);
+						String builtinLabel = StringTable.Localize("$CMPTMNU_SRC_BUILTIN");
+						tag = extraUser ? String.Format("(+ %s)", builtinLabel) : String.Format("(%s)", builtinLabel);
+						col = Font.CR_LIGHTBLUE;
+					}
+				}
+				else if (gamestate == GS_LEVEL)
+				{
+					int ov = GetCompatOverride(opt.mCVar);
+					if (ov != 0)
+					{
+						switch (ov)
+						{
+						case 1:
+							tag = StringTable.Localize("$CMPTMNU_MAP_NO");
+							col = OptionMenuSettings.mFontColorValue;
+							break;
+						case 2:
+							tag = StringTable.Localize("$CMPTMNU_MAP_YES");
+							col = OptionMenuSettings.mFontColorValue;
+							break;
+						case 3:
+							tag = StringTable.Localize("$CMPTMNU_BUILTIN_YES");
+							col = Font.CR_LIGHTBLUE;
+							break;
+						case 4:
+							tag = StringTable.Localize("$CMPTMNU_MAP_NO_IGN");
+							col = Font.CR_DARKGRAY;
+							break;
+						default:
+							tag = StringTable.Localize("$CMPTMNU_MAP_YES_IGN");
+							col = Font.CR_DARKGRAY;
+							break;
+						}
+					}
+				}
+
+				if (tag.Length() > 0)
 				{
 					int sel = opt.GetSelection();
 					String valText = StringTable.Localize(OptionValues.GetText(opt.mValues, sel));
 					if (valText.Length() == 0) valText = StringTable.Localize("$TXT_UNKNOWN");
-
-					String tag;
-					int col;
-					switch (ov)
-					{
-					case 1:
-						tag = StringTable.Localize("$CMPTMNU_MAP_NO");
-						col = OptionMenuSettings.mFontColorValue;
-						break;
-					case 2:
-						tag = StringTable.Localize("$CMPTMNU_MAP_YES");
-						col = OptionMenuSettings.mFontColorValue;
-						break;
-					case 3:
-						tag = StringTable.Localize("$CMPTMNU_AUTO_YES");
-						col = Font.CR_LIGHTBLUE;
-						break;
-					case 4:
-						tag = StringTable.Localize("$CMPTMNU_MAP_NO_IGN");
-						col = Font.CR_DARKGRAY;
-						break;
-					default:
-						tag = StringTable.Localize("$CMPTMNU_MAP_YES_IGN");
-						col = Font.CR_DARKGRAY;
-						break;
-					}
 
 					int itemIndent = opt.mCenter ? (screen.GetWidth() / 2) : indent;
 					int x = itemIndent + opt.CursorSpace() + (OptionWidth(valText) + 6) * CleanXfac_1;
