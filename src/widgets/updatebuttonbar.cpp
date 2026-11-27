@@ -554,7 +554,7 @@ void UpdateButtonBar::OpenDismissUpdateMenu()
 		}},
 	};
 
-	actions.push_back({"TXT_BACK", [=, this](auto &self){
+	actions.push_back({"TXT_BACK", [=](auto &self){
 		self.Close();
 	}});
 
@@ -1397,7 +1397,7 @@ std::optional<update_info_t> UpdateButtonBar::GetUpdateInfo(bool &ok)
 		auto [p, e] = std::from_chars(str.data(), str.data()+str.size(), v);
 		return (e == std::errc{} && p == str.data()+str.size() && v >= 0);
 	};
-	auto GetReleaseData = [this, &TryGetData, &ToNum, &stream]
+	auto GetReleaseData = [&TryGetData, &ToNum, &stream]
 	{
 		std::optional<rapidjson::Document> doc;
 		std::string current = GetVersionString();

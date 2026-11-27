@@ -60,16 +60,7 @@ private:
 	NSScrollView*        m_scrollView;
 	NSProgressIndicator* m_progressBar;
 
-	NSView*              m_netView;
-	NSTextField*         m_netMessageText;
-	NSTextField*         m_netCountText;
-	NSProgressIndicator* m_netProgressBar;
-	NSButton*            m_netAbortButton;
-
 	unsigned int         m_characterCount;
-
-	int                  m_netCurPos;
-	int                  m_netMaxPos;
 
 	FConsoleWindow();
 
