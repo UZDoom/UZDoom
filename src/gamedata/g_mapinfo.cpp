@@ -1808,6 +1808,12 @@ struct MapInfoFlagHandler
 	EMIType type;
 	uint32_t data1, data2;
 }
+
+// Flags intentionally not handled (because they are not in MAPINFO):
+// - COMPATF_WALLRUN 
+// - COMPATF_HITSCAN
+// - COMPATF2_TRANSFERSECRET 
+// - COMPATF2_FDTELEPORT
 MapFlagHandlers[] =
 {
 	{ "nointermission",					MITYPE_SETFLAG,	LEVEL_NOINTERMISSION, 0 },
