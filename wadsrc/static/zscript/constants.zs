@@ -1518,6 +1518,7 @@ enum ECompatFlags
 	COMPATF2_INFINITEMELEE		= 1 << 25, // Disable vertical Z-range check for melee attacks
 	COMPATF2_BOOMUSEBLOCKING	= 1 << 26, // All special lines block <use> unless Boom PassUse is set
 	COMPATF2_BOOMSCROLLSTRICT	= 1 << 27, // Use strict(er) Boom scroller physics
+	COMPATF2_NOCOUNTLOST		= 1 << 28, // Lost souls no longer count towards total monster count in a map
 };
 
 enum HitWaterFlags
