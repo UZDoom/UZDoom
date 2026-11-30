@@ -968,6 +968,7 @@ CVAR (Flag, compat_monsterprojlines,	compatflags2, COMPATF2_MONSTERPROJLINES);
 CVAR (Flag, compat_infinitemelee,		compatflags2, COMPATF2_INFINITEMELEE);
 CVAR (Flag, compat_boomuseblocking,		compatflags2, COMPATF2_BOOMUSEBLOCKING);
 CVAR (Flag, compat_boomscrollstrict,	compatflags2, COMPATF2_BOOMSCROLLSTRICT);
+CVAR (Flag, compat_nocountlost,			compatflags2, COMPATF2_NOCOUNTLOST);
 
 CVAR(Bool, vid_activeinbackground, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 

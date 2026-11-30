@@ -1969,6 +1969,7 @@ MapFlagHandlers[] =
 	{ "compat_infinitemelee",			MITYPE_COMPATFLAG, 0, COMPATF2_INFINITEMELEE },
 	{ "compat_boomuseblocking",			MITYPE_COMPATFLAG, 0, COMPATF2_BOOMUSEBLOCKING },
 	{ "compat_boomscrollstrict",		MITYPE_COMPATFLAG, 0, COMPATF2_BOOMSCROLLSTRICT },
+	{ "compat_nocountlost",				MITYPE_COMPATFLAG, 0, COMPATF2_NOCOUNTLOST },
 
 	{ "cd_start_track",					MITYPE_EATNEXT,	0, 0 },
 	{ "cd_end1_track",					MITYPE_EATNEXT,	0, 0 },
