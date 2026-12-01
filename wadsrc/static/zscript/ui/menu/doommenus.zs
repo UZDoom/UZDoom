@@ -43,9 +43,13 @@ class CompatibilityMenu : OptionMenu
 		if (pureOverride)
 		{
 			int wadApplied = ignWad ? userVal : ((userVal & ~wadMask) | (wadFlags & wadMask));
-			if (!ignWad && wadApplied != userVal)
+			bool wadChanged = !ignWad && (wadApplied != userVal);
+			bool builtinChanged = (levelVal != wadApplied);
+			if (wadChanged && builtinChanged)
+				return String.Format("%s = (WAD + %s: %d)", label, StringTable.Localize("$CMPTMNU_SRC_BUILTIN"), levelVal);
+			if (wadChanged)
 				return String.Format("%s = (WAD: %d)", label, levelVal);
-			if (builtinMask != 0)
+			if (builtinChanged)
 				return String.Format("%s = (%s: %d)", label, StringTable.Localize("$CMPTMNU_SRC_BUILTIN"), levelVal);
 		}
 		return String.Format("%s = %d", label, levelVal);
@@ -133,14 +137,14 @@ class CompatibilityMenu : OptionMenu
 						}
 						if (lvlName.Length() > 0)
 						{
+							String builtinLabel = StringTable.Localize("$CMPTMNU_SRC_BUILTIN");
 							if (ign)
 							{
 								String ignText = String.Format(StringTable.Localize("$CMPTMNU_MODE_IGNORED"), lvlName);
 								if (hasBuiltin)
 								{
-									String builtinLabel = StringTable.Localize("$CMPTMNU_SRC_BUILTIN");
 									tag = String.Format("%s (+ %s)", ignText, builtinLabel);
-									col = Font.CR_LIGHTBLUE;
+									col = OptionMenuSettings.mFontColorValue;
 								}
 								else
 								{
@@ -150,7 +154,8 @@ class CompatibilityMenu : OptionMenu
 							}
 							else
 							{
-								tag = outOfSpec ? String.Format("(+ %s)", lvlName) : String.Format("(%s)", lvlName);
+								String activeLabel = hasBuiltin ? String.Format("%s + %s", lvlName, builtinLabel) : lvlName;
+								tag = outOfSpec ? String.Format("(+ %s)", activeLabel) : String.Format("(%s)", activeLabel);
 								col = outOfSpec ? Font.CR_RED : OptionMenuSettings.mFontColorValue;
 							}
 						}
@@ -160,7 +165,7 @@ class CompatibilityMenu : OptionMenu
 						bool extraUser = ((compatflags & ~builtin1) != 0) || ((compatflags2 & ~builtin2) != 0);
 						String builtinLabel = StringTable.Localize("$CMPTMNU_SRC_BUILTIN");
 						tag = extraUser ? String.Format("(+ %s)", builtinLabel) : String.Format("(%s)", builtinLabel);
-						col = Font.CR_LIGHTBLUE;
+						col = OptionMenuSettings.mFontColorValue;
 					}
 				}
 				else if (gamestate == GS_LEVEL)
@@ -180,7 +185,7 @@ class CompatibilityMenu : OptionMenu
 							break;
 						case 3:
 							tag = StringTable.Localize("$CMPTMNU_BUILTIN_YES");
-							col = Font.CR_LIGHTBLUE;
+							col = OptionMenuSettings.mFontColorValue;
 							break;
 						case 4:
 							tag = StringTable.Localize("$CMPTMNU_MAP_NO_IGN");
