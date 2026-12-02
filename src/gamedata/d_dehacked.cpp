@@ -1388,6 +1388,9 @@ static int PatchThing (int thingy, int flags)
 				di->Name = drop->TypeName;
 				di->Probability = 255;
 				di->Amount = -1;
+				// In vanilla Doom / DeHackEd, only Clip, Shotgun, SuperShotgun,
+				// and Chaingun halve their ammo when dropped.
+				di->NoModifyDrop = (drop->TypeName != NAME_Clip && drop->TypeName != NAME_Shotgun && drop->TypeName != NAME_SuperShotgun && drop->TypeName != NAME_Chaingun);
 				info->GetInfo()->DropItems = di;
 			}
 			else if ((int)val <= 0)

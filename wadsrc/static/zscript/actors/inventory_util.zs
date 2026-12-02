@@ -642,7 +642,7 @@ extend class Actor
 	//
 	//---------------------------------------------------------------------------
 
-	Actor A_DropItem(class<Actor> item, int dropamount = -1, int chance = 256)
+	Actor A_DropItem(class<Actor> item, int dropamount = -1, int chance = 256, bool nomodifydrop = false)
 	{
 		if (item != NULL && random[DropItem]() <= chance)
 		{
@@ -677,7 +677,10 @@ extend class Actor
 				let inv = Inventory(mo);
 				if (inv)
 				{
-					inv.ModifyDropAmount(dropamount);
+					if (!nomodifydrop)
+					{
+						inv.ModifyDropAmount(dropamount);
+					}
 					inv.bTossed = true;
 					if (inv.SpecialDropAction(self))
 					{

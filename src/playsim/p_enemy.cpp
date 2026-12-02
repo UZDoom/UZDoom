@@ -3156,14 +3156,14 @@ DEFINE_ACTION_FUNCTION(AActor, A_MonsterRail)
 //
 //---------------------------------------------------------------------------
 
-AActor *P_DropItem (AActor *source, PClassActor *type, int dropamount, int chance)
+AActor *P_DropItem (AActor *source, PClassActor *type, int dropamount, int chance, bool nomodifydrop)
 {
 	IFVM(Actor, A_DropItem)
 	{
-		VMValue params[] = { source, type, dropamount, chance };
+		VMValue params[] = { source, type, dropamount, chance, nomodifydrop };
 		AActor *retval;
 		VMReturn ret((void**)&retval);
-		VMCall(func, params, 4, &ret, 1);
+		VMCall(func, params, 5, &ret, 1);
 		return retval;
 	}
 	return NULL;
