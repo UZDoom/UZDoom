@@ -727,6 +727,7 @@ DEFINE_PROPERTY(dropitem, S_i_i, Actor)
 	di->Name = type;
 	di->Probability = 255;
 	di->Amount = -1;
+	di->NoModifyDrop = false;
 
 	if (PROP_PARM_COUNT > 1)
 	{
@@ -1766,6 +1767,7 @@ DEFINE_CLASS_PROPERTY_PREFIX(player, startitem, S_i, PlayerPawn)
 	di->Name = str;
 	di->Probability = 255;
 	di->Amount = 1;
+	di->NoModifyDrop = false;
 	if (PROP_PARM_COUNT > 1)
 	{
 		PROP_INT_PARM(amt, 1);

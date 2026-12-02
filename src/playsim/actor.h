@@ -693,6 +693,7 @@ struct FDropItem
 	FName Name;
 	int Probability;
 	int Amount;
+	bool NoModifyDrop;
 };
 
 enum EViewPosFlags // [MC] Flags for SetViewPos.
