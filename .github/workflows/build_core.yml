@@ -278,6 +278,7 @@ jobs:
           -G Ninja \
           -D PK3_QUIET_ZIPDIR=ON \
           -D COMPACT_DIAGNOSTICS=ON \
+          -D CMAKE_COMPILE_WARNING_AS_ERROR=ON \
           -D CMAKE_C_COMPILER_LAUNCHER=ccache \
           -D CMAKE_CXX_COMPILER_LAUNCHER=ccache \
           -D USE_PCH=OFF \

@@ -202,17 +202,8 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 	set( CMAKE_C_FLAGS "${SANITIZER_FLAG} ${CMAKE_C_FLAGS}" )
 	set( CMAKE_EXE_LINKER_FLAGS "${SANITIZER_FLAG} ${CMAKE_EXE_LINKER_FLAGS}" )
 
-	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER "4.5")
-		set( CMAKE_C_FLAGS "-Wno-unused-result ${CMAKE_C_FLAGS}" )
-		set( CMAKE_CXX_FLAGS "-Wno-unused-result ${CMAKE_CXX_FLAGS}" )
-	endif()
-	if( CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
-		if( APPLE OR CMAKE_CXX_COMPILER_VERSION VERSION_GREATER "3.6" )
-			set( CMAKE_CXX_FLAGS "-Wno-inconsistent-missing-override ${CMAKE_CXX_FLAGS}" )
-		endif()
-	endif()
-	set( CMAKE_C_FLAGS "-Wall -Wextra -Wno-unused -Wno-unused-parameter -Wno-missing-field-initializers -ffp-contract=off ${CMAKE_C_FLAGS}" )
-	set( CMAKE_CXX_FLAGS "-Wall -Wextra -Wno-unused -Wno-unused-parameter -Wno-missing-field-initializers -ffp-contract=off ${CMAKE_CXX_FLAGS}" )
+	set( CMAKE_C_FLAGS "-ffp-contract=off ${CMAKE_C_FLAGS}" )
+	set( CMAKE_CXX_FLAGS "-ffp-contract=off ${CMAKE_CXX_FLAGS}" )
 
 	if( NOT X64 AND NOT CAN_DO_MFPMATH )
 		set( CMAKE_C_FLAGS "-DNO_SSE ${CMAKE_C_FLAGS}" )
@@ -224,7 +215,6 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 	# which is a royal pain. The previous version I had been using was fine with them.
 	# MinGW: switch to the Windows Unicode API.
 	if( WIN32 )
-		set( CMAKE_CXX_FLAGS "-Wno-unknown-pragmas -Wno-comment -Wno-format ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_CXX_FLAGS "-D_UNICODE -DUNICODE ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_CXX_FLAGS "-D_WIN32_WINNT=0x0600 ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -municode" )
@@ -292,9 +282,9 @@ if (HAVE_VULKAN)
 	list( APPEND PROJECT_LIBRARIES "zvulkan" )
 endif()
 
-add_subdirectory("common/thirdparty/freetype-2.13.3")
-add_subdirectory("common/thirdparty/harfbuzz-7.3.0")
-add_subdirectory("utility/trex")
+add_subdirectory("common/thirdparty/freetype-2.13.3" SYSTEM)
+add_subdirectory("common/thirdparty/harfbuzz-7.3.0" SYSTEM)
+add_subdirectory("utility/trex" SYSTEM)
 list( APPEND PROJECT_LIBRARIES "trex" )
 list( APPEND PROJECT_LIBRARIES "zmusic" )
 list( APPEND PROJECT_LIBRARIES "zwidget" )
@@ -1537,6 +1527,119 @@ endif()
 
 target_compile_options(zdoom PRIVATE
 	$<$<CXX_COMPILER_ID:AppleClang>:-fconstexpr-steps=100000000> )
+
+set(WARNING_FLAGS
+	$<IF:$<CXX_COMPILER_ID:MSVC>,/W4,-Wall -Wextra -pedantic>
+	$<$<BOOL:${STRICT_WARNINGS}>:$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>>
+)
+if(STRICT_WARNINGS)
+	# these are the warnings that the project currently emits
+	# the goal is to remove this block, but that takes time
+	# please don't add new things here unless you intend to remove them soon
+	# if a warning is meant to be allowed indefinitely, leave a note as to why
+	set(WARNING_FLAGS
+		${WARNING_FLAGS}
+		$<IF:$<CXX_COMPILER_ID:MSVC>,
+			/wd4100 # unreferenced parameter
+			/wd4101 # unreferenced local variable
+			/wd4189 # local variable is initialized but not referenced
+			/wd4201 # nonstandard extension used: nameless struct/union
+			/wd4210 # nonstandard extension used: function given file scope
+			/wd4244 # conversion with possible loss of data
+			/wd4245 # conversion with signed/unsigned mismatch
+			/wd4267 # conversion with possible loss of data
+			/wd4310 # cast truncates constant value
+			/wd4324 # structure was padded due to alignment specifier
+			/wd4389 # signed/unsigned mismatch
+			/wd4456 # declaration hides previous local declaration
+			/wd4457 # declaration hides function parameter
+			/wd4458 # declaration hides class member
+			/wd4459 # declaration hides global declaration
+			/wd4505 # unreferenced function with internal linkage has been removed
+			/wd4701 # potentially uninitialized local variable used
+			/wd4702 # unreachable code
+			/wd4703 # potentially uninitialized local pointer variable used
+			/wd4996 # symbol was declared deprecated
+			/wd5054 # operator deprecated between enumerations of different types
+		,
+			-Wno-error=array-bounds
+			-Wno-cast-function-type # super noisy, outright disable for now
+			-Wno-error=deprecated-declarations
+			-Wno-error=enum-compare
+			-Wno-error=format
+			-Wno-error=format-extra-args
+			-Wno-free-nonheap-object # super noisy, outright disable for now
+			-Wno-error=ignored-attributes
+			-Wno-error=implicit-fallthrough
+			-Wno-error=int-in-bool-context
+			-Wno-error=missing-braces
+			-Wno-missing-field-initializers # super noisy, outright disable for now
+			-Wno-error=multichar
+			-Wno-error=overflow
+			-Wno-error=parentheses
+			-Wno-error=pedantic
+			-Wno-error=return-type
+			-Wno-error=sequence-point
+			-Wno-error=sign-compare
+			-Wno-error=strict-aliasing
+			-Wno-error=switch
+			-Wno-error=type-limits
+			-Wno-error=unused-but-set-variable
+			-Wno-error=unused-function
+			-Wno-error=unused-local-typedefs
+			-Wno-unused-parameter # super noisy, outright disable for now
+			-Wno-error=unused-result
+			-Wno-error=unused-value
+			-Wno-unused-variable # super noisy, outright disable for now
+			$<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:
+				-Wno-error=c++11-narrowing
+				-Wno-error=constant-conversion
+				-Wno-error=deprecated-anon-enum-enum-conversion
+				-Wno-gnu-anonymous-struct # super noisy, outright disable for now
+				-Wno-gnu-label-as-value # super noisy, outright disable for now
+				-Wno-error=inconsistent-missing-override
+				-Wno-error=nan-infinity-disabled
+				-Wno-nested-anon-types # super noisy, outright disable for now
+				-Wno-nullability-extension # super noisy, outright disable for now
+				-Wno-error=non-pod-varargs
+				-Wno-error=reorder-ctor
+				-Wno-error=unused-lambda-capture
+				-Wno-error=unused-private-field
+				$<$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,20>:
+					-Wno-error=nontrivial-memcall
+				>
+				$<$<CXX_COMPILER_ID:AppleClang>:
+					-Wno-error=vla-cxx-extension
+				>
+			>
+			$<$<CXX_COMPILER_ID:GNU>:
+				-Wno-error=dangling-pointer
+				-Wno-error=maybe-uninitialized
+				-Wno-pedantic # Clang breaks this up into more useful warnings
+				-Wno-error=stringop-truncation
+				-Wno-error=switch-outside-range
+				$<$<COMPILE_LANGUAGE:CXX>:
+					-Wno-error=class-memaccess
+					-Wno-error=interference-size
+				>
+			>
+			$<$<COMPILE_LANGUAGE:CXX>:
+				-Wno-error=deprecated-enum-enum-conversion
+				-Wno-extra-semi # super noisy, outright disable for now
+				-Wno-error=invalid-offsetof
+			>
+		>
+	)
+endif(STRICT_WARNINGS)
+target_compile_options(zdoom PRIVATE ${WARNING_FLAGS})
+target_compile_options(zmusic PRIVATE ${WARNING_FLAGS})
+target_compile_options(zvulkan PRIVATE ${WARNING_FLAGS})
+target_compile_options(zwidget PRIVATE ${WARNING_FLAGS})
+foreach(src IN LISTS GAME_SOURCES)
+	if(src MATCHES "thirdparty|include")
+		set_property(SOURCE ${src} APPEND PROPERTY COMPILE_OPTIONS $<IF:$<CXX_COMPILER_ID:MSVC>,/WX-,-Wno-error>)
+	endif()
+endforeach()
 
 if( WIN32 )
 	set( INSTALL_PATH . CACHE STRING "Directory where the executable will be placed during install." )
