@@ -175,6 +175,7 @@ static FCompatOption Options[] =
 	{ "boomuseblocking",		COMPATF2_BOOMUSEBLOCKING, SLOT_COMPAT2 },
 	{ "boomscrollstrict",		COMPATF2_BOOMSCROLLSTRICT, SLOT_COMPAT2 },
 	{ "nocountlost",			COMPATF2_NOCOUNTLOST, SLOT_COMPAT2 },
+	{ "gapsqueeze",				COMPATF2_GAPSQUEEZE, SLOT_COMPAT2 },
 
 	{ NULL, 0, 0 }
 };
