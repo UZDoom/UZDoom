@@ -84,7 +84,7 @@ static std::vector<std::string> SplitNewLines(const char * str, size_t len)
 	TArray<FString> s = FString(str, len).SplitNewLines(60, 70);
 	std::vector<std::string> ret(s.size());
 
-	for(int i = 0; i < s.size(); i++)
+	for(auto i = 0u; i < s.size(); i++)
 	{
 		ret[i] = std::string(s[i].GetChars(), s[i].Len());
 	}
@@ -217,7 +217,7 @@ public:
 		{
 			int top = 5;
 
-			for(int i = 0; i < text.size(); i++)
+			for(auto i = 0u; i < text.size(); i++)
 			{
 				TextLabel* text_widget = new TextLabel(this);
 
@@ -270,7 +270,7 @@ public:
 			if(flags & POPUPF_JUSTIFY_BUTTONS)
 			{
 				double left = 5;
-				int count = 0;
+				auto count = 0u;
 
 				double padding = ((GetWidth() - 10) - totalwidth)/btns.size();
 
@@ -295,7 +295,7 @@ public:
 			else
 			{
 				double left = (flags & POPUPF_CENTER_BUTTONS) ? (GetWidth() - (totalwidth + 5 * btns.size())) / 2 : 5;
-				int count = 0;
+				auto count = 0u;
 
 				bool ignore_right_align = (flags & POPUPF_CENTER_BUTTONS);
 
@@ -319,7 +319,7 @@ public:
 
 				if(!ignore_right_align)
 				{
-					count = static_cast<int>(btns.size());
+					count = btns.size();
 					double right = GetWidth();
 
 					for(auto &btn : btns | std::views::reverse)
@@ -1441,7 +1441,7 @@ std::optional<update_info_t> UpdateButtonBar::GetUpdateInfo(bool &ok)
 				parts.pop_back();
 				std::string release = base;
 				release += "-";
-				for (auto i = 0; i < parts.size(); i++)
+				for (auto i = 0u; i < parts.size(); i++)
 				{
 					release += parts[i] + ".";
 				}

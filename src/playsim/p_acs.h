@@ -112,8 +112,8 @@ private:
 	void FindFirstFreeEntry(unsigned int base);
 
 	enum { NUM_BUCKETS = 251 };
-	enum { FREE_ENTRY = 0xFFFFFFFE };	// Stored in PoolEntry's Next field
-	enum { NO_ENTRY = 0xFFFFFFFF };
+	enum : unsigned int { FREE_ENTRY = 0xFFFFFFFE };	// Stored in PoolEntry's Next field
+	enum : unsigned int { NO_ENTRY = 0xFFFFFFFF };
 	enum { MIN_GC_SIZE = 100 };			// Don't auto-collect until there are this many strings
 	struct PoolEntry
 	{
