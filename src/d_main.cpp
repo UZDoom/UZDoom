@@ -3737,6 +3737,41 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 		exec = NULL;
 	}
 
+	auto ScreenInit = [&](bool early, int step)
+	{
+		if (nostartscreen == early) return;
+
+		switch (step)
+		{
+		default:
+			assert(false);
+			return;
+		case 0:
+			if (!(restart || norun))
+				V_Init2();
+			break;
+		case 1:
+			if (!(batchrun || norun)) Printf ("V_Init: allocate screen.\n");
+			if (!(restart || norun))
+			{
+				screen->CompileNextShader();
+			}
+			else if(!norun)
+			{
+				// Update screen palette when restarting
+				screen->UpdatePalette();
+			}
+			break;
+		case 2:
+			StartScreen = nostartscreen? nullptr : GetGameStartScreen(per_shader_progress > 0 ? max_progress * 10 / 9 : max_progress + 3);
+			setmodeneeded = true;
+			if (StartScreen != nullptr) StartScreen->Render();
+			break;
+		}
+	};
+
+	ScreenInit(true, 0);
+
 	// [RH] Initialize localizable strings.
 	GStrings.LoadStrings(fileSystem, language);
 
@@ -3758,8 +3793,12 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 
 	TexMan.Init();
 
+	ScreenInit(true, 1);
+
 	// Base systems have been inited; enable cvar callbacks
 	FBaseCVar::EnableCallbacks ();
+
+	ScreenInit(true, 2);
 
 	// +compatmode cannot be used on the command line, so use this as a substitute
 	auto compatmodeval = Args->CheckValue(FArg_compatmode);
@@ -3979,23 +4018,11 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 	// window, or see if we aren't using initializing OpenGL for the
 	// replacement widget framework, or clean up the code to handle
 	// swapping between multiple GL contexts)
-	if (!(restart || norun))
-		V_Init2();
-
-	if (!(batchrun || norun)) Printf ("V_Init: allocate screen.\n");
-	if (!(restart || norun))
-	{
-		screen->CompileNextShader();
-	}
-	else if(!norun)
-	{
-		// Update screen palette when restarting
-		screen->UpdatePalette();
-	}
-
-	StartScreen = nostartscreen? nullptr : GetGameStartScreen(per_shader_progress > 0 ? max_progress * 10 / 9 : max_progress + 3);
-	setmodeneeded = true;
-	if (StartScreen != nullptr) StartScreen->Render();
+	//
+	// Sill FIXME: Hack in place to make startups nicer for now
+	ScreenInit(false, 0);
+	ScreenInit(false, 1);
+	ScreenInit(false, 2);
 
 	if (norun || batchrun)
 	{
