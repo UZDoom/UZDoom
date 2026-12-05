@@ -1198,7 +1198,7 @@ set (PCH_SOURCES
 	utility/nodebuilder/nodebuild_utility.cpp
 	utility/sc_include.cpp
 	utility/system_theme.cpp
-	utility/simdutf/simdutf.cpp
+	utility/thirdparty/simdutf/simdutf.cpp
 )
 
 if( ${HAVE_VM_JIT} )
@@ -1369,7 +1369,7 @@ include_directories(
 	xlat
 	utility
 	utility/nodebuilder
-	utility/simdutf
+	utility/thirdparty/simdutf
 	scripting
 	scripting/zscript
 	rendering
@@ -1553,7 +1553,6 @@ if(STRICT_WARNINGS)
 			/wd4457 # declaration hides function parameter
 			/wd4458 # declaration hides class member
 			/wd4459 # declaration hides global declaration
-			/wd4505 # unreferenced function with internal linkage has been removed
 			/wd4701 # potentially uninitialized local variable used
 			/wd4702 # unreachable code
 			/wd4703 # potentially uninitialized local pointer variable used
@@ -1577,7 +1576,6 @@ if(STRICT_WARNINGS)
 			-Wno-error=switch
 			-Wno-error=type-limits
 			-Wno-error=unused-but-set-variable
-			-Wno-error=unused-function
 			-Wno-error=unused-local-typedefs
 			-Wno-unused-parameter # super noisy, outright disable for now
 			-Wno-error=unused-value
