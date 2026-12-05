@@ -8888,7 +8888,7 @@ void PrintMiscActorInfo(AActor *query)
 
 		FLineSpecial *spec = P_GetLineSpecialInfo(query->special);
 
-		Printf("%s @ %p has the following flags:\n   flags: %x", query->GetTag(), query, query->flags.GetValue());
+		Printf("%s @ %p has the following flags:\n   flags: %x", query->GetTag(), static_cast<void*>(query), query->flags.GetValue());
 		for (flagi = 0; flagi <= 31; flagi++)
 			if (query->flags & ActorFlags::FromInt(1<<flagi)) Printf(" %s", FLAG_NAME(1<<flagi, flags));
 		Printf("\n   flags2: %x", query->flags2.GetValue());

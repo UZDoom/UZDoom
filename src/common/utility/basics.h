@@ -76,16 +76,6 @@ typedef uint32_t			angle_t;
 #define FORCE_PACKED
 #endif
 
-#ifdef __GNUC__
-#define GCCPRINTF(stri,firstargi)		__attribute__((format(printf,stri,firstargi)))
-#define GCCFORMAT(stri)					__attribute__((format(printf,stri,0)))
-#define GCCNOWARN						__attribute__((unused))
-#else
-#define GCCPRINTF(a,b)
-#define GCCFORMAT(a)
-#define GCCNOWARN
-#endif
-
 #if defined(__GNUC__)
 #define ALLOW_DEPRECATED(expression, reason) \
 	_Pragma("GCC diagnostic push") \
@@ -100,12 +90,6 @@ typedef uint32_t			angle_t;
 	__pragma(warning(pop))
 #else
 #define ALLOW_DEPRECATED(expression, reason) expression;
-#endif
-
-#if defined __GNUC__
-# define ATTRIBUTE(attrlist) __attribute__(attrlist)
-#else
-# define ATTRIBUTE(attrlist)
 #endif
 
 #ifndef MAKE_ID

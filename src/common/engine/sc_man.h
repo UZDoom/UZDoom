@@ -32,6 +32,7 @@
 #include "name.h"
 #include "basics.h"
 #include "versioninfo.h"
+#include "printf.h"
 
 class FScanner
 {
@@ -189,8 +190,8 @@ public:
 	int MustMatchString(const char * const *strings, size_t stride = sizeof(char*));
 	int GetMessageLine();
 
-	void ScriptError(const char *message, ...) GCCPRINTF(2,3);
-	void ScriptMessage(const char *message, ...) GCCPRINTF(2,3);
+	void ScriptError(const char *message, ...) PRINTFISH(2, 3);
+	void ScriptMessage(const char *message, ...) PRINTFISH(2, 3);
 	void SetPrependMessage(const FString& message) { PrependMessage = message; }
 
 	bool isText();
@@ -299,7 +300,7 @@ struct FScriptPosition
 	FScriptPosition(FScanner &sc);
 	FScriptPosition &operator=(const FScriptPosition &other) = default;
 	FScriptPosition &operator=(FScanner &sc);
-	void Message(int severity, const char *message,...) const GCCPRINTF(3,4);
+	void Message(int severity, const char *message,...) const PRINTFISH(3, 4);
 	static void ResetErrorCounter()
 	{
 		WarnCounter = 0;

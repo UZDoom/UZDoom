@@ -119,7 +119,7 @@ bool ArrayStateNode::SerializeToProtocol(dap::Variable &variable)
 	}
 	else
 	{
-		variable.value = StringFormat("%s[%lld]", elementTypeName.c_str(), static_cast<int64_t>(variable.indexedVariables.value(0)));
+		variable.value = StringFormat("%s[%" PRId64 "]", elementTypeName.c_str(), static_cast<int64_t>(variable.indexedVariables.value(0)));
 		if (m_type->toPointer())
 		{
 			variable.value += StringFormat(" (%p)", m_value.a);

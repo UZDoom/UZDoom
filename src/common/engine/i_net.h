@@ -30,7 +30,7 @@
 #include "m_argv.h"
 #include "tarray.h"
 
-inline constexpr size_t MAXPLAYERS = 64u;
+inline constexpr unsigned MAXPLAYERS = 64u;
 inline constexpr int SMAXPLAYERS = static_cast<int>(MAXPLAYERS);
 
 EXTERN_FARG(host);
