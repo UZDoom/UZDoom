@@ -291,35 +291,20 @@ struct CodePointerAlias
 };
 static TArray<CodePointerAlias> MBFCodePointers;
 
-struct AmmoPerAttack
-{
-	ENamedName func;
-	int ammocount;
-	VMFunction *ptr;
-};
-
 struct DehBits
 {
 	const char* name;
 	int value;
 };
 
-
-// Default ammo use of the various weapon attacks
-static AmmoPerAttack AmmoPerAttacks[] = {
-	{ NAME_A_Punch, 0},
-	{ NAME_A_FirePistol, 1},
-	{ NAME_A_FireShotgun, 1},
-	{ NAME_A_FireShotgun2, 2},
-	{ NAME_A_FireCGun, 1},
-	{ NAME_A_FireMissile, 1},
-	{ NAME_A_Saw, 0},
-	{ NAME_A_FirePlasma, 1},
-	{ NAME_A_FireBFG, -1},	// uses deh.BFGCells
-	{ NAME_A_FireOldBFG, 1},
-	{ NAME_A_FireRailgun, 1},
-	{ NAME_None, 0}
+enum EWepDehFlag : uint8_t
+{
+	WDF_EXPLICIT_APS     = 1 << 0, // MBF21 "Ammo per shot" explicitly set
+	WDF_EXPLICIT_AMMOUSE = 1 << 1, // ZDoom "Ammo use" explicitly set
+	WDF_BFG_CELLS        = 1 << 2, // Misc "BFG Cells/Shot" set
 };
+
+static TArray<uint8_t> WeaponDehFlags;
 
 
 // Miscellaneous info that used to be constant
@@ -2239,7 +2224,7 @@ static int PatchWeapon (int weapNum, int flags)
 	bool patchedStates = false;
 	FStateDefinitions statedef;
 
-	if (weapNum >= 0 && weapNum < 9 && (unsigned)weapNum < WeaponNames.Size())
+	if (weapNum >= 0 && (unsigned)weapNum < WeaponNames.Size())
 	{
 		type = WeaponNames[weapNum];
 		if (type != NULL)
@@ -2297,11 +2282,6 @@ static int PatchWeapon (int weapNum, int flags)
 				if (AmmoType != nullptr)
 				{
 					info->IntVar(NAME_AmmoGive1) = GetDefaultByType(AmmoType)->IntVar(NAME_Amount) * 2;
-					auto &AmmoUse = info->IntVar(NAME_AmmoUse1);
-					if (AmmoUse == 0)
-					{
-						AmmoUse = 1;
-					}
 				}
 			}
 		}
@@ -2318,12 +2298,20 @@ static int PatchWeapon (int weapNum, int flags)
 				Printf ("Weapon %d: Unknown decal %s\n", weapNum, Line2);
 			}
 		}
-		else if (stricmp (Line1, "Ammo use") == 0 || stricmp (Line1, "Ammo per shot") == 0)
+		else if (stricmp (Line1, "Ammo per shot") == 0)
+		{
+			if (info)
+			{
+				info->IntVar(NAME_AmmoUse1) = max(0, val);
+				WeaponDehFlags[weapNum] = WDF_EXPLICIT_APS;
+			}
+		}
+		else if (stricmp (Line1, "Ammo use") == 0)
 		{
 			if (info)
 			{
 				info->IntVar(NAME_AmmoUse1) = val;
-				info->flags6 |= MF6_INTRYMOVE;	// flag the weapon for postprocessing (reuse a flag that can't be set by external means)
+				WeaponDehFlags[weapNum] = WDF_EXPLICIT_AMMOUSE;
 			}
 		}
 		else if (stricmp (Line1, "Min ammo") == 0)
@@ -2401,11 +2389,6 @@ static int PatchWeapon (int weapNum, int flags)
 			{
 				info->IntVar(NAME_ReadySound) = 0;
 			}
-		}
-
-		if (info->PointerVar<PClassActor>(NAME_AmmoType1) == nullptr)
-		{
-			info->IntVar(NAME_AmmoUse1) = 0;
 		}
 
 		if (patchedStates)
@@ -2546,6 +2529,14 @@ static int PatchMisc (int dummy, int flags)
 			if (stricmp (Line1, "BFG Cells/Shot") == 0)
 			{
 				deh.BFGCells = atoi (Line2);
+				for (unsigned i = 0; i < WeaponNames.Size(); i++)
+				{
+					if (WeaponNames[i]->IsDescendantOf(FName("BFG9000", true)))
+					{
+						GetDefaultByType(WeaponNames[i])->IntVar(NAME_AmmoUse1) = max(0, deh.BFGCells);
+						WeaponDehFlags[i] |= WDF_BFG_CELLS;
+					}
+				}
 			}
 			else if (stricmp (Line1, "Rocket Explosion Style") == 0)
 			{
@@ -2805,11 +2796,6 @@ static int PatchCodePtrs (int dummy, int flags)
 					symname = Line2;
 				else
 					symname.Format("A_%s", Line2);
-
-				// Hack alert: If A_ConsumeAmmo is used we need to handle the ammo use differently.
-				// Since this is a parameterized code pointer the AmmoPerAttack check cannot find it easily without some help.
-				if (symname.CompareNoCase("A_ConsumeAmmo") == 0)
-					state->StateFlags |= STF_CONSUMEAMMO;
 
 				// Let's consider as aliases some redundant MBF pointer
 				bool ismbfcp = false;
@@ -3742,6 +3728,8 @@ bool LoadDehSupp ()
 					if (sc.CheckString("}")) break;
 					sc.MustGetStringName(",");
 				}
+				WeaponDehFlags.Resize(WeaponNames.Size());
+				memset(WeaponDehFlags.Data(), 0, WeaponDehFlags.Size());
 			}
 			else if (sc.Compare("Aliases"))
 			{
@@ -3868,72 +3856,41 @@ void FinishDehPatch ()
 	GStrings.SetOverrideStrings(DehStrings);
 	DehStrings.Clear();
 
-	// Now it gets nasty: We have to fiddle around with the weapons' ammo use info to make Doom's original
-	// ammo consumption work as intended.
-
-	auto wcls = PClass::FindActor(NAME_Weapon);
-	for(unsigned i = 0; i < WeaponNames.Size(); i++)
+	// Apply weapon ammo rules: MBF21 "Ammo per shot" skips melee attacks,
+	// ZDoom "Ammo use" applies to all attacks, and unset weapons keep vanilla
+	// per-attack ammo consumption with default AmmoUse1 values for ammo checks.
+	for (unsigned i = 0; i < WeaponNames.Size(); i++)
 	{
 		auto weap = GetDefaultByType(WeaponNames[i]);
-		bool found = false;
-		if (weap->flags6 & MF6_INTRYMOVE)
+		uint8_t dflags = i < WeaponDehFlags.Size() ? WeaponDehFlags[i] : 0;
+
+		if (dflags & WDF_EXPLICIT_APS)
 		{
-			// Weapon sets an explicit amount of ammo to use so we won't need any special processing here
-			weap->flags6 &= ~MF6_INTRYMOVE;
+			weap->BoolVar(NAME_bDehAmmo) = false;
+			weap->BoolVar(NAME_bDehAmmoPerShot) = true;
+		}
+		else if (dflags & WDF_EXPLICIT_AMMOUSE)
+		{
+			weap->BoolVar(NAME_bDehAmmo) = false;
+			weap->BoolVar(NAME_bDehAmmoPerShot) = false;
 		}
 		else
 		{
-			bool handled = false;
 			weap->BoolVar(NAME_bDehAmmo) = true;
-			// to allow proper checks in CheckAmmo we have to find the first attack pointer in the Fire sequence
-			// and set its default ammo use as the weapon's AmmoUse1.
-
-			TMap<FState*, bool> StateVisited;
-
-			FState *state = WeaponNames[i]->FindState(NAME_Fire);
-			while (state != NULL)
+			weap->BoolVar(NAME_bDehAmmoPerShot) = false;
+			if (!(dflags & WDF_BFG_CELLS) && weap->IntVar(NAME_AmmoUse1) == 0)
 			{
-				bool *check = StateVisited.CheckKey(state);
-				if (check != NULL && *check)
-				{
-					break;	// State has already been checked so we reached a loop
-				}
-				StateVisited[state] = true;
-				if (state->StateFlags & STF_CONSUMEAMMO)
-				{
-					// If A_ConsumeAmmo is being used we have to rely on the existing AmmoUse1 value.
-					handled = true;
-					state->StateFlags &= ~STF_CONSUMEAMMO;
-					break;
-				}
-				for(unsigned j = 0; AmmoPerAttacks[j].func != NAME_None; j++)
-				{
-					if (AmmoPerAttacks[j].ptr == nullptr)
-					{
-						auto p = dyn_cast<PFunction>(wcls->FindSymbol(AmmoPerAttacks[j].func, true));
-						if (p != nullptr) AmmoPerAttacks[j].ptr = p->Variants[0].Implementation;
-						assert(AmmoPerAttacks[j].ptr);
-					}
-					if (state->ActionFunc == AmmoPerAttacks[j].ptr && AmmoPerAttacks[j].ptr)
-					{
-						found = true;
-						int use = AmmoPerAttacks[j].ammocount;
-						if (use < 0) use = deh.BFGCells;
-						weap->IntVar(NAME_AmmoUse1) = use;
-						handled = true;
-						break;
-					}
-				}
-				if (found) break;
-				state = state->GetNextState();
-			}
-			if (!handled)
-			{
-				weap->IntVar(NAME_AmmoUse1) = 0;
-
+				weap->IntVar(NAME_AmmoUse1) = 1;
 			}
 		}
+
+		if (weap->PointerVar<PClassActor>(NAME_AmmoType1) == nullptr)
+		{
+			weap->IntVar(NAME_AmmoUse1) = 0;
+		}
 	}
+	WeaponDehFlags.Clear();
+	WeaponDehFlags.ShrinkToFit();
 	WeaponNames.Clear();
 	WeaponNames.ShrinkToFit();
 }
