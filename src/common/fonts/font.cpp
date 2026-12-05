@@ -1337,7 +1337,7 @@ bool FFont::CanPrint(const uint8_t *string) const
 		std::u32string utf32String;
 		utf32String.resize(
 			simdutf::utf32_length_from_utf8(stripped.GetChars(), std::char_traits<char>::length(stripped.GetChars())), '\0');
-		simdutf::convert_utf8_to_utf32(stripped.GetChars(), std::char_traits<char>::length(stripped.GetChars()),
+		std::ignore = simdutf::convert_utf8_to_utf32(stripped.GetChars(), std::char_traits<char>::length(stripped.GetChars()),
 		                               utf32String.data());
 		for (auto c : utf32String)
 		{
@@ -1399,7 +1399,7 @@ int FFont::StringWidth(const uint8_t *string, int spacing) const
 		std::u32string utf32String;
 		utf32String.resize(
 			simdutf::utf32_length_from_utf8((const char *)string, std::char_traits<uint8_t>::length(string)), '\0');
-		simdutf::convert_utf8_to_utf32((const char *)string, std::char_traits<uint8_t>::length(string),
+		std::ignore = simdutf::convert_utf8_to_utf32((const char *)string, std::char_traits<uint8_t>::length(string),
 		                               utf32String.data());
 		ParseIntoIntermediateDrawStrings(utf32String, this, 0, drawStrings);
 

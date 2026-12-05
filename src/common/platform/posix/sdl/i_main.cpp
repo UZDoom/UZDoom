@@ -140,7 +140,7 @@ FString I_DetectOS()
 			continue;
 
 		char distribution[256] = {};
-		fread(distribution, sizeof distribution - 1, 1, proc);
+		std::ignore = fread(distribution, sizeof distribution - 1, 1, proc);
 
 		const size_t length = strlen(distribution);
 
@@ -192,7 +192,7 @@ int main (int argc, char **argv)
 	// signal(SIGHUP, SignalHandler);
 	// signal(SIGQUIT, SignalHandler);
 
-	seteuid (getuid ());
+	std::ignore = seteuid (getuid ());
 	// Set LC_NUMERIC environment variable in case some library decides to
 	// clear the setlocale call at least this will be correct.
 	// Note that the LANG environment variable is overridden by LC_*
