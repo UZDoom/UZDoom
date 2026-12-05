@@ -853,6 +853,9 @@ void HWDrawInfo::SetDitherTransFlags(AActor* actor)
 	}
 }
 
+#define DISABLE_CORONAS
+
+#ifndef DISABLE_CORONAS
 static ETraceStatus CheckForViewpointActor(FTraceResults& res, void* userdata)
 {
 	FRenderViewpoint* data = (FRenderViewpoint*)userdata;
@@ -863,7 +866,7 @@ static ETraceStatus CheckForViewpointActor(FTraceResults& res, void* userdata)
 
 	return TRACE_Stop;
 }
-
+#endif
 
 void HWDrawInfo::DrawCoronas(FRenderState& state)
 {
@@ -878,7 +881,7 @@ void HWDrawInfo::DrawCoronas(FRenderState& state)
 	float timeElapsed = (screen->FrameTime - LastFrameTime) / 1000.0f;
 	LastFrameTime = screen->FrameTime;
 
-#if 0
+#ifndef DISABLE_CORONAS
 	for (ACorona* corona : Coronas)
 	{
 		auto cPos = corona->Vec3Offset(0., 0., corona->Height * 0.5);
