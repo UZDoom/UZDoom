@@ -426,7 +426,7 @@ void ParseIntoIntermediateDrawStrings(const std::u32string_view utf32SrcString, 
 			std::string utf8ColorSubStr;
 			utf8ColorSubStr.resize(
 				simdutf::utf8_length_from_utf32(std::span<const char32_t>(colorSubStr.cbegin(), colorSubStr.cend())));
-			simdutf::convert_utf32_to_utf8(colorSubStr.data(), colorSubStr.size(), utf8ColorSubStr.data());
+			std::ignore = simdutf::convert_utf32_to_utf8(colorSubStr.data(), colorSubStr.size(), utf8ColorSubStr.data());
 			EColorRange newcolor        = V_FindFontColor(FName(utf8ColorSubStr.data()));
 			colorSubStr.clear();
 			if (newcolor != CR_UNDEFINED)
@@ -669,7 +669,7 @@ std::u32string ConvertStringToUTF32(const chartype *string)
 	{
 		utf32String.resize(
 			simdutf::utf32_length_from_utf8((const char *)string, std::char_traits<chartype>::length(string)), '\0');
-		simdutf::convert_utf8_to_utf32((const char *)string, std::char_traits<chartype>::length(string),
+		std::ignore = simdutf::convert_utf8_to_utf32((const char *)string, std::char_traits<chartype>::length(string),
 		                               utf32String.data());
 	}
 	else if constexpr (std::is_same_v<chartype, char16_t>)

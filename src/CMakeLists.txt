@@ -1582,7 +1582,6 @@ if(STRICT_WARNINGS)
 			-Wno-error=unused-function
 			-Wno-error=unused-local-typedefs
 			-Wno-unused-parameter # super noisy, outright disable for now
-			-Wno-error=unused-result
 			-Wno-error=unused-value
 			-Wno-unused-variable # super noisy, outright disable for now
 			$<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:
