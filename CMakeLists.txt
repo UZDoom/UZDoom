@@ -184,7 +184,7 @@ function( add_pk3 PK3_NAME )
 	endif()
 	install(FILES "${PROJECT_BINARY_DIR}/${PK3_NAME}"
 		DESTINATION ${INSTALL_PK3_PATH}
-		COMPONENT "Game resources")
+		COMPONENT "Game_Resources")
 endfunction()
 
 macro( generate_language_files target destination identifier )
