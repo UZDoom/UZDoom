@@ -135,19 +135,6 @@ static std::vector<uint8_t> LoadFile(const char* name, bool root)
 	I_FatalError("Unable to find %s", name);
 }
 
-// this must be allowed to fail without throwing.
-static std::vector<uint8_t> LoadDiskFile(const char* name)
-{
-	std::vector<uint8_t> buffer;
-	FileSys::FileReader lump;
-	if (lump.OpenFile(name))
-	{
-		buffer.resize(lump.GetLength());
-		lump.Read(buffer.data(), buffer.size());
-	}
-	return buffer;
-}
-
 // This interface will later require some significant redesign.
 std::vector<SingleFontData> LoadWidgetFontData(const std::string& name, bool root)
 {

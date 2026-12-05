@@ -704,6 +704,7 @@ static bool HGetPacket()
 	return true;
 }
 
+#if 0
 static void ClientConnecting(int client)
 {
 	if (consoleplayer != Net_Arbitrator)
@@ -711,6 +712,7 @@ static void ClientConnecting(int client)
 
 	// TODO: Eventually...
 }
+#endif
 
 static void DisconnectClient(int clientNum)
 {

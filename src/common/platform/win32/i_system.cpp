@@ -299,33 +299,6 @@ void I_PrintStr(const char *cp)
 	PrintToStdOut(cp, StdOut);
 }
 
-//==========================================================================
-//
-// SetQueryIWAD
-//
-// The user had the "Don't ask again" box checked when they closed the
-// IWAD selection dialog.
-//
-//==========================================================================
-
-static void SetQueryIWad(HWND dialog)
-{
-	HWND checkbox = GetDlgItem(dialog, IDC_DONTASKIWAD);
-	int state = (int)SendMessage(checkbox, BM_GETCHECK, 0, 0);
-	bool query = (state != BST_CHECKED);
-
-	if (!query && queryiwad)
-	{
-		MessageBoxA(dialog,
-			"You have chosen not to show this dialog box in the future.\n"
-			"If you wish to see it again, hold down SHIFT while starting " GAMENAME ".",
-			"Don't ask me this again",
-			MB_OK | MB_ICONINFORMATION);
-	}
-
-	queryiwad = query;
-}
-
 bool HoldingQueryKey(const char* key)
 {
 	int vkey = 0;
