@@ -1023,7 +1023,7 @@ protected:
 	bool finished = false;
 	bool success = false;
 
-	virtual void UpdateProgress(curl_off_t dltotal, curl_off_t dlnow)
+	virtual void UpdateProgress(curl_off_t dltotal, curl_off_t dlnow) override
 	{
 		progress_lock.lock();
 		current_download = dlnow;
