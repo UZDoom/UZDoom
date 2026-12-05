@@ -29,7 +29,9 @@
 #include <stdio.h>
 #include <exception>
 #include <stdexcept>
+
 #include "basics.h"
+#include "printf.h"
 
 #define MAX_ERRORTEXT	1024
 
@@ -100,7 +102,7 @@ public:
 };
 
 void I_ShowFatalError(const char *message);
-[[noreturn]] void I_Error (const char *error, ...) GCCPRINTF(1,2);
-[[noreturn]] void I_FatalError (const char *error, ...) GCCPRINTF(1,2);
+[[noreturn]] void I_Error (const char *error, ...) PRINTFISH(1, 2);
+[[noreturn]] void I_FatalError (const char *error, ...) PRINTFISH(1, 2);
 
 #endif //__ERRORS_H__

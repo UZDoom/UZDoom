@@ -1380,9 +1380,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_LogFloat)
 	PARAM_BOOL(local);
 
 	if (local && !self->CheckLocalView()) return 0;
-	IGNORE_FORMAT_PRE
 	Printf("%g\n", num);
-	IGNORE_FORMAT_POST
 	return 0;
 }
 

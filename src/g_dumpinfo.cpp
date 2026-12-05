@@ -294,10 +294,17 @@ CCMD(dump3df)
 			double height = ffloors[i]->top.plane->ZatPoint(sector->centerspot);
 			double bheight = ffloors[i]->bottom.plane->ZatPoint(sector->centerspot);
 
-			Printf("FFloor %d @ top = %f (model = %d), bottom = %f (model = %d), flags = %B, alpha = %d %s %s\n",
-				i, height, ffloors[i]->top.model->sectornum,
+#ifdef __GNUC__
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wformat"
+#endif // %B is supported by the library, but as of c++20 it triggers compiler warnings
+			Printf("%d FFloor %d @ top = %f (model = %d), bottom = %f (model = %d), flags = %B, alpha = %d %s %s\n",
+				sec, i, height, ffloors[i]->top.model->sectornum,
 				bheight, ffloors[i]->bottom.model->sectornum,
 				ffloors[i]->flags, ffloors[i]->alpha, (ffloors[i]->flags&FF_EXISTS) ? "Exists" : "", (ffloors[i]->flags&FF_DYNAMIC) ? "Dynamic" : "");
+#ifdef __GNUC__
+# pragma GCC diagnostic pop
+#endif
 		}
 	}
 }
@@ -435,7 +442,7 @@ CCMD(listsnapshots)
 		FCompressedBuffer *snapshot = &wadlevelinfos[i].Snapshot;
 		if (snapshot->mBuffer != nullptr)
 		{
-			Printf("%s (%lu -> %lu bytes)\n", wadlevelinfos[i].MapName.GetChars(), snapshot->mCompressedSize, snapshot->mSize);
+			Printf("%s (%zu -> %zu bytes)\n", wadlevelinfos[i].MapName.GetChars(), snapshot->mCompressedSize, snapshot->mSize);
 		}
 	}
 }

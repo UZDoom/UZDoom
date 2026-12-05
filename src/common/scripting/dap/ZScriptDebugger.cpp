@@ -463,7 +463,7 @@ dap::ResponseOrError<dap::ScopesResponse> ZScriptDebugger::GetScopes(const dap::
 	std::vector<std::shared_ptr<StateNodeBase>> frameScopes;
 	if (request.frameId < 0)
 	{
-		RETURN_DAP_ERROR(StringFormat("Invalid frameId %lld", static_cast<int64_t>(request.frameId)).c_str());
+		RETURN_DAP_ERROR(StringFormat("Invalid frameId %" PRId64, static_cast<int64_t>(request.frameId)).c_str());
 	}
 	auto frameId = static_cast<uint32_t>(request.frameId);
 	if (!m_runtimeState->ResolveChildrenByParentId(frameId, frameScopes))
@@ -504,7 +504,7 @@ dap::ResponseOrError<dap::VariablesResponse> ZScriptDebugger::GetVariables(const
 	{
 
 		// Don't log, this happens as a result of a variables request being sent after a step request that invalidates the state
-		return dap::Error(StringFormat("No such variablesReference %lld", static_cast<int64_t>(request.variablesReference)).c_str());
+		return dap::Error(StringFormat("No such variablesReference %" PRId64, static_cast<int64_t>(request.variablesReference)).c_str());
 	}
 	bool only_indexed = request.filter.value("") == "indexed";
 	bool only_named = request.filter.value("") == "named";
@@ -664,11 +664,11 @@ dap::ResponseOrError<dap::EvaluateResponse> ZScriptDebugger::Evaluate(const dap:
 		if( m_runtimeState->ResolveStateById(static_cast<int32_t>(frameId), _frameNode)){
 			auto frameNode = std::dynamic_pointer_cast<StackFrameStateNode>(_frameNode);
 			if (!frameNode){
-				RETURN_DAP_ERROR(StringFormat("Could not find frameId %lld", frameId).c_str());
+				RETURN_DAP_ERROR(StringFormat("Could not find frameId %" PRId64, frameId).c_str());
 			}
 			auto frameNodePath = m_runtimeState->GetPathById(frameNode->GetId());
 			if(frameNodePath.empty()){
-				RETURN_DAP_ERROR(StringFormat("Could not find frameId %lld", frameId).c_str());
+				RETURN_DAP_ERROR(StringFormat("Could not find frameId %" PRId64, frameId).c_str());
 			}
 			// try locals first
 			std::string localsPath = StringFormat("%s.%s", frameNodePath.c_str(), StackFrameStateNode::LOCAL_SCOPE_NAME);
