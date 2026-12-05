@@ -374,7 +374,6 @@ DWORD WinMIDIDevice::PlayerLoop()
 			return MMSYSERR_ERROR;
 		}
 	}
-	return 0;
 }
 
 
