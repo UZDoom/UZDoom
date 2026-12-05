@@ -423,7 +423,6 @@ bool Win32GLVideo::InitHardware(HWND Window, int multisample)
 	}
 	// We get here if the driver doesn't support the modern context creation API which always means an old driver.
 	I_FatalError("R_OPENGL: Unable to create an OpenGL render context. Insufficient driver support for context creation\n");
-	return false;
 }
 
 //==========================================================================

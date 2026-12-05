@@ -461,8 +461,6 @@ bool DFraggleThinker::wait_finished(DRunningScript *script)
 
 	default: return true;
 	}
-
-	return false;
 }
 
 //==========================================================================
