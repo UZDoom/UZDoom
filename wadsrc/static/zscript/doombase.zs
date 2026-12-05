@@ -208,6 +208,9 @@ extend class Object
 	native static void S_StartSound (Sound sound_id, int channel, int flags = 0, float volume = 1, float attenuation = ATTN_NORM, float pitch = 0.0, float startTime = 0.0);
 	native static void S_StartSoundAt(Vector3 pos, Sound sound_id, int channel, int flags = 0, double volume = 1, double attenuation = ATTN_NORM, double pitch = 0.0, double startTime = 0.0);
 	native static void S_PauseSound (bool notmusic, bool notsfx);
+	native static void S_StopSound(int channel);
+	native static void S_ChangeSoundVolume(int channel, double volume);
+	native static void S_ChangeSoundPitch(int channel, double pitch);
 	native static void S_ResumeSound (bool notsfx);
 	native static bool S_ChangeMusic(String music_name, int order = 0, bool looping = true, bool force = false);
 	native static float S_GetLength(Sound sound_id);

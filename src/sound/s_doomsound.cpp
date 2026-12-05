@@ -424,6 +424,47 @@ DEFINE_ACTION_FUNCTION_NATIVE(DObject, S_StartSoundAt, S_StartSoundAt)
 	return 0;
 }
 
+static void StopSound(int channel)
+{
+	soundEngine->StopSound(SOURCE_None, nullptr, channel);
+}
+
+DEFINE_ACTION_FUNCTION_NATIVE(DObject, S_StopSound, StopSound)
+{
+	PARAM_PROLOGUE;
+	PARAM_INT(channel);
+	StopSound(channel);
+	return 0;
+}
+
+static void ChangeSoundVolume(int channel, double volume)
+{
+	soundEngine->ChangeSoundVolume(SOURCE_None, nullptr, channel, volume);
+}
+
+DEFINE_ACTION_FUNCTION_NATIVE(DObject, S_ChangeSoundVolume, ChangeSoundVolume)
+{
+	PARAM_PROLOGUE;
+	PARAM_INT(channel);
+	PARAM_FLOAT(volume);
+	ChangeSoundVolume(channel, volume);
+	return 0;
+}
+
+static void ChangeSoundPitch(int channel, double pitch)
+{
+	soundEngine->ChangeSoundPitch(SOURCE_None, nullptr, channel, pitch);
+}
+
+DEFINE_ACTION_FUNCTION_NATIVE(DObject, S_ChangeSoundPitch, ChangeSoundPitch)
+{
+	PARAM_PROLOGUE;
+	PARAM_INT(channel);
+	PARAM_FLOAT(pitch);
+	ChangeSoundPitch(channel, pitch);
+	return 0;
+}
+
 //==========================================================================
 //
 //
