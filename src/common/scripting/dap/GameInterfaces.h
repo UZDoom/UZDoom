@@ -789,7 +789,7 @@ static std::string GetParameterName(const VMFrame *m_stackFrame, int paramidx)
 			return params[paramidx].GetChars();
 		}
 	}
-	return StringFormat("%s%zu", ARG, paramidx - GetImplicitParmeterCount(m_stackFrame));
+	return StringFormat("%s%d", ARG, paramidx - GetImplicitParmeterCount(m_stackFrame));
 }
 
 static FrameLocalsState GetLocalsState(const VMFrame *p_stackFrame);
