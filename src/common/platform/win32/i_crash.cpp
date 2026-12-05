@@ -221,8 +221,6 @@ static DWORD WINAPI WriteMiniDumpInAnotherThread (LPVOID lpParam);
 static INT_PTR CALLBACK DetailsDlgProc (HWND hDlg, UINT message, WPARAM wParam, LPARAM lParam);
 static void SetEditControl (HWND control, HWND sizedisplay, int filenum);
 
-static BOOL UploadReport (HANDLE report, bool gziped);
-
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
 extern HINSTANCE g_hInst;

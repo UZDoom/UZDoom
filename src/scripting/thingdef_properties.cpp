@@ -450,20 +450,6 @@ int MatchString (const char *in, const char **strings)
 
 //==========================================================================
 //
-// Get access to scripted pointers.
-// They need a bit more work than other variables.
-//
-//==========================================================================
-
-static bool PointerCheck(PType *symtype, PType *checktype)
-{
-	auto symptype = PType::toClassPointer(symtype);
-	auto checkptype = PType::toClassPointer(checktype);
-	return symptype != nullptr && checkptype != nullptr && symptype->ClassRestriction->IsDescendantOf(checkptype->ClassRestriction);
-}
-
-//==========================================================================
-//
 // Info Property handlers
 //
 //==========================================================================

@@ -224,7 +224,7 @@ static bool TypeIsStructOrStructPtr(PType *p_type)
 	return type && type->isStruct();
 }
 
-static bool TypeIsNonStructContainer(PType *p_type)
+[[maybe_unused]] static bool TypeIsNonStructContainer(PType *p_type)
 {
 	auto type = p_type;
 	if (type && type->isPointer())
@@ -234,7 +234,7 @@ static bool TypeIsNonStructContainer(PType *p_type)
 	return type && type->isContainer() && !type->isStruct();
 }
 
-static bool TypeIsArrayOrArrayPtr(PType *p_type)
+[[maybe_unused]] static bool TypeIsArrayOrArrayPtr(PType *p_type)
 {
 	auto type = p_type;
 	if (type->isPointer())
@@ -478,7 +478,7 @@ static inline BasicType GetBasicType(PType *type)
 }
 
 
-static int GetScriptFileID(const std::string &script_path)
+[[maybe_unused]] static int GetScriptFileID(const std::string &script_path)
 {
 	int containerLump = -1;
 	std::string namespaceName = GetArchiveNameFromPath(script_path);
@@ -506,7 +506,7 @@ static int GetScriptFileID(const std::string &script_path)
 	return ret;
 }
 
-static std::map<std::string, int> FindScripts(const std::string &filter, int baselump = -1)
+[[maybe_unused]] static std::map<std::string, int> FindScripts(const std::string &filter, int baselump = -1)
 {
 	std::map<std::string, int> scriptNames;
 	int filelump = -1;
@@ -547,7 +547,7 @@ static std::map<std::string, int> FindScripts(const std::string &filter, int bas
 	return scriptNames;
 }
 
-static std::map<std::string, int> FindAllScripts(int baselump = -1)
+[[maybe_unused]] static std::map<std::string, int> FindAllScripts(int baselump = -1)
 {
 	std::map<std::string, int>  scriptNames;
 	for (int i = 0; i < fileSystem.GetNumEntries(); ++i)
@@ -620,7 +620,7 @@ static std::vector<std::pair<std::string, PField *>> GetStructFieldInfo(PType *m
 	return fields;
 }
 
-static void GetLocalsNames(VMFrame *m_stackFrame, std::vector<std::string> &names)
+[[maybe_unused]] static void GetLocalsNames(VMFrame *m_stackFrame, std::vector<std::string> &names)
 {
 	VMScriptFunction *func = dynamic_cast<VMScriptFunction *>(m_stackFrame->Func);
 	auto locals = func->GetLocalVariableBlocksAt(m_stackFrame->PC);
@@ -662,7 +662,7 @@ static VMScriptFunction *GetVMScriptFunction(VMFunction *func)
 	return dynamic_cast<VMScriptFunction *>(func);
 }
 
-static bool FunctionIsAnonymousStateFunction(VMFunction *func)
+[[maybe_unused]] static bool FunctionIsAnonymousStateFunction(VMFunction *func)
 {
 	if (!func || func->Name != 0)
 	{
@@ -792,9 +792,9 @@ static std::string GetParameterName(const VMFrame *m_stackFrame, int paramidx)
 	return StringFormat("%s%d", ARG, paramidx - GetImplicitParmeterCount(m_stackFrame));
 }
 
-static FrameLocalsState GetLocalsState(const VMFrame *p_stackFrame);
+[[maybe_unused]]  static FrameLocalsState GetLocalsState(const VMFrame *p_stackFrame);
 
-static StructInfo GetStructState(std::string struct_name, VMValue m_value, PType *m_type, const VMFrame *m_currentFrame)
+[[maybe_unused]] static StructInfo GetStructState(std::string struct_name, VMValue m_value, PType *m_type, const VMFrame *m_currentFrame)
 {
 
 	StructInfo m_structInfo;
@@ -1054,7 +1054,7 @@ static FrameLocalsState GetLocalsState(const VMFrame *p_stackFrame)
 	return localState;
 }
 
-static bool PCIsAtNativeCall(VMFrame *frame)
+[[maybe_unused]] static bool PCIsAtNativeCall(VMFrame *frame)
 {
 	if (!frame->PC)
 	{
@@ -1086,7 +1086,7 @@ static bool PCIsAtNativeCall(VMFrame *frame)
 	return false;
 }
 
-static VMFunction *GetCalledFunction(VMFrame *frame)
+[[maybe_unused]] static VMFunction *GetCalledFunction(VMFrame *frame)
 {
 	if (!frame->PC)
 	{
@@ -1115,7 +1115,7 @@ static VMFunction *GetCalledFunction(VMFrame *frame)
 }
 
 
-static std::string AddrToString(VMFunction *func, void *addr)
+[[maybe_unused]] static std::string AddrToString(VMFunction *func, void *addr)
 {
 	// TODO: VSCode doesn't currently support non-number addresses (although the spec clearly implies it's allowed)
 	// VMScriptFunction *scriptFunc = func ? dynamic_cast<VMScriptFunction *>(func) : nullptr;
@@ -1128,7 +1128,7 @@ static std::string AddrToString(VMFunction *func, void *addr)
 	return StringFormat("%p", addr);
 }
 
-static FState *GetStateFromIdx(int i, PClass *actorClass, PClassActor *&rActualOwner)
+[[maybe_unused]] static FState *GetStateFromIdx(int i, PClass *actorClass, PClassActor *&rActualOwner)
 {
 	FState *state;
 	if (!actorClass)
@@ -1159,12 +1159,7 @@ static FState *GetStateFromIdx(int i, PClass *actorClass, PClassActor *&rActualO
 	return state;
 }
 
-static FConsoleCommand *FindConsoleCommand(const std::string &name)
-{
-	return FConsoleCommand::FindByName(name.c_str());
-}
-
-static FBaseCVar *FindConsoleVariable(const std::string &name)
+[[maybe_unused]] static FBaseCVar *FindConsoleVariable(const std::string &name)
 {
 	return FindCVar(name.c_str(), nullptr);
 }

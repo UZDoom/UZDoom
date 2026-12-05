@@ -1056,27 +1056,6 @@ void FFont::RecordAllTextureColors(uint32_t *usedcolors)
 
 //==========================================================================
 //
-// compare
-//
-// Used for sorting colors by brightness.
-//
-//==========================================================================
-
-static int compare (const void *arg1, const void *arg2)
-{
-	if (RPART(GPalette.BaseColors[*((uint8_t *)arg1)]) * 299 +
-		GPART(GPalette.BaseColors[*((uint8_t *)arg1)]) * 587 +
-		BPART(GPalette.BaseColors[*((uint8_t *)arg1)]) * 114  <
-		RPART(GPalette.BaseColors[*((uint8_t *)arg2)]) * 299 +
-		GPART(GPalette.BaseColors[*((uint8_t *)arg2)]) * 587 +
-		BPART(GPalette.BaseColors[*((uint8_t *)arg2)]) * 114)
-		return -1;
-	else
-		return 1;
-}
-
-//==========================================================================
-//
 // FFont :: GetLuminosity
 //
 //==========================================================================

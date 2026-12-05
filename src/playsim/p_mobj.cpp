@@ -3342,6 +3342,8 @@ static void PlayerLandedMakeRumble(AActor* self, AActor *onmobj)
 	}
 }
 
+#if 0
+// this shouldn't be unused?
 static void PlayerDiedMakeRumble(AActor* self, AActor *source)
 {
 	IFVIRTUALPTR(self, AActor, PlayerDiedMakeRumble)
@@ -3350,6 +3352,7 @@ static void PlayerDiedMakeRumble(AActor* self, AActor *source)
 		VMCall(func, params, 2, nullptr, 0);
 	}
 }
+#endif
 
 //===========================================================================
 //
