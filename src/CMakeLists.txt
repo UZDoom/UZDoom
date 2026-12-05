@@ -1595,7 +1595,6 @@ if(STRICT_WARNINGS)
 				-Wno-nested-anon-types # super noisy, outright disable for now
 				-Wno-nullability-extension # super noisy, outright disable for now
 				-Wno-error=non-pod-varargs
-				-Wno-error=reorder-ctor
 				$<$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,20>:
 					-Wno-error=nontrivial-memcall
 				>
