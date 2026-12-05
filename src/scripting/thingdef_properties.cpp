@@ -875,7 +875,6 @@ DEFINE_PROPERTY(bouncetype, S, Actor)
 	if (match < 0)
 	{
 		I_Error("Unknown bouncetype %s", id);
-		match = 0;
 	}
 	defaults->BounceFlags &= ~(BOUNCE_TypeMask | BOUNCE_UseSeeSound);
 	defaults->BounceFlags |= flags[match];
@@ -1288,7 +1287,6 @@ DEFINE_CLASS_PROPERTY(bobstyle, S, Weapon)
 	if (match < 0)
 	{
 		I_Error("Unknown bobstyle %s", id);
-		match = 0;
 	}
 	defaults->IntVar(NAME_BobStyle) = (int)styles[match];
 }

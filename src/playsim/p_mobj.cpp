@@ -5711,7 +5711,6 @@ static AActor* SpawnClientSide(PClassActor* type, double x, double y, double z, 
 	if (!GetDefaultByType(type)->IsClientSide())
 	{
 		ThrowAbortException(X_OTHER, "Tried to spawn a non-clientside Actor from a clientside spawn function.");
-		return nullptr;
 	}
 
 	return AActor::StaticSpawn(currentVMLevel, type, { x, y, z }, (replace_t)flags);

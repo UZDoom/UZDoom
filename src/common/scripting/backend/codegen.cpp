@@ -5881,17 +5881,14 @@ static DObject *BuiltinNew(PClass *cls, int outerside, int backwardscompatible)
 	if (cls == nullptr)
 	{
 		ThrowAbortException(X_OTHER, "New without a class");
-		return nullptr;
 	}
 	if (cls->ConstructNative == nullptr)
 	{
 		ThrowAbortException(X_OTHER, "Class %s requires native construction", cls->TypeName.GetChars());
-		return nullptr;
 	}
 	if (cls->bAbstract)
 	{
 		ThrowAbortException(X_OTHER, "Cannot instantiate abstract class %s", cls->TypeName.GetChars());
-		return nullptr;
 	}
 	// [ZZ] validate readonly and between scope construction
 	if (outerside) FScopeBarrier::ValidateNew(cls, outerside - 1);
