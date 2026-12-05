@@ -822,7 +822,6 @@ DLL_EXPORT zmusic_bool ChangeMusicSettingInt(EIntConfigKey key, MusInfo *currSon
 			return false;
 
 	}
-	return false;
 }
 
 DLL_EXPORT zmusic_bool ChangeMusicSettingFloat(EFloatConfigKey key, MusInfo* currSong, float value, float *pRealValue)
@@ -1025,7 +1024,6 @@ DLL_EXPORT zmusic_bool ChangeMusicSettingFloat(EFloatConfigKey key, MusInfo* cur
 			return false;
 
 	}
-	return false;
 }
 
 DLL_EXPORT zmusic_bool ChangeMusicSettingString(EStringConfigKey key, MusInfo* currSong, const char *value)
@@ -1119,7 +1117,6 @@ DLL_EXPORT zmusic_bool ChangeMusicSettingString(EStringConfigKey key, MusInfo* c
 			return devType() == MDEV_WILDMIDI;
 #endif
 	}
-	return false;
 }
 
 static ZMusicConfigurationSetting config[] = {
