@@ -8589,9 +8589,14 @@ scriptwait:
 			break;
 
 		case PCD_PRINTBINARY:
-			IGNORE_FORMAT_PRE
+#ifdef __GNUC__
+# pragma GCC diagnostic push
+# pragma GCC diagnostic ignored "-Wformat"
+#endif // %B is supported by the library, but as of c++20 it triggers compiler warnings
 			work.AppendFormat ("%B", STACK(1));
-			IGNORE_FORMAT_POST
+#ifdef __GNUC__
+# pragma GCC diagnostic pop
+#endif
 			--sp;
 			break;
 

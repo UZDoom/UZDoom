@@ -183,8 +183,8 @@ protected:
 	ZCC_ExprTypeRef *NodeFromSymbolType(PSymbolType *sym, ZCC_Expression *idnode);
 
 
-	void Warn(ZCC_TreeNode *node, const char *msg, ...) GCCPRINTF(3,4);
-	void Error(ZCC_TreeNode *node, const char *msg, ...) GCCPRINTF(3,4);
+	void Warn(ZCC_TreeNode *node, const char *msg, ...) PRINTFISH(3, 4);
+	void Error(ZCC_TreeNode *node, const char *msg, ...) PRINTFISH(3, 4);
 	void MessageV(ZCC_TreeNode *node, const char *txtcolor, const char *msg, va_list argptr);
 
 	FxExpression *ConvertAST(PContainerType *cclass, ZCC_TreeNode *ast);

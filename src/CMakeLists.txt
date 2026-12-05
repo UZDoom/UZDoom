@@ -1564,8 +1564,6 @@ if(STRICT_WARNINGS)
 			-Wno-cast-function-type # super noisy, outright disable for now
 			-Wno-error=deprecated-declarations
 			-Wno-error=enum-compare
-			-Wno-error=format
-			-Wno-error=format-extra-args
 			-Wno-free-nonheap-object # super noisy, outright disable for now
 			-Wno-error=ignored-attributes
 			-Wno-error=implicit-fallthrough

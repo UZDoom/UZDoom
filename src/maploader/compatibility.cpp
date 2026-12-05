@@ -339,7 +339,9 @@ FName MapLoader::CheckCompatibility(MapData *map)
 		if (flags != NULL)
 		{
 			Printf(", cflags = %08x, cflags2 = %08x, bflags = %08x\n",
-				flags->Flags1, flags->Flags2, flags->BugCompatFlags);
+				static_cast<unsigned>(flags->Flags1),
+				static_cast<unsigned>(flags->Flags2),
+				static_cast<unsigned>(flags->BugCompatFlags));
 		}
 		else
 		{
