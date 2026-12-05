@@ -37,6 +37,7 @@
 #include <miniz.h>
 #include <vector>
 #include <string>
+#include <tuple>
 #include "file_zip.h"
 #include "w_zip.h"
 
@@ -210,7 +211,7 @@ bool FZipFile::Open()
 		FZipEndOfCentralDirectory info;
 		// Read the central directory info.
 		fseek(Reader, centraldir, SEEK_SET);
-		fread(&info, 1, sizeof(FZipEndOfCentralDirectory), Reader);
+		std::ignore = fread(&info, 1, sizeof(FZipEndOfCentralDirectory), Reader);
 
 		// No multi-disk zips!
 		if (info.NumEntries != info.NumEntriesOnAllDisks ||
@@ -228,7 +229,7 @@ bool FZipFile::Open()
 		FZipEndOfCentralDirectory64 info;
 		// Read the central directory info.
 		fseek(Reader, centraldir, SEEK_SET);
-		fread(&info, 1, sizeof(FZipEndOfCentralDirectory64), Reader);
+		std::ignore = fread(&info, 1, sizeof(FZipEndOfCentralDirectory64), Reader);
 
 		// No multi-disk zips!
 		if (info.NumEntries != info.NumEntriesOnAllDisks ||
@@ -244,7 +245,7 @@ bool FZipFile::Open()
 	// Load the entire central directory. Too bad that this contains variable length entries...
 	void *directory = malloc(dirsize);
 	fseek(Reader, DirectoryOffset, SEEK_SET);
-	fread(directory, 1, dirsize, Reader);
+	std::ignore = fread(directory, 1, dirsize, Reader);
 
 	char *dirptr = (char*)directory;
 
@@ -354,7 +355,7 @@ void FZipFile::SetEntryAddress(uint32_t entry)
 	int skiplen;
 
 	fseek(Reader, Entries[entry].Position, SEEK_SET);
-	fread(&localHeader, 1, sizeof(localHeader), Reader);
+	std::ignore = fread(&localHeader, 1, sizeof(localHeader), Reader);
 	skiplen = LittleShort(localHeader.NameLength) + LittleShort(localHeader.ExtraLength);
 	Entries[entry].Position += sizeof(localHeader) + skiplen;
 	Entries[entry].Flags &= ~RESFF_NEEDFILESTART;
