@@ -621,7 +621,7 @@ bool WinMIDIDevice::Update()
 		}
 		else
 		{
-			snprintf(errmsg, 100, "%s%08x", m, code);
+			snprintf(errmsg, 100, "%s%08lx", m, code);
 		}
 		throw std::runtime_error(errmsg);
 	}
