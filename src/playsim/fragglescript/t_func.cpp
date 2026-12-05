@@ -379,7 +379,6 @@ bool FParser::CheckArgs(int cnt)
 	if (t_argc<cnt)
 	{
 		script_error("Insufficient parameters for '%s'\n", t_func.GetChars());
-		return false;
 	}
 	return true;
 }

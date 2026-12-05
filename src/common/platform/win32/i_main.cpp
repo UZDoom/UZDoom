@@ -665,7 +665,6 @@ int WINAPI wWinMain (HINSTANCE hInstance, HINSTANCE nothing, LPWSTR cmdline, int
 		if (setJumpResult)
 		{
 			ExitFatally(0);
-			return 0;
 		}
 		setJumpResult = true;
 #endif // _M_X64

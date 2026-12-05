@@ -1554,7 +1554,6 @@ if(STRICT_WARNINGS)
 			/wd4458 # declaration hides class member
 			/wd4459 # declaration hides global declaration
 			/wd4701 # potentially uninitialized local variable used
-			/wd4702 # unreachable code
 			/wd4703 # potentially uninitialized local pointer variable used
 			/wd4996 # symbol was declared deprecated
 			/wd5054 # operator deprecated between enumerations of different types
