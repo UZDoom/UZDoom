@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.11)
+cmake_minimum_required(VERSION 3.16)
 project(zwidget)
 
 if (UNIX AND NOT APPLE)
@@ -17,6 +17,14 @@ if(NOT ${SDL2_FOUND})
 	pkg_search_module(SDL2 sdl2)
 endif()
 
+set(ZWIDGET_ThIRDPARTY_SOURCES
+	src/core/picopng/picopng.cpp
+	src/core/picopng/picopng.h
+	src/core/nanosvg/nanosvg.cpp
+	src/core/nanosvg/nanosvg.h
+	src/core/nanosvg/nanosvgrast.h
+)
+
 set(ZWIDGET_SOURCES
 	src/core/canvas.cpp
 	src/core/font.cpp
@@ -29,11 +37,6 @@ set(ZWIDGET_SOURCES
 	src/core/pathfill.cpp
 	src/core/truetypefont.cpp
 	src/core/truetypefont.h
-	src/core/picopng/picopng.cpp
-	src/core/picopng/picopng.h
-	src/core/nanosvg/nanosvg.cpp
-	src/core/nanosvg/nanosvg.h
-	src/core/nanosvg/nanosvgrast.h
 	src/widgets/lineedit/lineedit.cpp
 	src/widgets/mainwindow/mainwindow.cpp
 	src/widgets/menubar/menubar.cpp
@@ -61,6 +64,7 @@ set(ZWIDGET_SOURCES
 	src/systemdialogs/open_folder_dialog.cpp
 	src/systemdialogs/open_file_dialog.cpp
 	src/systemdialogs/save_file_dialog.cpp
+	${ZWIDGET_ThIRDPARTY_SOURCES}
 )
 
 set(ZWIDGET_INCLUDES
@@ -222,12 +226,6 @@ if(SDL2_FOUND AND NOT WIN32)
 	set(ZWIDGET_DEFINES ${ZWIDGET_DEFINES} -DUSE_SDL2)
 endif()
 
-if(MSVC)
-	set(CXX_WARNING_FLAGS /W3)
-else()
-	set(CXX_WARNING_FLAGS -Wall -Wpedantic)
-endif()
-
 add_library(zwidget STATIC ${ZWIDGET_SOURCES} ${ZWIDGET_INCLUDES})
 target_compile_options(zwidget PRIVATE ${ZWIDGET_COMPILE_OPTIONS})
 target_compile_definitions(zwidget PRIVATE ${ZWIDGET_DEFINES})
@@ -243,10 +241,12 @@ if(SDL2_FOUND)
 	endif()
 endif()
 set_target_properties(zwidget PROPERTIES CXX_STANDARD 20)
-target_compile_options(zwidget PRIVATE ${CXX_WARNING_FLAGS})
 
 if(MSVC)
 	set_property(TARGET zwidget PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+	set_source_files_properties(${ZWIDGET_THIRDPARTY_SOURCES} PROPERTIES COMPILE_OPTIONS "/WX-")
+else()
+	set_source_files_properties(${ZWIDGET_THIRDPARTY_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wno-error")
 endif()
 
 option(ZWIDGET_BUILD_EXAMPLE "Build the zwidget example application" ON)
@@ -257,7 +257,6 @@ if(ZWIDGET_BUILD_EXAMPLE)
 		example/picopng.cpp
 		example/picopng.h
 	)
-	target_compile_options(zwidget_example PRIVATE ${CXX_WARNING_FLAGS})
 
 	add_custom_command(
 		TARGET zwidget_example POST_BUILD
