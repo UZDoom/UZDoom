@@ -1592,7 +1592,6 @@ if(STRICT_WARNINGS)
 				-Wno-error=deprecated-anon-enum-enum-conversion
 				-Wno-gnu-anonymous-struct # super noisy, outright disable for now
 				-Wno-gnu-label-as-value # super noisy, outright disable for now
-				-Wno-error=inconsistent-missing-override
 				-Wno-error=nan-infinity-disabled
 				-Wno-nested-anon-types # super noisy, outright disable for now
 				-Wno-nullability-extension # super noisy, outright disable for now
