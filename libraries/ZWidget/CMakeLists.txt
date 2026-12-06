@@ -17,7 +17,7 @@ if(NOT ${SDL2_FOUND})
 	pkg_search_module(SDL2 sdl2)
 endif()
 
-set(ZWIDGET_ThIRDPARTY_SOURCES
+set(ZWIDGET_THIRDPARTY_SOURCES
 	src/core/picopng/picopng.cpp
 	src/core/picopng/picopng.h
 	src/core/nanosvg/nanosvg.cpp
@@ -64,7 +64,7 @@ set(ZWIDGET_SOURCES
 	src/systemdialogs/open_folder_dialog.cpp
 	src/systemdialogs/open_file_dialog.cpp
 	src/systemdialogs/save_file_dialog.cpp
-	${ZWIDGET_ThIRDPARTY_SOURCES}
+	${ZWIDGET_THIRDPARTY_SOURCES}
 )
 
 set(ZWIDGET_INCLUDES
