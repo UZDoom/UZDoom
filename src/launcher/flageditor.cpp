@@ -14,15 +14,17 @@
 */
 
 #include "flageditor.h"
+#include "theme.h"
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QEvent>
-#include <QFormLayout>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
@@ -67,8 +69,8 @@ FlagEditorDialog::FlagEditorDialog(const FlagValues& initial, QWidget* parent)
 	: QDialog(parent), flagValues(initial)
 {
 	setWindowTitle(LStr("LAUNCHER_FLAG_EDITOR", "Flag Editor"));
-	setMinimumSize(540, 620);
-	resize(560, 700);
+	setMinimumSize(640, 620);
+	resize(660, 700);
 
 	QVBoxLayout* mainLayout = new QVBoxLayout(this);
 
@@ -85,14 +87,21 @@ FlagEditorDialog::FlagEditorDialog(const FlagValues& initial, QWidget* parent)
 	mainLayout->addLayout(topRow);
 
 	QHBoxLayout* applyRow = new QHBoxLayout();
+	applyRow->setSpacing(16);
 	chkApplyDM = new QCheckBox(LStr("LAUNCHER_APPLY_DMFLAGS", "Always apply DMFlags (even in Singleplayer)"), this);
 	chkApplyDM->setChecked(flagValues.alwaysApplyDMFlags);
 	connect(chkApplyDM, &QCheckBox::toggled, this, [this](bool on) { flagValues.alwaysApplyDMFlags = on; });
 
+	chkApplyCompat = new QCheckBox(LStr("LAUNCHER_APPLY_COMPATFLAGS", "Always apply CompatFlags (Overrides WAD enforcement)"), this);
+	chkApplyCompat->setChecked(flagValues.alwaysApplyCompatFlags);
+	connect(chkApplyCompat, &QCheckBox::toggled, this, [this](bool on) { flagValues.alwaysApplyCompatFlags = on; });
+
 	applyRow->addWidget(chkApplyDM);
+	applyRow->addWidget(chkApplyCompat);
+	applyRow->addStretch();
 	mainLayout->addLayout(applyRow);
 
-	QTabWidget* tabs = new QTabWidget(this);
+	tabs = new QTabWidget(this);
 
 	auto makeScrollTab = [&](const QString& tabTitle, bool isCompat, const std::vector<FlagInfo>& defs)
 	{
@@ -107,8 +116,10 @@ FlagEditorDialog::FlagEditorDialog(const FlagValues& initial, QWidget* parent)
 		tabs->addTab(scroll, tabTitle);
 	};
 
-	makeScrollTab(LStr("GMPLYMNU_TITLE", "Gameplay Flags (DMFlags)"), false, getDMFlagsList());
-	makeScrollTab(LStr("CMPTMNU_TITLE", "Compatibility Flags"), true, getCompatFlagsList());
+	dmTabBaseTitle = LStr("GMPLYMNU_TITLE", "Gameplay Flags (DMFlags)");
+	compatTabBaseTitle = LStr("CMPTMNU_TITLE", "Compatibility Flags");
+	makeScrollTab(dmTabBaseTitle, false, getDMFlagsList());
+	makeScrollTab(compatTabBaseTitle, true, getCompatFlagsList());
 	mainLayout->addWidget(tabs, 1);
 
 	QGridLayout* numGrid = new QGridLayout();
@@ -231,9 +242,19 @@ void FlagEditorDialog::populateCheckboxes(QVBoxLayout* container, bool isCompat,
 					return;
 
 				const BoundFlag& bf = boundFlags[idx];
-				const uint32_t selectedVal = static_cast<uint32_t>(bf.combo->itemData(comboIdx).toUInt());
+				const QVariant v = bf.combo->itemData(comboIdx);
+				if (!v.isValid())
+					return;
+				const uint32_t selectedVal = static_cast<uint32_t>(v.toUInt());
 				uint32_t* reg = targetRegister(bf.isCompat, bf.info.setIdx);
 				*reg = (*reg & ~bf.info.bitMask) | (selectedVal & bf.info.bitMask);
+				const int customIdx = bf.combo->findData(QVariant());
+				if (customIdx >= 0 && customIdx != comboIdx)
+				{
+					updating = true;
+					bf.combo->removeItem(customIdx);
+					updating = false;
+				}
 				syncNumericFromValues();
 			});
 		}
@@ -254,24 +275,11 @@ void FlagEditorDialog::populateCheckboxes(QVBoxLayout* container, bool isCompat,
 
 				const BoundFlag& bf = boundFlags[idx];
 				uint32_t* reg = targetRegister(bf.isCompat, bf.info.setIdx);
-				if (bf.info.bitMask != 0)
-				{
-					if (checked)
-						*reg = (*reg & ~bf.info.bitMask) | bf.info.bitVal;
-					else
-						*reg &= ~bf.info.bitMask;
-				}
+				const bool setBit = bf.info.invert ? !checked : checked;
+				if (setBit)
+					*reg |= bf.info.bitVal;
 				else
-				{
-					const bool setBit = bf.info.invert ? !checked : checked;
-					if (setBit)
-						*reg |= bf.info.bitVal;
-					else
-						*reg &= ~bf.info.bitVal;
-				}
-
-				if (bf.info.bitMask != 0)
-					syncCheckboxesFromValues(bf.isCompat ? 1 : 0, bf.info.setIdx);
+					*reg &= ~bf.info.bitVal;
 				syncNumericFromValues();
 			});
 		}
@@ -293,17 +301,28 @@ void FlagEditorDialog::syncCheckboxesFromValues(int filterIsCompat, int filterSe
 		{
 			const uint32_t masked = reg & bf.info.bitMask;
 			int matchIdx = bf.combo->findData(static_cast<unsigned int>(masked));
-			if (matchIdx < 0)
-				matchIdx = 0;
-			bf.combo->setCurrentIndex(matchIdx);
+			const int customIdx = bf.combo->findData(QVariant());
+			if (matchIdx >= 0)
+			{
+				if (customIdx >= 0)
+					bf.combo->removeItem(customIdx);
+				matchIdx = bf.combo->findData(static_cast<unsigned int>(masked));
+				bf.combo->setCurrentIndex(matchIdx);
+			}
+			else
+			{
+				int targetIdx = customIdx;
+				if (targetIdx < 0)
+				{
+					bf.combo->addItem(LStr("OPTVAL_CUSTOM", "Custom"), QVariant());
+					targetIdx = bf.combo->count() - 1;
+				}
+				bf.combo->setCurrentIndex(targetIdx);
+			}
 		}
 		else if (bf.checkbox)
 		{
-			bool isChecked = false;
-			if (bf.info.bitMask != 0)
-				isChecked = (reg & bf.info.bitMask) == bf.info.bitVal;
-			else
-				isChecked = bf.info.invert ? ((reg & bf.info.bitVal) == 0) : ((reg & bf.info.bitVal) != 0);
+			const bool isChecked = bf.info.invert ? ((reg & bf.info.bitVal) == 0) : ((reg & bf.info.bitVal) != 0);
 			bf.checkbox->setChecked(isChecked);
 		}
 	}
@@ -312,12 +331,45 @@ void FlagEditorDialog::syncCheckboxesFromValues(int filterIsCompat, int filterSe
 
 bool FlagEditorDialog::eventFilter(QObject* watched, QEvent* event)
 {
-	if (event && event->type() == QEvent::Wheel && qobject_cast<QComboBox*>(watched))
+	if (event && event->type() == QEvent::Wheel)
 	{
-		event->ignore();
-		return true;
+		if (auto* combo = qobject_cast<QComboBox*>(watched))
+		{
+			if (QWidget* parentWidget = combo->parentWidget())
+				QCoreApplication::sendEvent(parentWidget, event);
+			return true;
+		}
 	}
 	return QDialog::eventFilter(watched, event);
+}
+
+void FlagEditorDialog::accept()
+{
+	struct FieldEntry { QLineEdit* edit; uint32_t* dst; };
+	const FieldEntry fields[] = {
+		{editDm1, &flagValues.dmflags},
+		{editDm2, &flagValues.dmflags2},
+		{editDm3, &flagValues.dmflags3},
+		{editCompat1, &flagValues.compatflags},
+		{editCompat2, &flagValues.compatflags2},
+	};
+	for (const auto& f : fields)
+	{
+		bool ok = false;
+		const uint32_t val = parseUIntText(f.edit->text(), &ok);
+		if (!ok)
+		{
+			f.edit->setFocus();
+			f.edit->selectAll();
+			QMessageBox::warning(
+				this,
+				LStr("LAUNCHER_FLAG_EDITOR", "Flag Editor"),
+				LStr("LAUNCHER_INVALID_FLAG_NUMBER", "Please enter a valid integer or hexadecimal (0x...) value for all flag fields."));
+			return;
+		}
+		*f.dst = val;
+	}
+	QDialog::accept();
 }
 
 void FlagEditorDialog::syncNumericFromValues()
@@ -338,7 +390,10 @@ void FlagEditorDialog::onNumericFieldEdited()
 	if (updating)
 		return;
 
-	auto applyField = [](QLineEdit* edit, uint32_t& dst)
+	const QColor errColor = getActiveLauncherTheme().palette.logErrorFg;
+	const QString errStyle = QString("border: 1px solid %1;").arg(errColor.isValid() ? errColor.name() : QStringLiteral("#d94336"));
+
+	auto applyField = [&](QLineEdit* edit, uint32_t& dst, int isCompat, int setIdx)
 	{
 		bool ok = false;
 		const uint32_t val = parseUIntText(edit->text(), &ok);
@@ -346,25 +401,33 @@ void FlagEditorDialog::onNumericFieldEdited()
 		{
 			dst = val;
 			edit->setStyleSheet(QString());
+			syncCheckboxesFromValues(isCompat, setIdx);
 		}
 		else
 		{
-			edit->setStyleSheet("border: 1px solid #d94336;");
+			edit->setStyleSheet(errStyle);
 		}
 	};
 
-	applyField(editDm1, flagValues.dmflags);
-	applyField(editDm2, flagValues.dmflags2);
-	applyField(editDm3, flagValues.dmflags3);
-	applyField(editCompat1, flagValues.compatflags);
-	applyField(editCompat2, flagValues.compatflags2);
-
-	syncCheckboxesFromValues();
+	QObject* src = sender();
+	if (src == editDm1)
+		applyField(editDm1, flagValues.dmflags, 0, 0);
+	else if (src == editDm2)
+		applyField(editDm2, flagValues.dmflags2, 0, 1);
+	else if (src == editDm3)
+		applyField(editDm3, flagValues.dmflags3, 0, 2);
+	else if (src == editCompat1)
+		applyField(editCompat1, flagValues.compatflags, 1, 0);
+	else if (src == editCompat2)
+		applyField(editCompat2, flagValues.compatflags2, 1, 1);
 }
 
 void FlagEditorDialog::onSearchTextChanged(const QString& text)
 {
 	const QString needle = text.trimmed();
+	int dmMatches = 0;
+	int compatMatches = 0;
+
 	for (const FlagSection& section : sections)
 	{
 		bool anyVisible = false;
@@ -387,16 +450,54 @@ void FlagEditorDialog::onSearchTextChanged(const QString& text)
 			}
 			if (bf.rowWidget)
 				bf.rowWidget->setVisible(match);
-			anyVisible = anyVisible || match;
+			if (match)
+			{
+				anyVisible = true;
+				if (bf.isCompat)
+					++compatMatches;
+				else
+					++dmMatches;
+			}
 		}
 		if (section.header)
 			section.header->setVisible(anyVisible);
+	}
+
+	if (tabs && tabs->count() >= 2)
+	{
+		if (needle.isEmpty())
+		{
+			tabs->setTabText(0, dmTabBaseTitle);
+			tabs->setTabText(1, compatTabBaseTitle);
+		}
+		else
+		{
+			tabs->setTabText(0, QString("%1 (%2)").arg(dmTabBaseTitle).arg(dmMatches));
+			tabs->setTabText(1, QString("%1 (%2)").arg(compatTabBaseTitle).arg(compatMatches));
+		}
 	}
 }
 
 void FlagEditorDialog::onResetDefaults()
 {
+	const bool hasNonDefault = flagValues.alwaysApplyDMFlags
+		|| flagValues.alwaysApplyCompatFlags
+		|| flagValues.dmflags != 0 || flagValues.dmflags2 != 0 || flagValues.dmflags3 != 0
+		|| flagValues.compatflags != 0 || flagValues.compatflags2 != 0;
+	if (hasNonDefault)
+	{
+		const auto ans = QMessageBox::question(
+			this,
+			LStr("OPTMNU_DEFAULTS", "Reset to defaults"),
+			LStr("LAUNCHER_RESET_FLAGS_CONFIRM", "Reset all Gameplay (DMFlags) and Compatibility flags to 0?"),
+			QMessageBox::Yes | QMessageBox::No,
+			QMessageBox::No);
+		if (ans != QMessageBox::Yes)
+			return;
+	}
+
 	flagValues.alwaysApplyDMFlags = false;
+	flagValues.alwaysApplyCompatFlags = false;
 	flagValues.dmflags = 0;
 	flagValues.dmflags2 = 0;
 	flagValues.dmflags3 = 0;
@@ -404,6 +505,8 @@ void FlagEditorDialog::onResetDefaults()
 	flagValues.compatflags2 = 0;
 	if (chkApplyDM)
 		chkApplyDM->setChecked(false);
+	if (chkApplyCompat)
+		chkApplyCompat->setChecked(false);
 	syncCheckboxesFromValues();
 	syncNumericFromValues();
 }

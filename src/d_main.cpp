@@ -48,7 +48,6 @@
 #include "c_dispatch.h"
 #include "cmdlib.h"
 #include "common/scripting/dap/DebugServer.h"
-#include "launcher/errorwindow.h"
 #include "d_buttons.h"
 #include "d_dehacked.h"
 #include "d_event.h"
@@ -117,7 +116,6 @@
 #include "vm.h"
 #include "wi_stuff.h"
 #include "wipe.h"
-#include "zwidget/window/window.h"
 
 #ifdef __unix__
 #include "i_system.h"  // for SHARE_DIR
@@ -362,8 +360,7 @@ void SetConsoleNotifyBuffer();
 bool M_SetSpecialMenu(FName& menu, int param);	// game specific checks
 
 const FIWADInfo *D_FindIWAD(TArray<FString> &wadfiles, const char *iwad, const char *basewad);
-void InitWidgetResources(const char* basewad);
-void CloseWidgetResources();
+void ShutdownLauncherQtApplication();
 
 // PUBLIC FUNCTION PROTOTYPES ----------------------------------------------
 
@@ -821,13 +818,27 @@ CUSTOM_CVAR (Int, compatflags2, 0, CVAR_ARCHIVE|CVAR_SERVERINFO | CVAR_NOINITCAL
 	}
 }
 
-CUSTOM_CVAR(Int, compatmode, 0, CVAR_ARCHIVE|CVAR_NOINITCALL)
+CUSTOM_CVAR (Bool, alwaysapplycompatflags, false, CVAR_SERVERINFO | CVAR_NOINITCALL)
 {
-	int v, w = 0;
+	for (auto Level : AllLevels())
+	{
+		Level->ApplyCompatibility();
+		Level->ApplyCompatibility2();
+		Level->SetCompatLineOnSide(true);
+	}
+}
 
-	switch (self)
+bool D_GetCompatModeFlags(int mode, uint32_t& outCompatFlags, uint32_t& outCompatFlags2)
+{
+	uint32_t v = 0, w = 0;
+
+	switch (mode)
 	{
 	default:
+		outCompatFlags = 0;
+		outCompatFlags2 = 0;
+		return false;
+
 	case 0:
 		v = 0;
 		break;
@@ -907,8 +918,18 @@ CUSTOM_CVAR(Int, compatmode, 0, CVAR_ARCHIVE|CVAR_NOINITCALL)
 			COMPATF2_BOOMUSEBLOCKING | COMPATF2_BOOMSCROLLSTRICT | COMPATF2_GAPSQUEEZE;
 		break;
 	}
-	compatflags = v;
-	compatflags2 = w;
+
+	outCompatFlags = v;
+	outCompatFlags2 = w;
+	return true;
+}
+
+CUSTOM_CVAR(Int, compatmode, 0, CVAR_ARCHIVE|CVAR_NOINITCALL)
+{
+	uint32_t v = 0, w = 0;
+	D_GetCompatModeFlags(self, v, w);
+	compatflags = static_cast<int>(v);
+	compatflags2 = static_cast<int>(w);
 }
 
 CVAR (Flag, compat_shortTex,			compatflags,  COMPATF_SHORTTEX);
@@ -2427,8 +2448,6 @@ static void D_DoomInit()
 	if (!batchrun) Printf ("M_LoadDefaults: Load system defaults.\n");
 	M_LoadDefaults ();			// load before initing other systems
 
-	// Apply +set / +<cvar> early for CVARs used during startup (before normal + commands run),
-	// so changing renderer, support WADs, autoloads, or language takes effect on this launch.
 	static const char* const kEarlyCVars[] = {
 		"i_loadsupportwad",
 		"i_exit_on_not_found",
@@ -4300,7 +4319,6 @@ static int D_DoomMain_Internal (void)
 		I_FatalError("Cannot find " BASEWAD);
 	}
 	LoadHexFont(wad);	// load hex font early so we have it during startup.
-	InitWidgetResources(wad);
 
 	C_InitConsole(80*8, 25*8, false);
 
@@ -4502,18 +4520,6 @@ void SignalHandler(int signal)
 
 int GameMain()
 {
-	// On Windows, prefer the native win32 backend.
-	// On other platforms, use SDL until the other backends are more mature.
-	auto zwidget = DisplayBackend::TryCreateWin32();
-	if (!zwidget)
-		zwidget = DisplayBackend::TryCreateSDL2();
-	if (!zwidget)
-	{
-		fprintf(stderr, "Unable to create init zwidget\n");
-		return -1;
-	}
-	DisplayBackend::Set(std::move(zwidget));
-
 	int ret = 0;
 	GameTicRate = TICRATE;
 	I_InitTime();
@@ -4557,10 +4563,7 @@ int GameMain()
 	M_SaveDefaultsFinal();
 	DeleteStartupScreen();
 	C_UninitCVars(); // must come last so that nothing will access the CVARs anymore after deletion.
-	if(ret != 1337)
-	{
-		CloseWidgetResources();
-	}
+	ShutdownLauncherQtApplication();
 	delete Args;
 	Args = nullptr;
 	return ret;

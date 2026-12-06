@@ -78,6 +78,7 @@ private:
 		bool ok = false;
 		bool silentFail = false;
 		bool cancelled = false;
+		bool invalidJson = false;
 		std::string errorMessage;
 		std::optional<UpdaterReleaseInfo> info;
 	};
@@ -90,7 +91,7 @@ private:
 	void onBannerClicked();
 	void onDismissBannerClicked();
 
-	void runOnboardingFlow(QWidget* dialogParent);
+	bool runOnboardingFlow(QWidget* dialogParent);
 	void openUpdateMenu(bool isAutoUpdate, QWidget* dialogParent);
 	void openReleaseNotesDialog(QWidget* dialogParent) const;
 	void openFailedUpdateMenu(const std::string& err, bool checker, QWidget* dialogParent);

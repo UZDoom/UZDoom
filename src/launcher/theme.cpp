@@ -29,6 +29,7 @@
 #include <QJsonObject>
 #include <QPalette>
 #include <QRegularExpression>
+#include <QStyle>
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QtGlobal>
@@ -39,6 +40,9 @@ namespace
 {
 	LauncherThemeDefinition g_activeTheme;
 	bool g_hasActiveTheme = false;
+	std::vector<LauncherThemeDefinition> g_cachedCustomThemes;
+	bool g_customThemesLoaded = false;
+	QString g_cachedCustomThemesDir;
 
 	struct ColorFieldMeta
 	{
@@ -147,6 +151,12 @@ namespace
 			: QString();
 	}
 
+	bool isSystemHighContrast()
+	{
+		static const InterfaceTheme sysTheme = GetSystemTheme();
+		return (sysTheme & HighContrast) != 0;
+	}
+
 	bool isSystemDark()
 	{
 #if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
@@ -157,7 +167,6 @@ namespace
 				return scheme == Qt::ColorScheme::Dark;
 		}
 #endif
-		// Cache GetSystemTheme() so Linux doesn't repeatedly spawn gdbus on UI refreshes.
 		static const InterfaceTheme sysTheme = GetSystemTheme();
 		return (sysTheme & ColorScheme) != Light;
 	}
@@ -298,13 +307,25 @@ namespace
 		return themes;
 	}
 
-	std::vector<LauncherThemeDefinition> loadCustomThemes()
+	const std::vector<LauncherThemeDefinition>& getCustomThemes(bool forceReload = false)
 	{
-		std::vector<LauncherThemeDefinition> out;
-		const QDir dir(themesDir());
-		if (!dir.exists())
-			return out;
+		const QString curDir = themesDir();
+		if (g_customThemesLoaded && !forceReload && g_cachedCustomThemesDir == curDir)
+			return g_cachedCustomThemes;
 
+		g_cachedCustomThemes.clear();
+		g_cachedCustomThemesDir = curDir;
+		g_customThemesLoaded = true;
+
+		const QDir dir(curDir);
+		if (!dir.exists())
+			return g_cachedCustomThemes;
+
+		std::vector<std::string> usedIds;
+		for (const auto& b : builtInThemes())
+			usedIds.push_back(normalizeThemeId(b.id));
+
+		std::vector<LauncherThemeDefinition> out;
 		for (const QFileInfo& fi : dir.entryInfoList({QStringLiteral("*.json")}, QDir::Files | QDir::Readable))
 		{
 			QFile f(fi.absoluteFilePath());
@@ -324,9 +345,10 @@ namespace
 			if (slug.isEmpty())
 				slug = def.name.toLower();
 			slug.replace(QRegularExpression(QStringLiteral("[^a-z0-9_-]+")), QStringLiteral("_"));
-			def.id = slug.toStdString();
-			if (def.id.empty())
+			def.id = normalizeThemeId(slug.toStdString());
+			if (def.id.empty() || std::find(usedIds.begin(), usedIds.end(), def.id) != usedIds.end())
 				continue;
+			usedIds.push_back(def.id);
 
 			def.category = LauncherThemeCategory::Custom;
 			def.isDark = root.value(QStringLiteral("isDark")).toBool(true);
@@ -351,7 +373,8 @@ namespace
 		}
 
 		std::sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
-		return out;
+		g_cachedCustomThemes = std::move(out);
+		return g_cachedCustomThemes;
 	}
 
 	LauncherThemeDefinition resolveTheme(const std::string& themeId)
@@ -360,7 +383,7 @@ namespace
 		const auto& builtIns = builtInThemes();
 		auto resolveAuto = [&]()
 		{
-			const std::string target = isSystemDark() ? "dark" : "light";
+			const std::string target = isSystemHighContrast() ? "highcontrast" : (isSystemDark() ? "dark" : "light");
 			for (const auto& t : builtIns)
 			{
 				if (t.id == target)
@@ -376,7 +399,7 @@ namespace
 			return resolveAuto();
 		for (const auto& t : builtIns)
 			if (t.id == norm) return t;
-		for (const auto& t : loadCustomThemes())
+		for (const auto& t : getCustomThemes())
 			if (normalizeThemeId(t.id) == norm) return t;
 		return resolveAuto();
 	}
@@ -437,10 +460,13 @@ namespace
 		const QColor tabSelFg = hc ? c.accent : (dark ? QColor(255, 255, 255) : c.textPrimary);
 		const QColor accHover = hc ? QColor(255, 255, 255) : shiftL(c.accent, 16);
 		const QColor priDisBg = hc ? QColor(32, 32, 32) : mixColor(c.buttonBg, c.border, 0.35);
-		const QColor priDisFg = hc ? c.textDisabled : (dark ? mixColor(c.textDisabled, c.textPrimary, 0.35) : QColor(240, 242, 245));
+		const QColor priDisFg = hc ? c.textDisabled : (dark ? mixColor(c.textDisabled, c.textPrimary, 0.35) : mixColor(c.textDisabled, c.textPrimary, 0.25));
 		const QColor banBdr = hc ? c.accent : shiftL(c.updateBannerBg, dark ? 20 : -20);
 		const QColor banHov = hc ? c.accent : shiftL(c.updateBannerBg, 16);
 		const QColor banPrs = hc ? QColor(255, 255, 255) : shiftL(c.updateBannerBg, -14);
+		const QColor banPrsFg = hc ? QColor(0, 0, 0) : c.updateBannerText;
+		const QColor banDismissHov = hc ? c.accent : QColor(0xd9, 0x43, 0x36);
+		const QColor banDismissPrs = hc ? QColor(255, 255, 255) : QColor(0xa8, 0x2d, 0x24);
 
 		QString qss;
 		if (hc || dark)
@@ -499,10 +525,10 @@ namespace
 		qss += QString(
 			"#launcherUpdateBanner{background-color:%1;border:1px solid %2;border-radius:4px;}"
 			"#launcherUpdateBanner QToolButton{background-color:transparent;border:none;border-right:1px solid %2;border-top-left-radius:3px;border-bottom-left-radius:3px;}"
-			"#launcherUpdateBanner QToolButton:hover{background-color:#d94336;}#launcherUpdateBanner QToolButton:pressed{background-color:#a82d24;}"
+			"#launcherUpdateBanner QToolButton:hover{background-color:%7;}#launcherUpdateBanner QToolButton:pressed{background-color:%8;}"
 			"#launcherUpdateBanner QPushButton{background-color:transparent;color:%3;border:none;font-weight:bold;text-align:center;padding:0 12px;border-top-right-radius:3px;border-bottom-right-radius:3px;}"
-			"#launcherUpdateBanner QPushButton:hover{background-color:%4;color:%5;}#launcherUpdateBanner QPushButton:pressed{background-color:%6;}"
-		).arg(css(c.updateBannerBg), css(banBdr), css(c.updateBannerText), css(banHov), css(hc ? QColor(0, 0, 0) : c.updateBannerText), css(banPrs));
+			"#launcherUpdateBanner QPushButton:hover{background-color:%4;color:%5;}#launcherUpdateBanner QPushButton:pressed{background-color:%6;color:%9;}"
+		).arg(css(c.updateBannerBg), css(banBdr), css(c.updateBannerText), css(banHov), css(hc ? QColor(0, 0, 0) : c.updateBannerText), css(banPrs), css(banDismissHov), css(banDismissPrs), css(banPrsFg));
 
 		return qss;
 	}
@@ -518,12 +544,18 @@ std::string normalizeThemeId(const std::string& rawId)
 	return lower.toStdString();
 }
 
-std::vector<LauncherThemeDefinition> getAllLauncherThemes()
+std::vector<LauncherThemeDefinition> getAllLauncherThemes(bool forceReload)
 {
 	std::vector<LauncherThemeDefinition> all = builtInThemes();
-	auto custom = loadCustomThemes();
-	all.insert(all.end(), std::make_move_iterator(custom.begin()), std::make_move_iterator(custom.end()));
+	const auto& custom = getCustomThemes(forceReload);
+	all.insert(all.end(), custom.begin(), custom.end());
 	return all;
+}
+
+void invalidateCustomThemesCache()
+{
+	g_customThemesLoaded = false;
+	g_cachedCustomThemes.clear();
 }
 
 QString getLauncherThemeDisplayName(const LauncherThemeDefinition& def)
@@ -532,25 +564,44 @@ QString getLauncherThemeDisplayName(const LauncherThemeDefinition& def)
 }
 
 bool isAutoLauncherTheme(const std::string& themeId) { return normalizeThemeId(themeId) == "auto"; }
-bool isDarkLauncherTheme(const std::string& themeId) { return resolveTheme(themeId).isDark; }
+bool isDarkLauncherTheme(const std::string& themeId)
+{
+	if (isAutoLauncherTheme(themeId))
+	{
+		if (g_hasActiveTheme && g_activeTheme.isAuto)
+			return g_activeTheme.isDark;
+	}
+	return resolveTheme(themeId).isDark;
+}
 
 void applyLauncherTheme(const std::string& themeId)
 {
+	QApplication* app = qobject_cast<QApplication*>(QCoreApplication::instance());
+	const bool wantAuto = isAutoLauncherTheme(themeId);
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	if (app && wantAuto)
+	{
+		if (auto* hints = app->styleHints())
+			hints->unsetColorScheme();
+	}
+#endif
+
 	const LauncherThemeDefinition def = resolveTheme(themeId);
 	g_activeTheme = def;
 	g_hasActiveTheme = true;
 
-	QApplication* app = qobject_cast<QApplication*>(QCoreApplication::instance());
 	if (!app)
 		return;
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-	if (auto* hints = app->styleHints())
+	if (!def.isAuto)
 	{
-		if (def.isAuto) hints->unsetColorScheme();
-		else hints->setColorScheme(def.isDark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
+		if (auto* hints = app->styleHints())
+			hints->setColorScheme(def.isDark ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light);
 	}
 #endif
-	app->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+	if (!app->style() || app->style()->objectName().compare(QStringLiteral("fusion"), Qt::CaseInsensitive) != 0)
+		app->setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
 	app->setPalette(buildQPalette(def));
 	app->setStyleSheet(buildStyleSheet(def));
 }

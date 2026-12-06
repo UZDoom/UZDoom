@@ -37,7 +37,9 @@
 #include <QPushButton>
 #include <QTextCharFormat>
 #include <QTextCursor>
+#include <QThread>
 #include <QVBoxLayout>
+#include <cstdio>
 #include <miniz.h>
 
 namespace
@@ -123,7 +125,7 @@ namespace
 				}
 				else if (*ptr)
 				{
-					++ptr;
+					GetCharFromString(ptr);
 				}
 				continue;
 			}
@@ -135,30 +137,19 @@ namespace
 	}
 }
 
-#ifdef __APPLE__
-extern void I_CocoaSetQtModalActive(bool active);
-extern void I_CocoaSetQtQuitCallback(void (*cb)());
-#endif
-
 bool ErrorWindow::ExecModal(const std::string& text, const std::string& log, std::vector<uint8_t> minidump)
 {
-	ensureLauncherQtApplication();
-
-#ifdef __APPLE__
-	struct CocoaErrorModalGuard
+	if (QCoreApplication* existing = QCoreApplication::instance())
 	{
-		CocoaErrorModalGuard()
+		if (QThread::currentThread() != existing->thread())
 		{
-			I_CocoaSetQtModalActive(true);
-			I_CocoaSetQtQuitCallback([]() { QApplication::closeAllWindows(); });
+			fprintf(stderr, "\n%s\n%s\n", LStr("ERROR_ABORT", "Execution could not continue.").toUtf8().constData(), text.c_str());
+			fflush(stderr);
+			return false;
 		}
-		~CocoaErrorModalGuard()
-		{
-			I_CocoaSetQtQuitCallback(nullptr);
-			I_CocoaSetQtModalActive(false);
-		}
-	} cocoaGuard;
-#endif
+	}
+
+	ensureLauncherQtApplication();
 
 	ErrorWindow dlg(text, log, std::move(minidump));
 	dlg.exec();
@@ -178,7 +169,7 @@ ErrorWindow::ErrorWindow(const std::string& text, const std::string& log, std::v
 	resize(1040, 660);
 
 	cleanReportText = stripDoomColorEscapes(log);
-	cleanReportText += "\nExecution could not continue.\n";
+	cleanReportText += "\n" + stdStr(LStr("ERROR_ABORT", "Execution could not continue.")) + "\n";
 	cleanReportText += stripDoomColorEscapes(text);
 	cleanReportText += "\n";
 
@@ -267,9 +258,11 @@ void ErrorWindow::onSaveReport()
 		.arg(LStr("FILEPICKER_REPORTS", "Crash Reports"))
 		.arg(LStr("FILEPICKER_ANY", "All Files"));
 	const QString defaultPath = QDir::home().filePath("CrashReport.zip");
-	const QString path = QFileDialog::getSaveFileName(this, LStr("ERRORMNU_SAVE", "Save Crash Report"), defaultPath, filter);
+	QString path = QFileDialog::getSaveFileName(this, LStr("ERRORMNU_SAVE", "Save Crash Report"), defaultPath, filter);
 	if (path.isEmpty())
 		return;
+	if (QFileInfo(path).suffix().isEmpty())
+		path += QStringLiteral(".zip");
 
 	mz_zip_archive zip{};
 	if (!mz_zip_writer_init_heap(&zip, 0, 1024 * 1024))

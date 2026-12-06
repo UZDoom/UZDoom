@@ -25,6 +25,7 @@ class QCheckBox;
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QTabWidget;
 class QWidget;
 
 class FlagEditorDialog : public QDialog
@@ -34,6 +35,7 @@ public:
 	struct FlagValues
 	{
 		bool alwaysApplyDMFlags = false;
+		bool alwaysApplyCompatFlags = false;
 		uint32_t dmflags = 0;
 		uint32_t dmflags2 = 0;
 		uint32_t dmflags3 = 0;
@@ -44,6 +46,9 @@ public:
 	explicit FlagEditorDialog(const FlagValues& initial, QWidget* parent = nullptr);
 
 	FlagValues values() const { return flagValues; }
+
+public slots:
+	void accept() override;
 
 protected:
 	bool eventFilter(QObject* watched, QEvent* event) override;
@@ -80,7 +85,11 @@ private:
 	std::vector<BoundFlag> boundFlags;
 	std::vector<FlagSection> sections;
 
+	QTabWidget* tabs = nullptr;
+	QString dmTabBaseTitle;
+	QString compatTabBaseTitle;
 	QCheckBox* chkApplyDM = nullptr;
+	QCheckBox* chkApplyCompat = nullptr;
 	QLineEdit* editSearch = nullptr;
 	QLineEdit* editDm1 = nullptr;
 	QLineEdit* editDm2 = nullptr;

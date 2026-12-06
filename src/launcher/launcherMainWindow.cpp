@@ -25,11 +25,8 @@
 #include "updater.h"
 #endif
 
-#include "findfile.h"
-#include "gameconfigfile.h"
 #include "gstrings.h"
 #include "printf.h"
-#include "resourcefile.h"
 #include "version.h"
 #include "versioninfo.h"
 
@@ -50,6 +47,7 @@
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QFrame>
+#include <QGuiApplication>
 #include <QHeaderView>
 #include <QImageReader>
 #include <QInputDialog>
@@ -68,11 +66,12 @@
 #include <QProcess>
 #include <QPushButton>
 #include <QRegularExpression>
-#include <QResizeEvent>
 #include <QSet>
 #include <QShortcut>
+#include <QSignalBlocker>
 #include <QSplitter>
 #include <QStatusBar>
+#include <QStyleHints>
 #include <QTableWidget>
 #include <QTextEdit>
 #include <QThread>
@@ -100,8 +99,8 @@ namespace
 		{
 			if (!url.isLocalFile())
 				continue;
-			const QString ext = QFileInfo(url.toLocalFile()).suffix().toLower();
-			if (acceptedDropExtensions().contains(ext))
+			const QFileInfo fi(url.toLocalFile());
+			if (fi.isFile() && acceptedDropExtensions().contains(fi.suffix().toLower()))
 				return true;
 		}
 		return false;
@@ -117,7 +116,8 @@ namespace
 			if (!url.isLocalFile())
 				continue;
 			const QString local = url.toLocalFile();
-			if (acceptedDropExtensions().contains(QFileInfo(local).suffix().toLower()))
+			const QFileInfo fi(local);
+			if (fi.isFile() && acceptedDropExtensions().contains(fi.suffix().toLower()))
 				paths << local;
 		}
 		return paths;
@@ -143,16 +143,6 @@ namespace
 		if (s.isEmpty() || s.compare("Never", Qt::CaseInsensitive) == 0)
 			return {};
 		return QDateTime::fromString(s, "yyyy-MM-dd HH:mm");
-	}
-
-	QString normalizePathKey(const QString& p)
-	{
-		const QString clean = QDir::cleanPath(p).replace('\\', '/');
-#ifdef Q_OS_WIN
-		return clean.toLower();
-#else
-		return clean;
-#endif
 	}
 
 	struct StripeDef
@@ -262,21 +252,15 @@ namespace
 		return colors;
 	}
 
-	QPixmap loadEngineBannerPixmap(bool lightBanner)
+	std::pair<QPixmap, QPixmap> loadEngineBannerPixmaps()
 	{
-		const char* baseWad = BaseFileSearch(BASEWAD, nullptr, true, GameConfig);
-		if (!baseWad)
-			return {};
-		std::unique_ptr<FileSys::FResourceFile> rf(FileSys::FResourceFile::OpenResourceFile(baseWad));
-		if (!rf)
-			return {};
-		const int lump = rf->FindEntry(lightBanner ? "ui/banner-light.png" : "ui/banner-dark.png");
-		if (lump < 0)
-			return {};
-		const FileSys::FileData data = rf->Read(lump);
-		QPixmap pm;
-		pm.loadFromData(reinterpret_cast<const uchar*>(data.data()), static_cast<uint>(data.size()));
-		return pm;
+		const auto entries = readBaseWadEntries({"ui/banner-light.png", "ui/banner-dark.png"});
+		QPixmap lightPm, darkPm;
+		if (auto it = entries.find("ui/banner-light.png"); it != entries.end() && !it->second.isEmpty())
+			lightPm.loadFromData(reinterpret_cast<const uchar*>(it->second.constData()), static_cast<uint>(it->second.size()));
+		if (auto it = entries.find("ui/banner-dark.png"); it != entries.end() && !it->second.isEmpty())
+			darkPm.loadFromData(reinterpret_cast<const uchar*>(it->second.constData()), static_cast<uint>(it->second.size()));
+		return {std::move(lightPm), std::move(darkPm)};
 	}
 
 	QPixmap loadCustomBannerPixmap(const QString& path)
@@ -314,7 +298,7 @@ namespace
 				LStr("FILEPICKER_ANY", "All Files"));
 	}
 
-	bool copyBannerToExecDir(const QString& sourcePath, QString& outDestPath)
+	bool copyBannerToLauncherDir(const QString& sourcePath, QString& outDestPath)
 	{
 		const QFileInfo srcInfo(sourcePath);
 		QString ext = srcInfo.suffix().toLower();
@@ -323,57 +307,14 @@ namespace
 		if (ext.isEmpty())
 			ext = QStringLiteral("png");
 
-		const QDir execDir(QString::fromStdString(LauncherConst::EXEC_DIR));
-		execDir.mkpath(QStringLiteral("."));
-		const QString destPath = QDir::cleanPath(execDir.filePath(QStringLiteral("banner.") + ext));
+		const QDir destDir(QString::fromStdString(LauncherConst::ROOT_DIR));
+		destDir.mkpath(QStringLiteral("."));
+		const QString destPath = QDir::cleanPath(destDir.filePath(QStringLiteral("banner.") + ext));
 		const QString srcKey = normalizePathKey(srcInfo.absoluteFilePath());
 		const QString destKey = normalizePathKey(QFileInfo(destPath).absoluteFilePath());
 
-		auto makeWritable = [](const QString& p)
-		{
-			if (QFileInfo::exists(p))
-				QFile::setPermissions(p, QFile::permissions(p) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
-		};
-
-		if (srcKey != destKey)
-		{
-			const QString tmpDest = destPath + QStringLiteral(".uztmp");
-			const QString bakDest = destPath + QStringLiteral(".uzbak");
-			makeWritable(tmpDest);
-			makeWritable(bakDest);
-			QFile::remove(tmpDest);
-			QFile::remove(bakDest);
-
-			if (!QFile::copy(sourcePath, tmpDest))
-				return false;
-
-			const bool hadDest = QFileInfo::exists(destPath);
-			if (hadDest)
-			{
-				makeWritable(destPath);
-				if (!QFile::rename(destPath, bakDest))
-				{
-					makeWritable(tmpDest);
-					QFile::remove(tmpDest);
-					return false;
-				}
-			}
-
-			if (!QFile::rename(tmpDest, destPath))
-			{
-				makeWritable(tmpDest);
-				QFile::remove(tmpDest);
-				if (hadDest)
-					QFile::rename(bakDest, destPath);
-				return false;
-			}
-
-			if (hadDest)
-			{
-				makeWritable(bakDest);
-				QFile::remove(bakDest);
-			}
-		}
+		if (srcKey != destKey && !atomicReplaceFile(sourcePath, destPath))
+			return false;
 
 		QSet<QString> imageExts = {
 			QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
@@ -384,7 +325,7 @@ namespace
 		for (const QByteArray& fmt : QImageReader::supportedImageFormats())
 			imageExts.insert(QString::fromLatin1(fmt).trimmed().toLower());
 
-		const QFileInfoList existing = execDir.entryInfoList({QStringLiteral("banner.*")}, QDir::Files);
+		const QFileInfoList existing = destDir.entryInfoList({QStringLiteral("banner.*")}, QDir::Files);
 		for (const QFileInfo& fi : existing)
 		{
 			const QString otherPath = QDir::cleanPath(fi.absoluteFilePath());
@@ -392,7 +333,7 @@ namespace
 				continue;
 			if (imageExts.contains(fi.suffix().toLower()))
 			{
-				makeWritable(otherPath);
+				QFile::setPermissions(otherPath, QFile::permissions(otherPath) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
 				QFile::remove(otherPath);
 			}
 		}
@@ -407,6 +348,9 @@ namespace
 		float mix = 0.0f;
 		bool showPlainLogo = false;
 		QPixmap customImage;
+		QPixmap cachedScaledCustom;
+		QSize cachedTargetPhys;
+		qreal cachedDpr = 0.0;
 		QPixmap logoLight;
 		QPixmap logoDark;
 
@@ -416,9 +360,10 @@ namespace
 			, colors(std::move(stripeColors))
 			, mix(mixVal)
 			, showPlainLogo(plainLogo)
-			, logoLight(loadEngineBannerPixmap(true))
-			, logoDark(loadEngineBannerPixmap(false))
 		{
+			auto banners = loadEngineBannerPixmaps();
+			logoLight = std::move(banners.first);
+			logoDark = std::move(banners.second);
 			setFixedHeight(104);
 			setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
 		}
@@ -431,6 +376,9 @@ namespace
 			colors = std::move(stripeColors);
 			showPlainLogo = plainLogo;
 			customImage = std::move(customBanner);
+			cachedScaledCustom = QPixmap();
+			cachedTargetPhys = QSize();
+			cachedDpr = 0.0;
 			const bool shouldShow = showPlainLogo || !colors.empty() || !customImage.isNull();
 			if (isHidden() == shouldShow)
 				setVisible(shouldShow);
@@ -451,12 +399,17 @@ namespace
 			{
 				const qreal dpr = std::max<qreal>(1.0, devicePixelRatioF());
 				const QSize targetPhys(std::max(1, qRound(W * dpr)), std::max(1, qRound(H * dpr)));
-				QPixmap scaled = customImage.scaled(targetPhys, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-				const int sx = std::max(0, (scaled.width() - targetPhys.width()) / 2);
-				const int sy = std::max(0, (scaled.height() - targetPhys.height()) / 2);
-				QPixmap cropped = scaled.copy(sx, sy, targetPhys.width(), targetPhys.height());
-				cropped.setDevicePixelRatio(dpr);
-				p.drawPixmap(0, 0, cropped);
+				if (cachedScaledCustom.isNull() || cachedTargetPhys != targetPhys || cachedDpr != dpr)
+				{
+					QPixmap scaled = customImage.scaled(targetPhys, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+					const int sx = std::max(0, (scaled.width() - targetPhys.width()) / 2);
+					const int sy = std::max(0, (scaled.height() - targetPhys.height()) / 2);
+					cachedScaledCustom = scaled.copy(sx, sy, targetPhys.width(), targetPhys.height());
+					cachedScaledCustom.setDevicePixelRatio(dpr);
+					cachedTargetPhys = targetPhys;
+					cachedDpr = dpr;
+				}
+				p.drawPixmap(0, 0, cachedScaledCustom);
 				return;
 			}
 
@@ -511,23 +464,38 @@ LauncherMainWindow::LauncherMainWindow(
 	bool showUpcomingNotes,
 	const std::string& prideColors,
 	float prideMix,
+	bool prideFromCmdLine,
+	QStringList forwardedArgs,
 	QWidget* parent)
 	: QMainWindow(parent)
 	, launcherConfig(initialConfig)
 	, profiles(std::move(initialProfiles))
 	, showUpcomingReleaseNotes(showUpcomingNotes)
-	, prideBannerColors(prideColors)
+	, forwardedStartupArgs(std::move(forwardedArgs))
+	, prideBannerColors((prideFromCmdLine && !prideColors.empty()) ? prideColors : initialConfig.banner)
 	, prideBannerMix(prideMix)
 {
 	setAcceptDrops(true);
 	resize(960, 660);
 	setMinimumSize(780, 520);
 
-	if (prideBannerColors.empty() && !launcherConfig.banner.empty())
-		prideBannerColors = launcherConfig.banner;
 	buildUi();
 	rebuildMenus();
-	retranslateUi();
+	retranslateUi(false);
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 5, 0)
+	if (QStyleHints* hints = QGuiApplication::styleHints())
+	{
+		connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme)
+		{
+			if (isAutoLauncherTheme(launcherConfig.theme))
+			{
+				applyLauncherTheme(launcherConfig.theme);
+				refreshThemeVisuals();
+			}
+		});
+	}
+#endif
 
 	const int initialRow = profiles.empty()
 		? -1
@@ -545,20 +513,11 @@ LauncherMainWindow::~LauncherMainWindow()
 	}
 #endif
 
-	if (detectCancel)
-		detectCancel->store(true, std::memory_order_relaxed);
-	if (detectThread)
-	{
-		QThread* t = detectThread.data();
-		detectThread = nullptr;
-		t->disconnect();
-		t->wait();
-		delete t;
-	}
+	cancelIWadAutoDetect();
 
 	if (gameProcess && gameProcess->state() != QProcess::NotRunning)
 	{
-		recordRunningSessionPlaytime();
+		recordRunningSessionPlaytime(false, true);
 		gameProcess->disconnect(this);
 		gameProcess->kill();
 		gameProcess->waitForFinished(1500);
@@ -786,6 +745,7 @@ void LauncherMainWindow::rebuildMenus()
 	actQuit->setShortcutContext(Qt::WindowShortcut);
 
 	prefMenu->clear();
+	prefMenu->setToolTipsVisible(true);
 	langMenu = prefMenu->addMenu(QString());
 	langGroup = new QActionGroup(this);
 	langGroup->setExclusive(true);
@@ -802,9 +762,9 @@ void LauncherMainWindow::rebuildMenus()
 	}
 
 	themeMenu = prefMenu->addMenu(QString());
-	rebuildThemeMenu();
 
 	bannerMenu = prefMenu->addMenu(QString());
+	bannerMenu->setToolTipsVisible(true);
 	bannerGroup = new QActionGroup(this);
 	bannerGroup->setExclusive(true);
 	connect(bannerGroup, &QActionGroup::triggered, this, &LauncherMainWindow::onBannerTriggered);
@@ -851,7 +811,9 @@ void LauncherMainWindow::rebuildMenus()
 	{
 		prefMenu->addSeparator();
 
-		updaterModeMenu = prefMenu->addMenu(QString());
+		updaterMenu = prefMenu->addMenu(QString());
+
+		updaterModeMenu = updaterMenu->addMenu(QString());
 		updaterModeGroup = new QActionGroup(this);
 		updaterModeGroup->setExclusive(true);
 		connect(updaterModeGroup, &QActionGroup::triggered, this, &LauncherMainWindow::onUpdaterModeTriggered);
@@ -869,7 +831,7 @@ void LauncherMainWindow::rebuildMenus()
 			updaterModeGroup->addAction(act);
 		}
 
-		updaterIntervalMenu = prefMenu->addMenu(QString());
+		updaterIntervalMenu = updaterMenu->addMenu(QString());
 		updaterIntervalGroup = new QActionGroup(this);
 		updaterIntervalGroup->setExclusive(true);
 		connect(updaterIntervalGroup, &QActionGroup::triggered, this, &LauncherMainWindow::onUpdaterIntervalTriggered);
@@ -888,14 +850,12 @@ void LauncherMainWindow::rebuildMenus()
 #endif
 }
 
-void LauncherMainWindow::retranslateUi()
+void LauncherMainWindow::retranslateUi(bool refreshContent)
 {
-	const QString rawGitTime = QString::fromUtf8(GetGitTime());
-	const QDateTime parsedDt = QDateTime::fromString(rawGitTime, Qt::ISODate);
-	const QString formattedDate = parsedDt.isValid() ? parsedDt.date().toString("dd-MM-yyyy") : rawGitTime;
+	const QString formattedDate = formatGitBuildDate(GetGitTime());
 	setWindowTitle(LStr("LAUNCHER_WINDOW_TITLE", "%1 (Version %2) [Build Date: %3]").arg(GAMENAME).arg(GetVersionString()).arg(formattedDate));
 
-	addMenu->setTitle(LStr("LAUNCHER_ADD_ENTRY", "New Entry"));
+	addMenu->setTitle(LStr("LAUNCHER_MENU_FILE", "File"));
 	prefMenu->setTitle(LStr("OPTMNU_TITLE", "Options"));
 	actAbout->setText(LStr("MNU_INFO", "Info"));
 	searchEdit->setPlaceholderText(LStr("LAUNCHER_SEARCH_PLACEHOLDER", "Filter profiles..."));
@@ -904,7 +864,7 @@ void LauncherMainWindow::retranslateUi()
 		filterCategoryCombo->setItemText(0, LStr("OPTVAL_ALL", "All"));
 		filterCategoryCombo->setItemText(1, QString::fromUtf8("\u2605 ") + LStr("LAUNCHER_FILTER_FAVORITES", "Favorites"));
 		filterCategoryCombo->setItemText(2, QStringLiteral("IWADs"));
-		filterCategoryCombo->setItemText(3, QStringLiteral("(P)WADs"));
+		filterCategoryCombo->setItemText(3, QStringLiteral("PWADs"));
 	}
 
 	actAddFile->setText(LStr("LAUNCHER_MENU_ADD_FILE", "Add WAD / Mod / Archive") + QStringLiteral("..."));
@@ -918,7 +878,7 @@ void LauncherMainWindow::retranslateUi()
 	actHideWhilePlaying->setText(LStr("LAUNCHER_PREF_HIDE_ON_PLAY", "Hide Launcher While Playing"));
 	if (actDontAskAgain)
 	{
-		actDontAskAgain->setText(LStr("PICKER_DONTASK", "Don't ask me this again"));
+		actDontAskAgain->setText(LStr("LAUNCHER_BYPASS_LAUNCHER", "Bypass Launcher"));
 		actDontAskAgain->setToolTip(LStr("LAUNCHER_DONTASK_TIP", "Skip the launcher on startup and launch directly. Hold Shift or pass -showlauncher to open the launcher again."));
 	}
 
@@ -945,9 +905,11 @@ void LauncherMainWindow::retranslateUi()
 	}
 
 #ifdef HAS_UPDATER
+	if (updaterMenu)
+		updaterMenu->setTitle(LStr("LAUNCHER_UPDATES", "Updates"));
 	if (updaterModeMenu && updaterModeGroup)
 	{
-		updaterModeMenu->setTitle(LStr("UPDATER_SETTINGS", "Updater Settings"));
+		updaterModeMenu->setTitle(LStr("LAUNCHER_UPDATE_MODE", "Update Mode"));
 		const QList<QAction*> modeActions = updaterModeGroup->actions();
 		const char* const modeKeys[] = {"OPTVAL_DISABLE", "OPTVAL_NOTIFY", "UPDATER_PROMPT_TO_INSTALL"};
 		const char* const modeFallbacks[] = {"Disable", "Notify", "Prompt to install"};
@@ -994,16 +956,20 @@ void LauncherMainWindow::retranslateUi()
 	btnMoveUp->setText(LStr("LAUNCHER_MOVE_UP", "Move Up"));
 	btnMoveDown->setText(LStr("LAUNCHER_MOVE_DOWN", "Move Down"));
 	btnRefresh->setText(LStr("LAUNCHER_MENU_REFRESH", "Refresh Profiles"));
+	updateStatusRunLabel();
 
-	for (int r = 0; r < table->rowCount(); ++r)
+	if (refreshContent)
 	{
-		const int idx = profileIndexForTableRow(r);
-		if (idx >= 0)
-			updateTableRow(r, idx);
+		for (int r = 0; r < table->rowCount(); ++r)
+		{
+			const int idx = profileIndexForTableRow(r);
+			if (idx >= 0)
+				updateTableRow(r, idx);
+		}
+		applyFilter();
+		updateDetailsPane();
+		updateButtonStates();
 	}
-	applyFilter();
-	updateDetailsPane();
-	updateButtonStates();
 }
 
 void LauncherMainWindow::syncSortIndicator()
@@ -1020,14 +986,44 @@ void LauncherMainWindow::syncSortIndicator()
 
 std::vector<int> LauncherMainWindow::buildDisplayOrder() const
 {
-	std::vector<int> order(profiles.size());
-	for (size_t i = 0; i < profiles.size(); ++i)
+	const size_t n = profiles.size();
+	std::vector<int> order(n);
+	for (size_t i = 0; i < n; ++i)
 		order[i] = static_cast<int>(i);
 
 	const int sortCol = (launcherConfig.sortColumn >= 1 && launcherConfig.sortColumn <= 6)
 		? launcherConfig.sortColumn
 		: -1;
 	const bool desc = launcherConfig.sortDescending;
+
+	std::vector<QString> titles;
+	std::vector<QString> authors;
+	std::vector<QDate> releaseDates;
+	std::vector<QDateTime> lastPlayedTimes;
+	if (sortCol >= 1)
+	{
+		titles.reserve(n);
+		for (const Profile& p : profiles)
+			titles.push_back(QString::fromStdString(p.title));
+		if (sortCol == 3)
+		{
+			authors.reserve(n);
+			for (const Profile& p : profiles)
+				authors.push_back(QString::fromStdString(p.author));
+		}
+		else if (sortCol == 4)
+		{
+			releaseDates.reserve(n);
+			for (const Profile& p : profiles)
+				releaseDates.push_back(parseProfileReleaseDate(p.releaseDate));
+		}
+		else if (sortCol == 5)
+		{
+			lastPlayedTimes.reserve(n);
+			for (const Profile& p : profiles)
+				lastPlayedTimes.push_back(parseProfileLastPlayed(p.lastPlayed));
+		}
+	}
 
 	std::sort(order.begin(), order.end(), [&](int idxA, int idxB)
 	{
@@ -1040,9 +1036,10 @@ std::vector<int> LauncherMainWindow::buildDisplayOrder() const
 		if (sortCol < 0)
 			return idxA < idxB;
 
-		auto cmpTitle = [&]() -> int
+		auto tieBreakTitle = [&]() -> bool
 		{
-			return QString::fromStdString(a.title).compare(QString::fromStdString(b.title), Qt::CaseInsensitive);
+			const int tc = titles[idxA].compare(titles[idxB], Qt::CaseInsensitive);
+			return (tc != 0) ? (tc < 0) : (idxA < idxB);
 		};
 
 		int cmp = 0;
@@ -1051,53 +1048,43 @@ std::vector<int> LauncherMainWindow::buildDisplayOrder() const
 		case 1: // Type
 			if (a.isIWAD != b.isIWAD)
 				cmp = a.isIWAD ? -1 : 1;
-			else
-				cmp = cmpTitle();
 			break;
 		case 2: // Title
-			cmp = cmpTitle();
+			cmp = titles[idxA].compare(titles[idxB], Qt::CaseInsensitive);
 			break;
 		case 3: // Author
-			cmp = QString::fromStdString(a.author).compare(QString::fromStdString(b.author), Qt::CaseInsensitive);
-			if (cmp == 0)
-				cmp = cmpTitle();
+			cmp = authors[idxA].compare(authors[idxB], Qt::CaseInsensitive);
 			break;
 		case 4: // Release Date
 		{
-			const QDate da = parseProfileReleaseDate(a.releaseDate);
-			const QDate db = parseProfileReleaseDate(b.releaseDate);
+			const QDate& da = releaseDates[idxA];
+			const QDate& db = releaseDates[idxB];
 			if (da.isValid() != db.isValid())
 				return da.isValid();
 			if (da.isValid() && db.isValid())
-				cmp = (da < db) ? -1 : ((da > db) ? 1 : cmpTitle());
-			else
-				cmp = cmpTitle();
+				cmp = (da < db) ? -1 : ((da > db) ? 1 : 0);
 			break;
 		}
 		case 5: // Last Played
 		{
-			const QDateTime ta = parseProfileLastPlayed(a.lastPlayed);
-			const QDateTime tb = parseProfileLastPlayed(b.lastPlayed);
+			const QDateTime& ta = lastPlayedTimes[idxA];
+			const QDateTime& tb = lastPlayedTimes[idxB];
 			if (ta.isValid() != tb.isValid())
 				return ta.isValid();
 			if (ta.isValid() && tb.isValid())
-				cmp = (ta < tb) ? -1 : ((ta > tb) ? 1 : cmpTitle());
-			else
-				cmp = cmpTitle();
+				cmp = (ta < tb) ? -1 : ((ta > tb) ? 1 : 0);
 			break;
 		}
 		case 6: // Playtime
 			if (a.playtime != b.playtime)
 				cmp = (a.playtime < b.playtime) ? -1 : 1;
-			else
-				cmp = cmpTitle();
 			break;
 		default:
 			break;
 		}
 
 		if (cmp == 0)
-			return idxA < idxB;
+			return (sortCol == 2) ? (idxA < idxB) : tieBreakTitle();
 		return desc ? (cmp > 0) : (cmp < 0);
 	});
 
@@ -1205,7 +1192,7 @@ void LauncherMainWindow::updateTableRow(int tableRow, int profileIdx)
 	}
 
 	table->setItem(tableRow, 0, starItem);
-	table->setItem(tableRow, 1, makeItem(p.isIWAD ? "IWAD" : "(P)WAD", Qt::AlignCenter));
+	table->setItem(tableRow, 1, makeItem(p.isIWAD ? "IWAD" : "PWAD", Qt::AlignCenter));
 	table->setItem(tableRow, 2, makeItem(QString::fromStdString(p.title)));
 	const QString authorText = (p.author.empty() || QString::fromStdString(p.author).compare("Unknown", Qt::CaseInsensitive) == 0)
 		? LStr("TXT_UNKNOWN", "Unknown")
@@ -1233,7 +1220,7 @@ int LauncherMainWindow::selectedProfileIndex() const
 	return profileIndexForTableRow(row);
 }
 
-void LauncherMainWindow::selectProfileIndex(int profileIdx)
+void LauncherMainWindow::selectProfileIndex(int profileIdx, bool updateLastSelected)
 {
 	if (table->rowCount() <= 0)
 		return;
@@ -1252,16 +1239,25 @@ void LauncherMainWindow::selectProfileIndex(int profileIdx)
 		}
 	}
 
-	if (targetRow >= 0)
 	{
-		table->selectRow(targetRow);
-		if (const auto* item = table->item(targetRow, 0))
-			table->scrollToItem(item);
+		const QSignalBlocker blocker(table);
+		if (targetRow >= 0)
+		{
+			table->selectRow(targetRow);
+			if (const auto* item = table->item(targetRow, 0))
+				table->scrollToItem(item);
+		}
+		else
+		{
+			table->clearSelection();
+			table->setCurrentCell(-1, -1);
+		}
 	}
-	else
+	if (updateLastSelected)
 	{
-		table->clearSelection();
-		table->setCurrentCell(-1, -1);
+		const int selIdx = selectedProfileIndex();
+		if (selIdx >= 0)
+			launcherConfig.lastSelectedRow = selIdx;
 	}
 	updateDetailsPane();
 	updateButtonStates();
@@ -1390,7 +1386,7 @@ void LauncherMainWindow::updateDetailsPane()
 		coverLabel->setPixmap(QPixmap());
 		coverLabel->setText(profiles.empty() ? "UZDoom" : LStr("LAUNCHER_NO_SELECTION", "No Profile Selected"));
 		descView->setPlainText(profiles.empty()
-			? LStr("LAUNCHER_EMPTY_HINT", "No profiles found yet.\nDrop a .wad, .pk3, .ipk3, .zip, or .uzdp file here, or click 'New Entry' above.")
+			? LStr("LAUNCHER_EMPTY_HINT", "No profiles found yet.\nDrop a .wad, .pk3, .ipk3, .zip, or .uzdp file here, or click 'File' above.")
 			: QString());
 		return;
 	}
@@ -1419,9 +1415,13 @@ void LauncherMainWindow::updateButtonStates()
 	const int idx = selectedProfileIndex();
 	const bool hasSel = (idx >= 0);
 	const bool isSorted = (launcherConfig.sortColumn >= 1 && launcherConfig.sortColumn <= 6);
-	const QString moveTip = isSorted
-		? LStr("LAUNCHER_MOVE_DISABLED_SORTED", "Reset column sort (click sorted header or \u2605) to reorder profiles manually.")
-		: QString();
+	const bool isFiltered = !searchEdit->text().trimmed().isEmpty()
+		|| (filterCategoryCombo && filterCategoryCombo->currentData().toInt() != 0);
+	QString moveTip;
+	if (isSorted)
+		moveTip = LStr("LAUNCHER_MOVE_DISABLED_SORTED", "Reset column sort (click sorted header or \u2605) to reorder profiles manually.");
+	else if (isFiltered)
+		moveTip = LStr("LAUNCHER_MOVE_DISABLED_FILTERED", "Clear the active search or category filter to reorder profiles manually.");
 
 	addMenu->menuAction()->setEnabled(!isRunning);
 	prefMenu->menuAction()->setEnabled(!isRunning);
@@ -1440,9 +1440,24 @@ void LauncherMainWindow::updateButtonStates()
 #endif
 }
 
+void LauncherMainWindow::updateStatusRunLabel()
+{
+	if (!statusRunLabel)
+		return;
+	if (gameProcess != nullptr)
+		statusRunLabel->setText(LStr("LAUNCHER_RUNNING", "Running:") + QStringLiteral(" ") + runningProfileTitle);
+	else if (scanningIWads)
+		statusRunLabel->setText(LStr("LAUNCHER_SCANNING_IWADS", "Scanning for IWADs..."));
+	else if (!forwardedStartupArgs.isEmpty())
+		statusRunLabel->setText(LStr("LAUNCHER_FORWARDED_ARGS", "Launch args: %1").arg(forwardedStartupArgs.join(' ')));
+	else
+		statusRunLabel->clear();
+}
+
 void LauncherMainWindow::setRunningState(bool running, const QString& title)
 {
-	statusRunLabel->setText(running ? (LStr("LAUNCHER_RUNNING", "Running:") + " " + title) : QString());
+	runningProfileTitle = running ? title : QString();
+	updateStatusRunLabel();
 	updateButtonStates();
 }
 
@@ -1459,7 +1474,7 @@ void LauncherMainWindow::onFilterTextChanged(const QString&)
 {
 	applyFilter();
 	if (selectedProfileIndex() < 0 && !profiles.empty())
-		selectProfileIndex(std::clamp(launcherConfig.lastSelectedRow, 0, static_cast<int>(profiles.size()) - 1));
+		selectProfileIndex(std::clamp(launcherConfig.lastSelectedRow, 0, static_cast<int>(profiles.size()) - 1), false);
 	else
 	{
 		updateDetailsPane();
@@ -1589,7 +1604,7 @@ void LauncherMainWindow::appendLaunchLogFooter(const QString& footerLine)
 	activeLogFilePath.clear();
 }
 
-void LauncherMainWindow::recordRunningSessionPlaytime()
+void LauncherMainWindow::recordRunningSessionPlaytime(bool updateUi, bool exitedNormally)
 {
 	if (runningProfileIndex < 0 || runningProfileIndex >= static_cast<int>(profiles.size()))
 		return;
@@ -1598,11 +1613,17 @@ void LauncherMainWindow::recordRunningSessionPlaytime()
 	runningProfileIndex = -1;
 
 	const qint64 elapsedSecs = playTimer.isValid() ? (playTimer.elapsed() / 1000) : 0;
+	if (!exitedNormally && elapsedSecs < 2)
+		return;
+
 	Profile& prof = profiles[profIdx];
 	prof.lastPlayed = QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm").toStdString();
 	if (elapsedSecs >= 30)
 		prof.playtime += std::max<uint64_t>(1, static_cast<uint64_t>((elapsedSecs + 30) / 60));
 	saveProfileToDisk(prof);
+
+	if (!updateUi)
+		return;
 
 	if (launcherConfig.sortColumn == 5 || launcherConfig.sortColumn == 6)
 	{
@@ -1657,7 +1678,7 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 	{
 		const QString pwadQ = QString::fromStdString(p.pwadPath);
 		if (!QFileInfo::exists(pwadQ))
-			missingFiles << LStr("LAUNCHER_MISSING_PWAD_FMT", "(P)WAD: %1").arg(QDir::toNativeSeparators(pwadQ));
+			missingFiles << LStr("LAUNCHER_MISSING_PWAD_FMT", "PWAD: %1").arg(QDir::toNativeSeparators(pwadQ));
 	}
 	{
 		QSet<QString> disabledKeys;
@@ -1708,16 +1729,20 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 		QDir().mkpath(QString::fromStdString(p.demoDirPath));
 
 	QStringList args = p.buildLaunchArguments(mode, launcherConfig.language);
+	if (!forwardedStartupArgs.isEmpty())
+		args.append(forwardedStartupArgs);
 	args.erase(std::remove_if(args.begin(), args.end(), [](const QString& a)
 	{
 		return a.compare(QStringLiteral("-showlauncher"), Qt::CaseInsensitive) == 0;
 	}), args.end());
 
+	cancelIWadAutoDetect();
 #ifdef HAS_UPDATER
 	if (updater)
 		updater->cancelPending();
 #endif
 
+	lastLaunchedIwad = QString::fromStdString(p.iwadPath);
 	runningProfileIndex = idx;
 	gameProcess = new QProcess(this);
 	gameProcess->setWorkingDirectory(QFileInfo(QCoreApplication::applicationFilePath()).absolutePath());
@@ -1744,11 +1769,10 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 				.arg(GAMENAME)
 				.arg(now.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")))
 				.arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()))
-				.arg(QString::fromStdString(p.giveLaunchCommand(mode, launcherConfig.language)));
+				.arg(QString::fromStdString(formatLaunchCommand(args)));
 			logHeaderFile.write(header.toUtf8());
 			logHeaderFile.close();
 
-			// Keep at most the 20 most recent logs per profile.
 			constexpr int kMaxKeptLogs = 20;
 			QDir logsDir(logsDirPath);
 			const QFileInfoList existingLogs = logsDir.entryInfoList(
@@ -1789,7 +1813,8 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 				QApplication::setQuitOnLastWindowClosed(true);
 			}
 
-			recordRunningSessionPlaytime();
+			const bool exitedNormally = (exitStatus == QProcess::NormalExit && exitCode == 0);
+			recordRunningSessionPlaytime(true, exitedNormally);
 
 			if (gameProcess)
 			{
@@ -1809,7 +1834,7 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 
 	if (gameProcess->state() == QProcess::NotRunning && gameProcess->error() == QProcess::FailedToStart)
 	{
-		cleanupFailedLaunch(false);
+		cleanupFailedLaunch(true);
 		return;
 	}
 
@@ -1864,6 +1889,7 @@ void LauncherMainWindow::openSettingsForIndex(int profileIdx)
 	if (gameProcess || profileIdx < 0 || profileIdx >= static_cast<int>(profiles.size()))
 		return;
 
+	const int curVisualRow = tableRowForProfileIndex(profileIdx);
 	Profile workingCopy = profiles[profileIdx];
 	ProfileSettingsDialog dlg(
 		workingCopy,
@@ -1875,13 +1901,17 @@ void LauncherMainWindow::openSettingsForIndex(int profileIdx)
 	switch (dlg.actionResult())
 	{
 	case ProfileSettingsDialog::ActionResult::Saved:
-		saveProfileToDisk(workingCopy);
 		profiles[profileIdx] = std::move(workingCopy);
 		cachedCoverPath.clear();
 		refreshTable(profileIdx);
 		break;
 
 	case ProfileSettingsDialog::ActionResult::Cloned:
+		if (dlg.originalWasSaved())
+		{
+			profiles[profileIdx] = std::move(workingCopy);
+			cachedCoverPath.clear();
+		}
 		profiles.push_back(dlg.clonedProfile());
 		persistProfileOrdering(profiles);
 		launcherConfig.lastSelectedRow = static_cast<int>(profiles.size()) - 1;
@@ -1889,11 +1919,40 @@ void LauncherMainWindow::openSettingsForIndex(int profileIdx)
 		break;
 
 	case ProfileSettingsDialog::ActionResult::Deleted:
+	{
+		int nextIdx = -1;
+		if (curVisualRow >= 0)
+		{
+			for (int r = curVisualRow + 1; r < table->rowCount(); ++r)
+			{
+				if (!table->isRowHidden(r))
+				{
+					nextIdx = profileIndexForTableRow(r);
+					break;
+				}
+			}
+			if (nextIdx < 0)
+			{
+				for (int r = curVisualRow - 1; r >= 0; --r)
+				{
+					if (!table->isRowHidden(r))
+					{
+						nextIdx = profileIndexForTableRow(r);
+						break;
+					}
+				}
+			}
+			if (nextIdx > profileIdx)
+				--nextIdx;
+		}
 		profiles.erase(profiles.begin() + profileIdx);
 		persistProfileOrdering(profiles);
-		launcherConfig.lastSelectedRow = std::min(profileIdx, static_cast<int>(profiles.size()) - 1);
-		refreshTable(launcherConfig.lastSelectedRow);
+		if (nextIdx < 0 && !profiles.empty())
+			nextIdx = std::min(profileIdx, static_cast<int>(profiles.size()) - 1);
+		launcherConfig.lastSelectedRow = nextIdx;
+		refreshTable(nextIdx);
 		break;
+	}
 
 	case ProfileSettingsDialog::ActionResult::Cancelled:
 	default:
@@ -1937,19 +1996,22 @@ void LauncherMainWindow::onCreateBlankProfile()
 	if (!ok || title.isEmpty())
 		return;
 
-	Profile p;
-	p.title = title.toStdString();
-	p.isIWAD = false;
-	p.iwadPath = findBestDefaultIWADPath(profiles);
-	p.orderIndex = static_cast<int>(profiles.size());
-	createDefaultDirectoryStructure(p);
-	saveProfileToDisk(p);
+	Profile draft;
+	draft.title = title.toStdString();
+	draft.isIWAD = false;
+	draft.iwadPath = findBestDefaultIWADPath(profiles);
+	draft.orderIndex = static_cast<int>(profiles.size());
 
-	profiles.push_back(std::move(p));
-	const int newIdx = static_cast<int>(profiles.size()) - 1;
-	launcherConfig.lastSelectedRow = newIdx;
-	refreshTable(newIdx);
-	openSettingsForIndex(newIdx);
+	ProfileSettingsDialog dlg(draft, profiles, launcherConfig.language, this);
+	dlg.exec();
+
+	if (dlg.actionResult() == ProfileSettingsDialog::ActionResult::Saved)
+	{
+		profiles.push_back(std::move(draft));
+		const int newIdx = static_cast<int>(profiles.size()) - 1;
+		launcherConfig.lastSelectedRow = newIdx;
+		refreshTable(newIdx);
+	}
 }
 
 void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
@@ -1957,24 +2019,37 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 	if (localPaths.isEmpty())
 		return;
 
+	QStringList orderedPaths;
+	QStringList patchPaths;
+	orderedPaths.reserve(localPaths.size());
+	for (const QString& p : localPaths)
+	{
+		const QString ext = QFileInfo(p).suffix().toLower();
+		if (ext == "deh" || ext == "bex")
+			patchPaths << p;
+		else
+			orderedPaths << p;
+	}
+	orderedPaths.append(patchPaths);
+
 	int lastCreatedIdx = -1;
 	int addedCount = 0;
 	int skippedCount = 0;
 	QStringList errors;
 
-	for (const QString& localPath : localPaths)
+	for (const QString& localPath : orderedPaths)
 	{
 		const QFileInfo fi(localPath);
 		const QString ext = fi.suffix().toLower();
-		const int curIdx = selectedProfileIndex();
+		const int targetIdx = (lastCreatedIdx >= 0) ? lastCreatedIdx : selectedProfileIndex();
 
-		if ((ext == "deh" || ext == "bex") && curIdx >= 0)
+		if ((ext == "deh" || ext == "bex") && targetIdx >= 0)
 		{
 			const auto ans = QMessageBox::question(
 				this,
 				LStr("LAUNCHER_ATTACH_DEH_TITLE", "Attach DeHackEd Patch"),
 				LStr("LAUNCHER_ATTACH_DEH_MSG", "Attach '%1' as a mod to selected profile '%2'?\n\nClick 'No' to create a separate profile instead.")
-					.arg(fi.fileName(), QString::fromStdString(profiles[curIdx].title)),
+					.arg(fi.fileName(), QString::fromStdString(profiles[targetIdx].title)),
 				QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel,
 				QMessageBox::Yes);
 			if (ans == QMessageBox::Cancel)
@@ -1983,9 +2058,9 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 			{
 				QString finalModPath = localPath;
 				bool cancelledAttach = false;
-				if (profiles[curIdx].copyModsToProfile && !profiles[curIdx].filePath.empty())
+				if (profiles[targetIdx].copyModsToProfile && !profiles[targetIdx].filePath.empty())
 				{
-					const QDir modsDir(QFileInfo(QString::fromStdString(profiles[curIdx].filePath)).absolutePath() + "/mods");
+					const QDir modsDir(QFileInfo(QString::fromStdString(profiles[targetIdx].filePath)).absolutePath() + "/mods");
 					modsDir.mkpath(".");
 					const QString dest = modsDir.filePath(fi.fileName());
 					const QString srcAbs = fi.absoluteFilePath();
@@ -1996,6 +2071,11 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 						{
 							if (QFile::copy(localPath, dest))
 								finalModPath = dest;
+							else
+							{
+								errors << LStr("LAUNCHER_MOD_COPY_ERR", "%1: Could not copy mod into profile folder.").arg(fi.fileName());
+								cancelledAttach = true;
+							}
 						}
 						else
 						{
@@ -2012,7 +2092,7 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 								box.setWindowTitle(LStr("LAUNCHER_MOD_EXISTS_TITLE", "Mod Already Exists"));
 								box.setText(LStr("LAUNCHER_MOD_EXISTS_PROFILE_MSG",
 									"A different file named '%1' already exists in '%2''s mods folder.\n\nOverwrite it with the selected file?")
-									.arg(fi.fileName(), QString::fromStdString(profiles[curIdx].title)));
+									.arg(fi.fileName(), QString::fromStdString(profiles[targetIdx].title)));
 								QPushButton* btnOverwrite = box.addButton(LStr("LAUNCHER_OVERWRITE", "Overwrite"), QMessageBox::AcceptRole);
 								QPushButton* btnKeep = box.addButton(LStr("LAUNCHER_KEEP_EXISTING", "Keep Existing"), QMessageBox::NoRole);
 								box.addButton(QMessageBox::Cancel);
@@ -2021,49 +2101,7 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 
 								if (box.clickedButton() == btnOverwrite)
 								{
-									const QString tmpDest = dest + ".uztmp";
-									const QString bakDest = dest + ".uzbak";
-									auto makeWritable = [](const QString& p)
-									{
-										if (QFileInfo::exists(p))
-											QFile::setPermissions(p, QFile::permissions(p) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
-									};
-									makeWritable(tmpDest);
-									makeWritable(bakDest);
-									QFile::remove(tmpDest);
-									QFile::remove(bakDest);
-									bool replaced = false;
-									if (QFile::copy(localPath, tmpDest))
-									{
-										const bool hadDest = QFileInfo::exists(dest);
-										if (hadDest)
-											makeWritable(dest);
-										if (!hadDest || QFile::rename(dest, bakDest))
-										{
-											if (QFile::rename(tmpDest, dest))
-											{
-												if (hadDest)
-												{
-													makeWritable(bakDest);
-													QFile::remove(bakDest);
-												}
-												replaced = true;
-											}
-											else
-											{
-												makeWritable(tmpDest);
-												QFile::remove(tmpDest);
-												if (hadDest)
-													QFile::rename(bakDest, dest);
-											}
-										}
-										else
-										{
-											makeWritable(tmpDest);
-											QFile::remove(tmpDest);
-										}
-									}
-									if (!replaced)
+									if (!atomicReplaceFile(localPath, dest))
 									{
 										errors << LStr("LAUNCHER_MOD_OVERWRITE_ERR", "%1: Could not overwrite existing mod in profile folder.").arg(fi.fileName());
 										cancelledAttach = true;
@@ -2089,31 +2127,31 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 					continue;
 				const std::string modStd = finalModPath.toStdString();
 				const QString modKey = normalizePathKey(finalModPath);
-				const bool alreadyPresent = std::any_of(profiles[curIdx].mods.begin(), profiles[curIdx].mods.end(), [&](const std::string& existing)
+				const bool alreadyPresent = std::any_of(profiles[targetIdx].mods.begin(), profiles[targetIdx].mods.end(), [&](const std::string& existing)
 				{
 					return normalizePathKey(QString::fromStdString(existing)) == modKey;
 				});
 				if (!alreadyPresent)
-					profiles[curIdx].mods.push_back(modStd);
-				auto& dmods = profiles[curIdx].disabledMods;
+					profiles[targetIdx].mods.push_back(modStd);
+				auto& dmods = profiles[targetIdx].disabledMods;
 				dmods.erase(std::remove_if(dmods.begin(), dmods.end(), [&](const std::string& dm)
 				{
 					return normalizePathKey(QString::fromStdString(dm)) == modKey;
 				}), dmods.end());
-				saveProfileToDisk(profiles[curIdx]);
+				saveProfileToDisk(profiles[targetIdx]);
 				++addedCount;
-				lastCreatedIdx = curIdx;
+				lastCreatedIdx = targetIdx;
 				continue;
 			}
 		}
 
-		const ImportOutcome outcome = importGameFileIntoProfiles(localPath.toStdString(), profiles);
+		const ImportOutcome outcome = importGameFileIntoProfiles(
+			localPath.toStdString(),
+			profiles,
+			static_cast<int>(profiles.size()));
 		if (outcome.status == ImportResult::Success)
 		{
-			Profile p = outcome.createdProfile;
-			p.orderIndex = static_cast<int>(profiles.size());
-			saveProfileToDisk(p);
-			profiles.push_back(std::move(p));
+			profiles.push_back(outcome.createdProfile);
 			lastCreatedIdx = static_cast<int>(profiles.size()) - 1;
 			++addedCount;
 		}
@@ -2121,7 +2159,7 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 		{
 			++skippedCount;
 		}
-		else if (outcome.status != ImportResult::Cancelled)
+		else
 		{
 			errors << QString("%1: %2").arg(fi.fileName(), QString::fromStdString(outcome.message));
 		}
@@ -2129,7 +2167,6 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 
 	if (lastCreatedIdx >= 0)
 	{
-		persistProfileOrdering(profiles);
 		launcherConfig.lastSelectedRow = lastCreatedIdx;
 		refreshTable(lastCreatedIdx);
 	}
@@ -2145,11 +2182,18 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 			LStr("LAUNCHER_DUPLICATE_PROFILE_TITLE", "Duplicate Profile"),
 			LStr("LAUNCHER_DUPLICATE_PROFILE_MSG", "The selected file already matches an existing profile."));
 	}
+	else if (skippedCount > 0 && addedCount > 0)
+	{
+		QMessageBox::information(
+			this,
+			LStr("LAUNCHER_IMPORT_PARTIAL_TITLE", "Import Summary"),
+			LStr("LAUNCHER_IMPORT_PARTIAL_MSG", "Added %1 profile(s); skipped %2 duplicate(s) that already exist.").arg(addedCount).arg(skippedCount));
+	}
 }
 
 void LauncherMainWindow::startStartupIWadDetection()
 {
-	startIWadAutoDetect(false);
+	startIWadAutoDetect();
 }
 
 void LauncherMainWindow::startStartupUpdateCheck()
@@ -2160,21 +2204,32 @@ void LauncherMainWindow::startStartupUpdateCheck()
 #endif
 }
 
-void LauncherMainWindow::startIWadAutoDetect(bool interactive)
+void LauncherMainWindow::cancelIWadAutoDetect()
+{
+	if (detectCancel)
+		detectCancel->store(true, std::memory_order_relaxed);
+	if (detectThread)
+	{
+		QThread* t = detectThread.data();
+		detectThread = nullptr;
+		t->disconnect();
+		t->wait();
+		delete t;
+	}
+	scanningIWads = false;
+	updateStatusRunLabel();
+}
+
+void LauncherMainWindow::startIWadAutoDetect()
 {
 	if (detectThread)
 	{
 		if (detectThread->isRunning())
-		{
-			if (interactive)
-				detectInteractive = true;
 			return;
-		}
 		detectThread->wait();
 		detectThread = nullptr;
 	}
 
-	detectInteractive = interactive;
 	detectCancel = std::make_shared<std::atomic<bool>>(false);
 
 	std::vector<Profile> profilesSnapshot = profiles;
@@ -2182,8 +2237,8 @@ void LauncherMainWindow::startIWadAutoDetect(bool interactive)
 	std::vector<std::string> extraDirs = {LauncherConst::EXEC_DIR, LauncherConst::ROOT_DIR};
 	auto cancelFlag = detectCancel;
 
-	if (!gameProcess)
-		statusRunLabel->setText(LStr("LAUNCHER_SCANNING_IWADS", "Scanning for IWADs..."));
+	scanningIWads = true;
+	updateStatusRunLabel();
 
 	QThread* thread = QThread::create([this,
 		cancelFlag,
@@ -2221,11 +2276,11 @@ void LauncherMainWindow::startIWadAutoDetect(bool interactive)
 
 void LauncherMainWindow::onIWadScanFinished(const std::vector<DiscoveredIWadCandidate>& candidates)
 {
-	if (!gameProcess)
-		statusRunLabel->clear();
+	scanningIWads = false;
+	updateStatusRunLabel();
 
-	const bool interactive = detectInteractive;
-	detectInteractive = false;
+	if (gameProcess != nullptr)
+		return;
 
 	const int prevIdx = selectedProfileIndex();
 	const int found = commitDiscoveredIWADs(profiles, candidates);
@@ -2234,22 +2289,17 @@ void LauncherMainWindow::onIWadScanFinished(const std::vector<DiscoveredIWadCand
 		persistProfileOrdering(profiles);
 		refreshTable(prevIdx >= 0 ? prevIdx : 0);
 	}
-
-	if (interactive)
-	{
-		QMessageBox::information(
-			this,
-			LStr("LAUNCHER_MENU_AUTODETECT", "Auto-Detect IWADs"),
-			found > 0
-				? LStr("LAUNCHER_IWADS_FOUND_MSG", "Detected and imported %1 new IWAD profile(s).").arg(found)
-				: LStr("LAUNCHER_IWADS_NONE_MSG", "No new IWADs were found."));
-	}
 }
 
 void LauncherMainWindow::onRefreshProfiles()
 {
 	if (gameProcess)
 		return;
+	cancelIWadAutoDetect();
+	invalidateCustomThemesCache();
+	rebuildThemeMenu();
+	cachedCoverPath.clear();
+
 	const int prevIdx = selectedProfileIndex();
 	const QString prevPathKey = (prevIdx >= 0 && !profiles[prevIdx].filePath.empty())
 		? normalizePathKey(QString::fromStdString(profiles[prevIdx].filePath))
@@ -2276,7 +2326,7 @@ void LauncherMainWindow::onRefreshProfiles()
 			nextSelectIdx = -1;
 	}
 	refreshTable(nextSelectIdx);
-	startIWadAutoDetect(false);
+	startIWadAutoDetect();
 }
 
 void LauncherMainWindow::onOpenLauncherFolder()
@@ -2392,10 +2442,39 @@ void LauncherMainWindow::onDeleteSelectedProfile()
 			LStr("LAUNCHER_DELETE_PROFILE_FAILED_OPEN", "Failed to remove profile directory. Make sure no files or folders inside it are open in another program."));
 		return;
 	}
+	const int curVisualRow = tableRowForProfileIndex(idx);
+	int nextIdx = -1;
+	if (curVisualRow >= 0)
+	{
+		for (int r = curVisualRow + 1; r < table->rowCount(); ++r)
+		{
+			if (!table->isRowHidden(r))
+			{
+				nextIdx = profileIndexForTableRow(r);
+				break;
+			}
+		}
+		if (nextIdx < 0)
+		{
+			for (int r = curVisualRow - 1; r >= 0; --r)
+			{
+				if (!table->isRowHidden(r))
+				{
+					nextIdx = profileIndexForTableRow(r);
+					break;
+				}
+			}
+		}
+		if (nextIdx > idx)
+			--nextIdx;
+	}
+
 	profiles.erase(profiles.begin() + idx);
 	persistProfileOrdering(profiles);
-	launcherConfig.lastSelectedRow = std::min(idx, static_cast<int>(profiles.size()) - 1);
-	refreshTable(launcherConfig.lastSelectedRow);
+	if (nextIdx < 0 && !profiles.empty())
+		nextIdx = std::min(idx, static_cast<int>(profiles.size()) - 1);
+	launcherConfig.lastSelectedRow = nextIdx;
+	refreshTable(nextIdx);
 }
 
 void LauncherMainWindow::onTableContextMenu(const QPoint& pos)
@@ -2446,21 +2525,23 @@ void LauncherMainWindow::onTableContextMenu(const QPoint& pos)
 	menu.exec(table->viewport()->mapToGlobal(pos));
 }
 
-void LauncherMainWindow::onAboutClicked()
+std::function<void(QWidget*)> LauncherMainWindow::makeUpdateCheckCallback()
 {
 #ifdef HAS_UPDATER
-	std::function<void(QWidget*)> checkUpdatesCb;
 	if (updater && !gameProcess)
 	{
-		checkUpdatesCb = [this](QWidget* dlgParent) {
+		return [this](QWidget* dlgParent) {
 			if (updater && !gameProcess)
 				updater->checkForUpdate(true, dlgParent);
 		};
 	}
-	AboutDialog::showAdditionalInfo(launcherConfig.showReleaseNotes, false, this, std::move(checkUpdatesCb), showUpcomingReleaseNotes);
-#else
-	AboutDialog::showAdditionalInfo(launcherConfig.showReleaseNotes, false, this, {}, showUpcomingReleaseNotes);
 #endif
+	return {};
+}
+
+void LauncherMainWindow::onAboutClicked()
+{
+	AboutDialog::showAdditionalInfo(launcherConfig.showReleaseNotes, false, this, makeUpdateCheckCallback(), showUpcomingReleaseNotes);
 	saveLauncherConfig(launcherConfig);
 }
 
@@ -2516,7 +2597,6 @@ void LauncherMainWindow::refreshThemeVisuals()
 		updater->refreshTheme();
 #endif
 	refreshTable(selectedProfileIndex());
-	updateCoverPixmapScale();
 }
 
 void LauncherMainWindow::onThemeTriggered(QAction* action)
@@ -2529,14 +2609,14 @@ void LauncherMainWindow::onThemeTriggered(QAction* action)
 	refreshThemeVisuals();
 }
 
-void LauncherMainWindow::applyBannerSelection(const std::string &rawId)
+void LauncherMainWindow::applyBannerSelection(const std::string& rawId, QPixmap preloadedCustom)
 {
 	const std::string idCopy = rawId;
 	prideBannerColors = idCopy;
 	if (!prideBannerWidget)
 		return;
 
-	auto *banner = static_cast<PrideBannerWidget *>(prideBannerWidget);
+	auto* banner = static_cast<PrideBannerWidget*>(prideBannerWidget);
 	const QString raw = QString::fromStdString(idCopy).trimmed();
 	const QString lower = raw.toLower();
 
@@ -2551,11 +2631,11 @@ void LauncherMainWindow::applyBannerSelection(const std::string &rawId)
 	else if (lower.startsWith(QStringLiteral("file:")))
 	{
 		const QString path = raw.mid(5).trimmed();
-		banner->setBanner({}, false, loadCustomBannerPixmap(path));
+		banner->setBanner({}, false, !preloadedCustom.isNull() ? std::move(preloadedCustom) : loadCustomBannerPixmap(path));
 	}
 	else if (QFileInfo::exists(raw))
 	{
-		banner->setBanner({}, false, loadCustomBannerPixmap(raw));
+		banner->setBanner({}, false, !preloadedCustom.isNull() ? std::move(preloadedCustom) : loadCustomBannerPixmap(raw));
 	}
 	else
 	{
@@ -2584,10 +2664,21 @@ void LauncherMainWindow::syncBannerMenuState()
 			matched = act;
 	}
 
+	const bool isCustomImagePath = cur.startsWith(QStringLiteral("file:")) || (!raw.isEmpty() && QFileInfo::exists(raw));
 	if (matched)
+	{
 		matched->setChecked(true);
-	else if (!cur.isEmpty() && customAct)
+	}
+	else if (isCustomImagePath && customAct)
+	{
 		customAct->setChecked(true);
+	}
+	else if (QAction* prev = bannerGroup->checkedAction())
+	{
+		bannerGroup->setExclusive(false);
+		prev->setChecked(false);
+		bannerGroup->setExclusive(true);
+	}
 }
 
 void LauncherMainWindow::onBannerTriggered(QAction* action)
@@ -2619,7 +2710,8 @@ void LauncherMainWindow::onBannerTriggered(QAction* action)
 		}
 
 		const QString cleanPath = QDir::cleanPath(picked);
-		if (loadCustomBannerPixmap(cleanPath).isNull())
+		QPixmap loadedCustom = loadCustomBannerPixmap(cleanPath);
+		if (loadedCustom.isNull())
 		{
 			QMessageBox::warning(
 				this,
@@ -2630,19 +2722,20 @@ void LauncherMainWindow::onBannerTriggered(QAction* action)
 		}
 
 		QString copiedPath;
-		if (!copyBannerToExecDir(cleanPath, copiedPath))
+		if (!copyBannerToLauncherDir(cleanPath, copiedPath))
 		{
 			QMessageBox::warning(
 				this,
 				LStr("LAUNCHER_BANNER_COPY_FAILED_TITLE", "Banner Copy Failed"),
-				LStr("LAUNCHER_BANNER_COPY_FAILED_MSG", "Could not copy the banner image to the application folder."));
+				LStr("LAUNCHER_BANNER_COPY_FAILED_MSG", "Could not copy the banner image to the launcher data folder."));
 			syncBannerMenuState();
 			return;
 		}
 
 		const std::string nextId = (QStringLiteral("file:") + copiedPath).toStdString();
-		applyBannerSelection(nextId);
+		applyBannerSelection(nextId, std::move(loadedCustom));
 		launcherConfig.banner = nextId;
+		bannerChanged = true;
 		saveLauncherConfig(launcherConfig);
 		return;
 	}
@@ -2650,6 +2743,7 @@ void LauncherMainWindow::onBannerTriggered(QAction* action)
 	const std::string nextId = id.toStdString();
 	applyBannerSelection(nextId);
 	launcherConfig.banner = nextId;
+	bannerChanged = true;
 	saveLauncherConfig(launcherConfig);
 }
 
@@ -2721,7 +2815,6 @@ void LauncherMainWindow::dropEvent(QDropEvent* event)
 	if (!files.isEmpty())
 	{
 		event->acceptProposedAction();
-		// Defer modal import dialogs / extraction so the OS drag source (Explorer/Finder) doesn't freeze.
 		QTimer::singleShot(0, this, [this, files]() {
 			if (!gameProcess)
 				handleImportedFiles(files);
@@ -2754,13 +2847,6 @@ bool LauncherMainWindow::eventFilter(QObject* watched, QEvent* event)
 		}
 	}
 	return QMainWindow::eventFilter(watched, event);
-}
-
-void LauncherMainWindow::resizeEvent(QResizeEvent* event)
-{
-	QMainWindow::resizeEvent(event);
-	if (!cachedCoverPixmap.isNull() || usingFallbackCover)
-		updateCoverPixmapScale();
 }
 
 void LauncherMainWindow::closeEvent(QCloseEvent* event)

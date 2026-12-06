@@ -352,7 +352,7 @@ jobs:
 
         shopt -s nullglob
         mv -f ../*.exe ../*.pk3 ../*.dll .
-        for dir in platforms styles imageformats iconengines generic networkinformation tls; do
+        for dir in platforms styles imageformats; do
           if [ -d "../$dir" ]; then
             mv -f "../$dir" .
           fi

@@ -98,8 +98,16 @@ struct LauncherLanguage
 	QString name;
 };
 
-QApplication* ensureLauncherQtApplication();
+QApplication* ensureLauncherQtApplication(bool applySavedTheme = true);
+void ShutdownLauncherQtApplication();
 QString LStr(const char* key, const char* fallback = nullptr);
+
+Qt::CaseSensitivity launcherPathCaseSensitivity();
+QString normalizeSlashPath(const QString& path);
+QString normalizePathKey(const QString& path);
+bool atomicReplaceFile(const QString& srcPath, const QString& destPath);
+bool atomicWriteFile(const QString& destPath, const QByteArray& data);
+QString formatGitBuildDate(const char* rawGitTime);
 
 inline QString ensureTrailingColon(QString s)
 {

@@ -40,6 +40,7 @@ struct Profile
 	int orderIndex = -1;
 	bool favorite = false;
 	std::string coverImagePath;
+	bool coverChecked = false;
 
 	bool isIWAD = false;
 	std::string iwadPath;
@@ -70,6 +71,7 @@ struct Profile
 	int compatLevel = 0;
 	std::string complevel;
 	bool alwaysApplyDMFlags = false;
+	bool alwaysApplyCompatFlags = false;
 	uint32_t dmflags = 0;
 	uint32_t dmflags2 = 0;
 	uint32_t dmflags3 = 0;
@@ -77,10 +79,10 @@ struct Profile
 	uint32_t compatflags2 = 0;
 
 	std::string remoteAddress = "127.0.0.1";
-	int remotePort = 5029;
+	int remotePort = 0;
 	int remoteTeam = 255;
 
-	int hostPort = 5029;
+	int hostPort = 0;
 	int maxPlayers = 8;
 	int hostTicRate = 0;
 	bool hostExtraTic = false;
@@ -101,9 +103,9 @@ struct Profile
 	bool enableShadowmaps = false;
 	int fileLoadStrictness = -1;
 	int renderingAPI = 1;
-	bool extraLights = false;
-	bool extraBrightmaps = false;
-	bool extraWidescreen = false;
+	bool extraLights = true;
+	bool extraBrightmaps = true;
+	bool extraWidescreen = true;
 
 	std::string appendAdditionalParameters;
 
@@ -135,6 +137,9 @@ QString formatPlaytime(uint64_t minutes);
 std::string normalizeReleaseDate(const std::string& raw);
 std::string sanitizeFolderName(const std::string& name);
 std::string findBestDefaultIWADPath(const std::vector<Profile>& existingProfiles);
+QString expandProfilePathTokens(const QString& rawPath, const QString& profFolder);
+QString quoteLauncherArg(const QString& arg);
+std::string formatLaunchCommand(const QStringList& args);
 
 LauncherConfig loadLauncherConfig();
 void saveLauncherConfig(const LauncherConfig& cfg);
@@ -151,4 +156,3 @@ bool deleteProfileDirectory(const Profile& profile);
 bool exportProfileToZip(const Profile& profile, const std::string& destZipPath, std::string& errOut);
 bool importProfileFromZip(const std::string& zipPath, Profile& outProfile, std::string& errOut);
 bool extractZipArchiveToDir(const QString& zipPath, const QString& destDir, std::vector<QString>* extractedFiles = nullptr, std::string* errOut = nullptr);
-bool extractMatchingEntryFromZip(const QString& zipPath, const std::function<bool(const QString& entryName)>& predicate, const QString& destFolder, const QString& targetBaseName, QString& outExtractedPath);

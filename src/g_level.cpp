@@ -2522,20 +2522,22 @@ void FLevelLocals::SetCompatLineOnSide(bool state)
 
 ELevelCompatFlags FLevelLocals::GetCompatibility(ELevelCompatFlags mask)
 {
-	if (info == nullptr) return mask;
+	if (info == nullptr || alwaysapplycompatflags) return mask;
 	else return (mask & ~info->compatmask) | (info->compatflags & info->compatmask);
 }
 
 ELevelCompatFlags2 FLevelLocals::GetCompatibility2(ELevelCompatFlags2 mask)
 {
-	return (info == nullptr) ? mask
+	return (info == nullptr || alwaysapplycompatflags) ? mask
 		: (mask & ~info->compatmask2) | (info->compatflags2 & info->compatmask2);
 }
 
 void FLevelLocals::ApplyCompatibility()
 {
 	int old = i_compatflags;
-	i_compatflags = GetCompatibility(ELevelCompatFlags::FromInt(compatflags)) | (ii_compatflags);
+	i_compatflags = alwaysapplycompatflags
+		? ELevelCompatFlags::FromInt(compatflags)
+		: (GetCompatibility(ELevelCompatFlags::FromInt(compatflags)) | (ii_compatflags));
 	if ((old ^ i_compatflags) & COMPATF_POLYOBJ)
 	{
 		ClearAllSubsectorLinks();
@@ -2544,7 +2546,9 @@ void FLevelLocals::ApplyCompatibility()
 
 void FLevelLocals::ApplyCompatibility2()
 {
-	i_compatflags2 = GetCompatibility2(ELevelCompatFlags2::FromInt(compatflags2)) | ii_compatflags2;
+	i_compatflags2 = alwaysapplycompatflags
+		? ELevelCompatFlags2::FromInt(compatflags2)
+		: (GetCompatibility2(ELevelCompatFlags2::FromInt(compatflags2)) | ii_compatflags2);
 }
 
 AActor* FLevelLocals::SelectActorFromTID(int tid, size_t index, bool clientSide, AActor* defactor)

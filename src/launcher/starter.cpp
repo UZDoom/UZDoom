@@ -29,12 +29,16 @@
 #include "gstrings.h"
 #include "i_interface.h"
 #include "i_specialpaths.h"
+#include "m_argv.h"
 #include "version.h"
 
 #include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
+#include <QMetaObject>
+#include <QPointer>
+#include <QStringList>
 #include <QTimer>
 #include <algorithm>
 #include <memory>
@@ -46,6 +50,28 @@ extern void I_CocoaSetQtQuitCallback(void (*cb)());
 
 namespace
 {
+#ifdef __APPLE__
+	QPointer<LauncherMainWindow> g_activeMainWindow;
+
+	void handleCocoaQuitRequest()
+	{
+		QPointer<LauncherMainWindow> win = g_activeMainWindow;
+		if (!win)
+		{
+			QApplication::quit();
+			return;
+		}
+		QMetaObject::invokeMethod(win.data(), [win]()
+		{
+			if (!win)
+				return;
+			if (!win->isVisible())
+				win->showNormal();
+			win->close();
+		}, Qt::QueuedConnection);
+	}
+#endif
+
 	std::string engineThemeIdToName(int themeId)
 	{
 		if (themeId == 1)
@@ -61,6 +87,35 @@ namespace
 			return 0;
 		return isDarkLauncherTheme(themeName) ? 1 : 2;
 	}
+
+	QStringList collectForwardedStartupArgs(const FArgs* args)
+	{
+		QStringList out;
+		if (!args)
+			return out;
+		const int argc = args->NumArgs();
+		for (int i = 1; i < argc; ++i)
+		{
+			const char* raw = args->GetArg(i);
+			if (!raw || !raw[0])
+				continue;
+			const QString arg = QString::fromUtf8(raw);
+			if (arg.compare(QStringLiteral("-showlauncher"), Qt::CaseInsensitive) == 0)
+				continue;
+			if (arg.compare(QStringLiteral("-pride"), Qt::CaseInsensitive) == 0)
+			{
+				if (i + 1 < argc)
+				{
+					const char* next = args->GetArg(i + 1);
+					if (next && next[0] != '-' && next[0] != '+')
+						++i;
+				}
+				continue;
+			}
+			out << arg;
+		}
+		return out;
+	}
 }
 
 bool Starter::ExecModal(FStartupSelectionInfo& info)
@@ -69,7 +124,7 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 	LoadCurl();
 #endif
 
-	QApplication* app = ensureLauncherQtApplication();
+	QApplication* app = ensureLauncherQtApplication(false);
 
 	const QString appDataRoot = QDir::cleanPath(QString::fromUtf8(M_GetAppDataPath(true).GetChars()));
 	const QString launcherRoot = QDir(appDataRoot).filePath("launcher");
@@ -105,13 +160,21 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 			cfg.language = info.DefaultLanguage.GetChars();
 		cfg.theme = engineThemeIdToName(info.DefaultPreferredTheme);
 		cfg.showReleaseNotes = info.notifyNewRelease;
-		cfg.maximized = info.LauncherMaximized;
+		cfg.maximized = info.RememberSize ? info.LauncherMaximized : false;
 		cfg.dontAskAgain = !info.DefaultQueryIWAD;
+		if (!info.PrideFromCmdLine && info.prideColors != NAME_None)
+		{
+			const std::string legacyBanner = info.prideColors.GetChars();
+			if (!legacyBanner.empty())
+				cfg.banner = legacyBanner;
+		}
 		saveLauncherConfig(cfg);
 	}
 	else
 	{
 		cfg.dontAskAgain = !info.DefaultQueryIWAD;
+		if (!info.notifyNewRelease)
+			cfg.showReleaseNotes = false;
 	}
 
 	if (!cfg.language.empty())
@@ -120,15 +183,24 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 	applyLauncherTheme(cfg.theme);
 
 	std::vector<Profile> profiles = loadAllProfiles();
+	const QStringList forwardedArgs = collectForwardedStartupArgs(info.Args);
 
 	{
 		const bool showUpcoming = (info.displayRelease >= 3);
 		const std::string prideStr = (info.prideColors != NAME_None) ? std::string(info.prideColors.GetChars()) : std::string();
-		LauncherMainWindow mainWin(cfg, std::move(profiles), showUpcoming, prideStr, info.prideMix);
-		if (info.LauncherWidth >= 780 && info.LauncherHeight >= 520)
+		LauncherMainWindow mainWin(
+			cfg,
+			std::move(profiles),
+			showUpcoming,
+			prideStr,
+			info.prideMix,
+			info.PrideFromCmdLine,
+			forwardedArgs);
+
+		if (info.RememberSize && info.LauncherWidth >= 780 && info.LauncherHeight >= 520)
 			mainWin.resize(static_cast<int>(info.LauncherWidth), static_cast<int>(info.LauncherHeight));
 
-		if (cfg.maximized)
+		if (info.RememberSize && cfg.maximized)
 			mainWin.showMaximized();
 		else
 			mainWin.show();
@@ -140,7 +212,7 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 			if (shouldShowReleaseNotes)
 			{
 				bool showAfter = mainWin.config().showReleaseNotes;
-				AboutDialog::showAdditionalInfo(showAfter, true, &mainWin, {}, showUpcoming);
+				AboutDialog::showAdditionalInfo(showAfter, true, &mainWin, mainWin.makeUpdateCheckCallback(), showUpcoming);
 				mainWin.setShowReleaseNotes(showAfter);
 			}
 
@@ -153,11 +225,13 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 		const bool prevQuitOnClose = QApplication::quitOnLastWindowClosed();
 		QApplication::setQuitOnLastWindowClosed(true);
 #ifdef __APPLE__
-		I_CocoaSetQtQuitCallback([]() { QApplication::closeAllWindows(); });
+		g_activeMainWindow = &mainWin;
+		I_CocoaSetQtQuitCallback(&handleCocoaQuitRequest);
 #endif
 		app->exec();
 #ifdef __APPLE__
 		I_CocoaSetQtQuitCallback(nullptr);
+		g_activeMainWindow = nullptr;
 #endif
 		QApplication::setQuitOnLastWindowClosed(prevQuitOnClose);
 
@@ -166,23 +240,58 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 		info.DefaultQueryIWAD = !finalCfg.dontAskAgain;
 		info.DefaultLanguage = finalCfg.language.c_str();
 		info.DefaultPreferredTheme = themeNameToEngineThemeId(finalCfg.theme);
-		const QRect normalGeom = mainWin.isMaximized() ? mainWin.normalGeometry() : mainWin.geometry();
-		if (normalGeom.width() >= 780 && normalGeom.height() >= 520)
+
+		if (mainWin.bannerWasChanged())
 		{
-			info.LauncherWidth = static_cast<unsigned>(normalGeom.width());
-			info.LauncherHeight = static_cast<unsigned>(normalGeom.height());
+			const QString bannerQ = QString::fromStdString(finalCfg.banner).trimmed();
+			if (bannerQ.isEmpty()
+				|| bannerQ.compare(QStringLiteral("default"), Qt::CaseInsensitive) == 0
+				|| bannerQ.startsWith(QStringLiteral("file:"), Qt::CaseInsensitive)
+				|| QFileInfo::exists(bannerQ))
+			{
+				info.prideColors = NAME_None;
+			}
+			else
+			{
+				info.prideColors = FName(finalCfg.banner.c_str());
+			}
+			info.UpdatePrideColors = true;
 		}
-		else
+
+		if (info.Wads && !mainWin.lastLaunchedIwadPath().isEmpty())
 		{
-			info.LauncherWidth = static_cast<unsigned>(std::max(0, mainWin.width()));
-			info.LauncherHeight = static_cast<unsigned>(std::max(0, mainWin.height()));
+			const QString launchedKey = normalizePathKey(mainWin.lastLaunchedIwadPath());
+			for (unsigned i = 0; i < info.Wads->Size(); ++i)
+			{
+				if (normalizePathKey(QString::fromUtf8((*info.Wads)[i].Path.GetChars())) == launchedKey)
+				{
+					info.DefaultIWAD = static_cast<int>(i);
+					info.UpdateDefaultIWAD = true;
+					break;
+				}
+			}
 		}
-		info.LauncherMaximized = finalCfg.maximized;
+
+		if (info.RememberSize)
+		{
+			const QRect normalGeom = mainWin.isMaximized() ? mainWin.normalGeometry() : mainWin.geometry();
+			if (normalGeom.width() >= 780 && normalGeom.height() >= 520)
+			{
+				info.LauncherWidth = static_cast<unsigned>(normalGeom.width());
+				info.LauncherHeight = static_cast<unsigned>(normalGeom.height());
+			}
+			else if (!mainWin.isMaximized() && mainWin.width() >= 780 && mainWin.height() >= 520)
+			{
+				info.LauncherWidth = static_cast<unsigned>(mainWin.width());
+				info.LauncherHeight = static_cast<unsigned>(mainWin.height());
+			}
+			info.LauncherMaximized = finalCfg.maximized;
+		}
+
 #ifdef HAS_UPDATER
 		if (IsCurlLoaded())
 			syncStartupUpdaterInfo(info);
 #endif
-		info.SaveInfo();
 	}
 
 	return false;

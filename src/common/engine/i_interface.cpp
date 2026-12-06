@@ -77,13 +77,27 @@ CVAR(String, defaultnetsavefile, "", CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
 CVAR(String, ui_colors, "", CVAR_ARCHIVE | CVAR_GLOBALCONFIG);
 CVAR(Float, ui_color_mix, .35, CVAR_ARCHIVE | CVAR_GLOBALCONFIG);
 
+CUSTOM_CVARD(Int, ui_theme, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG, "launcher theme. 0: auto, 1: dark, 2: light, 3: high-contrast dark, 4: high-contrast light")
+{
+	if (self < 0) self = 0;
+	if (self > 4) self = 4;
+}
+
+// This is the cvar exposed to the launcher to ensure that high-contrast themes don't break.
+CUSTOM_CVAR(Int, ui_preferred_theme, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG)
+{
+	if (self < 0)
+		self = 0;
+	else if (self > 2)
+		self = 2;
+}
+
 EXTERN_CVAR(Bool, ui_generic)
 EXTERN_CVAR(Int, vid_preferbackend)
 EXTERN_CVAR(Bool, vid_fullscreen)
 EXTERN_CVAR(Bool, vid_vsync)
 EXTERN_CVAR(Bool, r_dynlights)
 EXTERN_CVAR(Bool, gl_light_shadowmap)
-EXTERN_CVAR(Int, ui_preferred_theme)
 
 #ifdef HAS_UPDATER
 EXTERN_CVAR(Int, updater_update_interval)
@@ -157,8 +171,10 @@ FStartupSelectionInfo::FStartupSelectionInfo(const TArray<WadStuff>& wads, FArgs
 	DefaultNetJoinTeam = defaultnetjointeam;
 
 	const char *pride = ui_colors;
+	PrideFromCmdLine = false;
 	if (Args->CheckParm(FArg_pride))
 	{
+		PrideFromCmdLine = true;
 		pride = Args->CheckValue(FArg_pride);
 		pride = pride? pride: "list";
 	}
@@ -243,6 +259,28 @@ int FStartupSelectionInfo::SaveInfo()
 		Args->AppendRawArgsString(DefaultArgs);
 
 	return DefaultIWAD;
+}
+
+void FStartupSelectionInfo::SaveLauncherPrefs()
+{
+	DefaultLanguage.StripLeftRight();
+
+#ifdef HAS_UPDATER
+	if (IsCurlLoaded())
+	{
+		updater_update_interval = DefaultUpdateInterval;
+		updater_auto_updates = bAutoUpdate;
+		updater_check_updates = bCheckUpdate;
+	}
+#endif
+
+	queryiwad = DefaultQueryIWAD;
+	language = DefaultLanguage.GetChars();
+	ui_preferred_theme = DefaultPreferredTheme;
+	if (UpdatePrideColors)
+		ui_colors = (prideColors != NAME_None) ? prideColors.GetChars() : "";
+	if (UpdateDefaultIWAD && Wads && DefaultIWAD >= 0 && DefaultIWAD < Wads->SSize())
+		defaultiwad = (*Wads)[DefaultIWAD].Name.GetChars();
 }
 
 FString GameUUID;

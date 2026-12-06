@@ -48,7 +48,6 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QMetaObject>
-#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QStyle>
@@ -62,7 +61,9 @@
 #include <charconv>
 #include <climits>
 #include <cstddef>
+#include <cstring>
 #include <ctime>
+#include <exception>
 #include <format>
 #include <memory>
 #include <ranges>
@@ -73,16 +74,10 @@
 	#include <windows.h>
 	#include <shellapi.h>
 	#include <process.h>
-#endif
-
-#ifdef _WIN32
 	#define RELEASE_JSON_PLATFORM_NAME "windows"
 #else
 	#error "Updater not implemented for this platform"
 #endif
-
-void CloseWidgetResources();
-void M_SaveDefaultsFinal();
 
 CVAR(String, updater_cached_update, "", CVAR_ARCHIVE | CVAR_CONFIG_ONLY | CVAR_GLOBALCONFIG | CVAR_NOSET | CVAR_HIDDEN);
 CVAR(String, updater_skipped_update, "", CVAR_ARCHIVE | CVAR_CONFIG_ONLY | CVAR_GLOBALCONFIG | CVAR_NOSET | CVAR_HIDDEN);
@@ -193,18 +188,23 @@ namespace
 	}
 
 	size_t callAcceptData(void* buf, size_t sz, size_t num, void* self);
+	size_t callAcceptHeader(char* buf, size_t sz, size_t num, void* self);
 	int callUpdateProgress(void* self, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow);
 
 	class CurlEasy
 	{
 		friend size_t callAcceptData(void* buf, size_t sz, size_t num, void* self);
+		friend size_t callAcceptHeader(char* buf, size_t sz, size_t num, void* self);
 		friend int callUpdateProgress(void* self, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow);
 
 		CURL* curl = nullptr;
 		const std::atomic<bool>* externalCancel = nullptr;
 		std::atomic<bool> cancelled{false};
+		long lastHttpCode = 0;
 
 	protected:
+		long httpStatusCode() const { return lastHttpCode; }
+
 		virtual int onProgress(curl_off_t dltotal, curl_off_t dlnow)
 		{
 			(void)dltotal;
@@ -219,13 +219,12 @@ namespace
 		{
 			curl = curl_easy_init();
 			if (!curl)
-			{
-				onError("curl_easy_init failed");
 				return;
-			}
 
 			curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, callAcceptData);
 			curl_easy_setopt(curl, CURLOPT_WRITEDATA, this);
+			curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, callAcceptHeader);
+			curl_easy_setopt(curl, CURLOPT_HEADERDATA, this);
 
 			if (useProgress || externalCancel != nullptr)
 			{
@@ -251,6 +250,7 @@ namespace
 
 		bool perform(const std::string& url, bool* outCancelled = nullptr)
 		{
+			lastHttpCode = 0;
 			if (!curl)
 			{
 				if (outCancelled)
@@ -316,6 +316,26 @@ namespace
 		return num;
 	}
 
+	size_t callAcceptHeader(char* buf, size_t sz, size_t num, void* self)
+	{
+		const size_t len = sz * num;
+		auto* easy = static_cast<CurlEasy*>(self);
+		if (len >= 9 && std::strncmp(buf, "HTTP/", 5) == 0)
+		{
+			const char* sp = static_cast<const char*>(std::memchr(buf, ' ', len));
+			if (sp)
+			{
+				while (sp < buf + len && *sp == ' ')
+					++sp;
+				long code = 0;
+				auto [p, ec] = std::from_chars(sp, buf + len, code);
+				if (ec == std::errc{})
+					easy->lastHttpCode = code;
+			}
+		}
+		return len;
+	}
+
 	int callUpdateProgress(void* self, curl_off_t dltotal, curl_off_t dlnow, curl_off_t ultotal, curl_off_t ulnow)
 	{
 		(void)ultotal;
@@ -325,6 +345,15 @@ namespace
 			return 1;
 		return easy->onProgress(dltotal, dlnow);
 	}
+
+	enum class JsonFetchStatus
+	{
+		Ok,
+		NotFound,
+		Cancelled,
+		InvalidJson,
+		Error
+	};
 
 	class JsonDownloader final : public CurlEasy
 	{
@@ -348,25 +377,42 @@ namespace
 		{
 		}
 
-		std::optional<rapidjson::Document> perform(const std::string& url, bool& outTransportErr, std::string& outErrMsg, bool& outCancelled)
+		std::optional<rapidjson::Document> perform(const std::string& url, JsonFetchStatus& outStatus, std::string& outErrMsg)
 		{
-			outTransportErr = false;
+			outStatus = JsonFetchStatus::Error;
 			outErrMsg.clear();
-			outCancelled = false;
 
-			if (!CurlEasy::perform(url, &outCancelled))
+			bool cancelled = false;
+			if (!CurlEasy::perform(url, &cancelled))
 			{
-				outTransportErr = !outCancelled;
+				outStatus = cancelled ? JsonFetchStatus::Cancelled : JsonFetchStatus::Error;
 				outErrMsg = firstErr;
 				return std::nullopt;
 			}
+			const long statusCode = httpStatusCode();
 			close();
+
+			if (statusCode == 404)
+			{
+				outStatus = JsonFetchStatus::NotFound;
+				return std::nullopt;
+			}
+			if (statusCode != 0 && (statusCode < 200 || statusCode >= 300))
+			{
+				outStatus = JsonFetchStatus::Error;
+				outErrMsg = std::format("HTTP {}", statusCode);
+				return std::nullopt;
+			}
 
 			rapidjson::Document doc;
 			const rapidjson::ParseResult ok = doc.Parse(buffer.c_str(), buffer.length());
 			if (!ok)
+			{
+				outStatus = JsonFetchStatus::InvalidJson;
 				return std::nullopt;
+			}
 
+			outStatus = JsonFetchStatus::Ok;
 			return doc;
 		}
 	};
@@ -377,6 +423,7 @@ namespace
 		std::string lastErr;
 		std::function<void(uint64_t, uint64_t)> progressCb;
 		QElapsedTimer throttleTimer;
+		bool reserved = false;
 
 		void acceptData(TArrayView<std::byte> data) override
 		{
@@ -389,6 +436,13 @@ namespace
 		{
 			if (isCancelled())
 				return 1;
+
+			constexpr curl_off_t kMaxReserveBytes = 512LL * 1024LL * 1024LL;
+			if (!reserved && dltotal > 0 && dltotal <= kMaxReserveBytes)
+			{
+				buffer.reserve(static_cast<size_t>(dltotal));
+				reserved = true;
+			}
 
 			if (progressCb)
 			{
@@ -485,14 +539,49 @@ namespace
 #undef HAS_MEMBER
 	}
 
-	bool extractAndStageWindowsUpdate(
-		const std::string& downloadUrl,
-		const std::vector<std::byte>& zipBytes,
-		bool& outZipOpenFailed,
-		std::string& outError)
+	enum class StageErrorKind
 	{
-		outZipOpenFailed = false;
-		outError.clear();
+		None,
+		ZipOpenFailed,
+		NotADir,
+		ZipExtractError
+	};
+
+	struct StageResult
+	{
+		bool ok = false;
+		bool hadExistingUpdaterExe = false;
+		StageErrorKind errorKind = StageErrorKind::None;
+		std::string errorDetail;
+		std::string errorPath;
+	};
+
+	void cleanupStagedWindowsUpdate(bool hadExistingUpdaterExe, bool replacedUpdaterExe = true)
+	{
+		const QDir progQDir(QString::fromUtf8(::progdir.GetChars()));
+		const QString updaterPathQt = QDir::toNativeSeparators(progQDir.filePath("updater.exe"));
+		const QString backupUpdater = progQDir.filePath("update_backup/updater.exe");
+		if (replacedUpdaterExe)
+		{
+			if (hadExistingUpdaterExe && QFileInfo::exists(backupUpdater))
+			{
+				QFile::remove(updaterPathQt);
+				QFile::copy(backupUpdater, updaterPathQt);
+			}
+			else if (!hadExistingUpdaterExe)
+			{
+				QFile::remove(updaterPathQt);
+			}
+		}
+		QDir(progQDir.filePath("update")).removeRecursively();
+		QDir(progQDir.filePath("update_backup")).removeRecursively();
+	}
+
+	StageResult extractAndStageWindowsUpdate(
+		const std::string& downloadUrl,
+		const std::vector<std::byte>& zipBytes)
+	{
+		StageResult result;
 
 		std::unique_ptr<FileSys::FResourceFile> zip(FileSys::FResourceFile::OpenResourceFileMemory(
 			downloadUrl.c_str(),
@@ -501,11 +590,10 @@ namespace
 			true));
 		if (!zip)
 		{
-			outZipOpenFailed = true;
-			return false;
+			result.errorKind = StageErrorKind::ZipOpenFailed;
+			return result;
 		}
 
-#ifdef _WIN32
 		const QString progDirStr = QString::fromUtf8(::progdir.GetChars());
 		const QDir rootDir(progDirStr);
 		const QString updateDirPath = rootDir.filePath("update");
@@ -520,48 +608,42 @@ namespace
 				{
 					if (!QDir(dirPath).removeRecursively() || !QDir().mkpath(dirPath))
 					{
-						outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", "Failed to clean staging folder", stdStr(dirPath)));
+						result.errorKind = StageErrorKind::ZipExtractError;
+						result.errorDetail = "Failed to clean staging folder";
+						result.errorPath = stdStr(dirPath);
 						return false;
 					}
 				}
 				else
 				{
-					outError = stdStr(formatLocalizedWithArgs("UPDATER_NOT_A_DIR", "'{}' is not a directory", stdStr(dirPath)));
+					result.errorKind = StageErrorKind::NotADir;
+					result.errorPath = stdStr(dirPath);
 					return false;
 				}
 			}
 			else if (!QDir().mkpath(dirPath))
 			{
-				outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", "Failed to create staging folder", stdStr(dirPath)));
+				result.errorKind = StageErrorKind::ZipExtractError;
+				result.errorDetail = "Failed to create staging folder";
+				result.errorPath = stdStr(dirPath);
 				return false;
 			}
 			return true;
 		};
 
 		if (!prepareDir(updateDirPath) || !prepareDir(backupDirPath))
-			return false;
+			return result;
 
 		bool replacedUpdaterExe = false;
 		bool hadExistingUpdaterExe = false;
-		const QString rootUpdaterPath = rootDir.filePath("updater.exe");
-		const QString backupUpdaterPath = QDir(backupDirPath).filePath("updater.exe");
 
-		auto cleanupStaging = [&]()
+		auto failExtract = [&](const std::string& detail, const std::string& path) -> StageResult
 		{
-			if (replacedUpdaterExe)
-			{
-				if (hadExistingUpdaterExe && QFileInfo::exists(backupUpdaterPath))
-				{
-					QFile::remove(rootUpdaterPath);
-					QFile::copy(backupUpdaterPath, rootUpdaterPath);
-				}
-				else if (!hadExistingUpdaterExe)
-				{
-					QFile::remove(rootUpdaterPath);
-				}
-			}
-			QDir(updateDirPath).removeRecursively();
-			QDir(backupDirPath).removeRecursively();
+			cleanupStagedWindowsUpdate(hadExistingUpdaterExe, replacedUpdaterExe);
+			result.errorKind = StageErrorKind::ZipExtractError;
+			result.errorDetail = detail;
+			result.errorPath = path;
+			return result;
 		};
 
 		const uint32_t entryCount = zip->EntryCountU();
@@ -574,67 +656,58 @@ namespace
 
 			const QString relPath = QDir::cleanPath(QString::fromUtf8(rawPath.c_str()));
 			if (relPath.isEmpty() || relPath == "." || relPath.startsWith("..") || relPath.startsWith('/') || relPath.contains(':'))
-			{
-				cleanupStaging();
-				outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", "Unsafe archive entry path", rawPath));
-				return false;
-			}
+				return failExtract("Unsafe archive entry path", rawPath);
 
 			const bool isUpdaterExe = (relPath.compare("updater.exe", Qt::CaseInsensitive) == 0);
-			const QString existingTarget = rootDir.filePath(relPath);
-			if (QFileInfo::exists(existingTarget) && QFileInfo(existingTarget).isFile())
-			{
-				const QString backupDest = QDir(backupDirPath).filePath(relPath);
-				if (!QFileInfo(backupDest).dir().mkpath("."))
-				{
-					cleanupStaging();
-					outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", "Failed to create backup directory", stdStr(backupDest)));
-					return false;
-				}
-				if (QFileInfo::exists(backupDest))
-					QFile::remove(backupDest);
-				if (!QFile::copy(existingTarget, backupDest))
-				{
-					cleanupStaging();
-					outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", "Failed to back up existing file", stdStr(backupDest)));
-					return false;
-				}
-				if (isUpdaterExe)
-					hadExistingUpdaterExe = true;
-			}
+			if (isUpdaterExe && replacedUpdaterExe)
+				continue;
 
 			const QString newPath = isUpdaterExe
 				? rootDir.filePath(relPath)
 				: QDir(updateDirPath).filePath(relPath);
 
-			if (!isUpdaterExe && !QFileInfo(newPath).dir().mkpath("."))
+			FileSys::FileData data;
+			try
 			{
-				cleanupStaging();
-				outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", "Failed to create directory", stdStr(newPath)));
-				return false;
+				data = zip->Read(i);
+			}
+			catch (const std::exception& ex)
+			{
+				return failExtract(ex.what() ? ex.what() : "failed to decompress archive entry", stdStr(newPath));
+			}
+			catch (...)
+			{
+				return failExtract("failed to decompress archive entry", stdStr(newPath));
 			}
 
-			QFile outFile(newPath);
-			if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate))
-			{
-				const std::string errStr = stdStr(outFile.errorString());
-				cleanupStaging();
-				outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", errStr, stdStr(newPath)));
-				return false;
-			}
-			if (isUpdaterExe)
-				replacedUpdaterExe = true;
-
-			const FileSys::FileData data = zip->Read(i);
 			const qint64 expectedBytes = static_cast<qint64>(zip->Length(i));
 			const qint64 totalBytes = static_cast<qint64>(data.size());
 			if (expectedBytes >= 0 && totalBytes != expectedBytes)
+				return failExtract("truncated or corrupt archive entry", stdStr(newPath));
+
+			const QString existingTarget = rootDir.filePath(relPath);
+			if (QFileInfo::exists(existingTarget) && QFileInfo(existingTarget).isFile())
 			{
-				outFile.close();
-				cleanupStaging();
-				outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", std::string("truncated or corrupt archive entry"), stdStr(newPath)));
-				return false;
+				const QString backupDest = QDir(backupDirPath).filePath(relPath);
+				if (!QFileInfo(backupDest).dir().mkpath("."))
+					return failExtract("Failed to create backup directory", stdStr(backupDest));
+				if (QFileInfo::exists(backupDest))
+					QFile::remove(backupDest);
+				if (!QFile::copy(existingTarget, backupDest))
+					return failExtract("Failed to back up existing file", stdStr(backupDest));
+				if (isUpdaterExe)
+					hadExistingUpdaterExe = true;
 			}
+
+			if (!isUpdaterExe && !QFileInfo(newPath).dir().mkpath("."))
+				return failExtract("Failed to create directory", stdStr(newPath));
+
+			QFile outFile(newPath);
+			if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate))
+				return failExtract(stdStr(outFile.errorString()), stdStr(newPath));
+			if (isUpdaterExe)
+				replacedUpdaterExe = true;
+
 			qint64 written = 0;
 			while (written < totalBytes)
 			{
@@ -643,22 +716,18 @@ namespace
 				{
 					const std::string errStr = stdStr(outFile.errorString());
 					outFile.close();
-					cleanupStaging();
-					outError = stdStr(formatLocalizedWithArgs("UPDATER_ZIP_ERROR", "Failed to extract zip, error: '{}' while writing file '{}'", errStr, stdStr(newPath)));
-					return false;
+					return failExtract(errStr, stdStr(newPath));
 				}
 				written += chunk;
 			}
 			outFile.close();
 		}
 
-		return true;
-#else
-		return false;
-#endif
+		result.ok = true;
+		result.hadExistingUpdaterExe = hadExistingUpdaterExe;
+		return result;
 	}
 
-#ifdef _WIN32
 	std::wstring quoteWindowsCommandLineArg(const std::wstring& arg)
 	{
 		if (!arg.empty() && arg.find_first_of(L" \t\n\v\"") == std::wstring::npos)
@@ -694,29 +763,16 @@ namespace
 		out.push_back(L'"');
 		return out;
 	}
-#endif
 
-	bool launchWindowsUpdaterAndRestart(std::string& outError)
+	bool launchWindowsUpdaterAndRestart(bool hadExistingUpdaterExe, std::string& outError)
 	{
-#ifdef _WIN32
 		const QString progDirStr = QString::fromUtf8(::progdir.GetChars());
 		const QDir progQDir(progDirStr);
 		const QString updaterPathQt = QDir::toNativeSeparators(progQDir.filePath("updater.exe"));
-		auto cleanupStagedUpdate = [&]()
-		{
-			const QString backupUpdater = progQDir.filePath("update_backup/updater.exe");
-			if (QFileInfo::exists(backupUpdater))
-			{
-				QFile::remove(updaterPathQt);
-				QFile::rename(backupUpdater, updaterPathQt);
-			}
-			QDir(progQDir.filePath("update")).removeRecursively();
-			QDir(progQDir.filePath("update_backup")).removeRecursively();
-		};
 
 		if (!QFileInfo::exists(updaterPathQt))
 		{
-			cleanupStagedUpdate();
+			cleanupStagedWindowsUpdate(hadExistingUpdaterExe, true);
 			outError = "Could not find updater.exe in application directory.";
 			return false;
 		}
@@ -744,22 +800,16 @@ namespace
 		updater_cached_update = "";
 		updater_last_update_check = std::to_string(getCurrentDate()).c_str();
 		M_SaveDefaults(nullptr);
-		CloseWidgetResources();
 
 		_wexecv(updaterFilenameW.c_str(), execArgv.data());
 
-		// _wexecv only returns on failure; clean up staged update files and restore saved state.
-		cleanupStagedUpdate();
+		cleanupStagedWindowsUpdate(hadExistingUpdaterExe, true);
 		updater_cached_update = prevCachedUpdate.GetChars();
 		updater_last_update_check = prevLastCheck.GetChars();
 		M_SaveDefaults(nullptr);
 
 		outError = "Failed to launch updater.exe.";
 		return false;
-#else
-		outError = "Updater not implemented for this platform.";
-		return false;
-#endif
 	}
 }
 
@@ -828,7 +878,7 @@ void LauncherUpdater::setBannerEnabled(bool enabled)
 void LauncherUpdater::retranslateUi()
 {
 	if (btnDismiss)
-		btnDismiss->setToolTip(LStr("UPDATER_DISMISS_UPDATE", "Dismiss Update?"));
+		btnDismiss->setToolTip(LStr("LAUNCHER_DISMISS_UPDATE_TIP", "Dismiss Update"));
 
 	if (btnOpenUpdate)
 	{
@@ -936,9 +986,14 @@ bool LauncherUpdater::initCurl(std::string& errorOut)
 {
 	static bool s_curlInitialized = false;
 	static bool s_curlOk = false;
+	static std::string s_curlInitError;
 
 	if (s_curlInitialized)
+	{
+		if (!s_curlOk)
+			errorOut = s_curlInitError;
 		return s_curlOk;
+	}
 
 	if (!IsNetworkStartedLean())
 		StartNetworkLean();
@@ -947,7 +1002,10 @@ bool LauncherUpdater::initCurl(std::string& errorOut)
 	const CURLcode ret = curl_global_init(CURL_GLOBAL_DEFAULT);
 	s_curlOk = (ret == CURLE_OK);
 	if (!s_curlOk)
-		errorOut = std::string("curl_global_init failed: ") + curl_easy_strerror(ret);
+	{
+		s_curlInitError = std::string("curl_global_init failed: ") + curl_easy_strerror(ret);
+		errorOut = s_curlInitError;
+	}
 	return s_curlOk;
 }
 
@@ -958,7 +1016,8 @@ LauncherUpdater::FetchOutcome LauncherUpdater::fetchUpdateInfoSync(const std::at
 
 	bool primary = false;
 	std::string stream = "latest";
-	std::string lastTransportErr;
+	std::string lastError;
+	bool lastInvalidJson = false;
 	bool wasCancelled = false;
 
 	auto buildUrl = [&stream](bool usePrimary, const std::string& asset)
@@ -974,34 +1033,43 @@ LauncherUpdater::FetchOutcome LauncherUpdater::fetchUpdateInfoSync(const std::at
 	{
 		DEBUG_LOG("Trying '%s'", stream.c_str());
 
-		bool transportErr1 = false;
+		JsonFetchStatus status1 = JsonFetchStatus::Error;
 		std::string errMsg1;
-		bool cancelled1 = false;
-		auto doc = JsonDownloader(cancelFlag).perform(buildUrl(true, "_release.json"), transportErr1, errMsg1, cancelled1);
-		if (cancelled1)
+		auto doc = JsonDownloader(cancelFlag).perform(buildUrl(true, "_release.json"), status1, errMsg1);
+		if (status1 == JsonFetchStatus::Cancelled)
 		{
 			wasCancelled = true;
 			return std::nullopt;
 		}
-		primary = doc.has_value();
+		primary = (status1 == JsonFetchStatus::Ok && doc.has_value());
 		if (primary)
 			return doc;
 
-		bool transportErr2 = false;
+		JsonFetchStatus status2 = JsonFetchStatus::Error;
 		std::string errMsg2;
-		bool cancelled2 = false;
-		doc = JsonDownloader(cancelFlag).perform(buildUrl(false, "_release.json"), transportErr2, errMsg2, cancelled2);
-		if (cancelled2)
+		doc = JsonDownloader(cancelFlag).perform(buildUrl(false, "_release.json"), status2, errMsg2);
+		if (status2 == JsonFetchStatus::Cancelled)
 		{
 			wasCancelled = true;
 			return std::nullopt;
 		}
-		if (!doc.has_value() && transportErr2)
-			lastTransportErr = errMsg2;
-		else if (!doc.has_value() && transportErr1 && !transportErr2)
-			lastTransportErr = errMsg1;
+		if (status2 == JsonFetchStatus::Ok && doc.has_value())
+			return doc;
 
-		return doc;
+		if (status2 == JsonFetchStatus::InvalidJson || status1 == JsonFetchStatus::InvalidJson)
+		{
+			lastInvalidJson = true;
+		}
+		else if (status2 == JsonFetchStatus::Error && !errMsg2.empty())
+		{
+			lastError = errMsg2;
+		}
+		else if (status1 == JsonFetchStatus::Error && status2 != JsonFetchStatus::NotFound && !errMsg1.empty())
+		{
+			lastError = errMsg1;
+		}
+
+		return std::nullopt;
 	};
 
 	auto toNum = [](unsigned& v, const std::string& str)
@@ -1085,14 +1153,21 @@ LauncherUpdater::FetchOutcome LauncherUpdater::fetchUpdateInfoSync(const std::at
 
 	if (!doc.has_value())
 	{
-		if (!lastTransportErr.empty())
+		if (lastInvalidJson)
 		{
 			outcome.ok = false;
 			outcome.silentFail = false;
-			outcome.errorMessage = lastTransportErr;
+			outcome.invalidJson = true;
 			return outcome;
 		}
-		DEBUG_LOG("empty response");
+		if (!lastError.empty())
+		{
+			outcome.ok = false;
+			outcome.silentFail = false;
+			outcome.errorMessage = lastError;
+			return outcome;
+		}
+		DEBUG_LOG("empty response (404)");
 		outcome.ok = true;
 		outcome.info = std::nullopt;
 		return outcome;
@@ -1111,8 +1186,7 @@ LauncherUpdater::FetchOutcome LauncherUpdater::fetchUpdateInfoSync(const std::at
 
 	outcome.ok = false;
 	outcome.silentFail = silentFail;
-	if (!silentFail)
-		outcome.errorMessage = stdStr(LStr("UPDATER_INVALID_JSON", "Invalid Update JSON"));
+	outcome.invalidJson = !silentFail;
 	return outcome;
 }
 
@@ -1187,16 +1261,19 @@ void LauncherUpdater::startBackgroundCheck(const VersionInfo& cachedVer, bool wa
 	checkCancel = std::make_shared<std::atomic<bool>>(false);
 	auto cancelFlag = checkCancel;
 	auto destroyedFlag = destroyed;
-	QWidget* targetWindow = parentWindow.data();
+	QPointer<QWidget> targetGuard(parentWindow);
 
-	QThread* thread = QThread::create([this, targetWindow, cancelFlag, destroyedFlag, cachedVer, wasCached, skippedVer, curTime]() {
+	QThread* thread = QThread::create([this, targetGuard, cancelFlag, destroyedFlag, cachedVer, wasCached, skippedVer, curTime]() {
 		FetchOutcome outcome = fetchUpdateInfoSync(cancelFlag.get());
 
 		if (destroyedFlag->load(std::memory_order_relaxed) || cancelFlag->load(std::memory_order_relaxed))
 			return;
 
-		QMetaObject::invokeMethod(targetWindow, [this, destroyedFlag, cancelFlag, outcome = std::move(outcome), wasCached, cachedVer, skippedVer, curTime]() {
-			if (destroyedFlag->load(std::memory_order_relaxed) || cancelFlag->load(std::memory_order_relaxed))
+		QWidget* targetObj = targetGuard.data();
+		if (!targetObj)
+			return;
+		QMetaObject::invokeMethod(targetObj, [this, targetGuard, destroyedFlag, cancelFlag, outcome = std::move(outcome), wasCached, cachedVer, skippedVer, curTime]() {
+			if (!targetGuard || destroyedFlag->load(std::memory_order_relaxed) || cancelFlag->load(std::memory_order_relaxed))
 				return;
 			handleCheckOutcome(outcome, false, wasCached, cachedVer, skippedVer, curTime, nullptr);
 		}, Qt::QueuedConnection);
@@ -1204,7 +1281,7 @@ void LauncherUpdater::startBackgroundCheck(const VersionInfo& cachedVer, bool wa
 
 	checkThread = thread;
 	QPointer<QThread> threadGuard(thread);
-	QObject::connect(thread, &QThread::finished, targetWindow, [this, destroyedFlag, threadGuard]() {
+	QObject::connect(thread, &QThread::finished, targetGuard.data(), [this, destroyedFlag, threadGuard]() {
 		if (!destroyedFlag->load(std::memory_order_relaxed) && checkThread == threadGuard)
 			checkThread = nullptr;
 	});
@@ -1212,7 +1289,7 @@ void LauncherUpdater::startBackgroundCheck(const VersionInfo& cachedVer, bool wa
 	thread->start();
 }
 
-void LauncherUpdater::runOnboardingFlow(QWidget* dialogParent)
+bool LauncherUpdater::runOnboardingFlow(QWidget* dialogParent)
 {
 	QWidget* parent = resolveDialogParent(dialogParent);
 
@@ -1225,6 +1302,7 @@ void LauncherUpdater::runOnboardingFlow(QWidget* dialogParent)
 
 	Step step = Step::AskAuto;
 	bool pendingAutoUpdates = false;
+	bool enabledUpdates = false;
 
 	while (step != Step::Done)
 	{
@@ -1257,15 +1335,12 @@ void LauncherUpdater::runOnboardingFlow(QWidget* dialogParent)
 
 			dlg.exec();
 			if (choice < 0)
-				return;
+				return false;
 
 			if (choice == 2)
 			{
-				updater_auto_updates = false;
-				updater_check_updates = false;
-				updater_check_updates_initialized = true;
-				M_SaveDefaults(nullptr);
-				notifySettingsChanged();
+				setMode(UpdaterMode::Disabled);
+				enabledUpdates = false;
 				step = Step::Done;
 			}
 			else
@@ -1306,7 +1381,7 @@ void LauncherUpdater::runOnboardingFlow(QWidget* dialogParent)
 
 			dlg.exec();
 			if (choice < 0)
-				return;
+				return false;
 
 			if (choice == 3)
 			{
@@ -1337,10 +1412,12 @@ void LauncherUpdater::runOnboardingFlow(QWidget* dialogParent)
 
 				M_SaveDefaults(nullptr);
 				notifySettingsChanged();
+				enabledUpdates = true;
 				step = Step::Done;
 			}
 		}
 	}
+	return enabledUpdates;
 }
 
 void LauncherUpdater::openFailedUpdateMenu(const std::string& err, bool checker, QWidget* dialogParent)
@@ -1376,9 +1453,7 @@ void LauncherUpdater::openFailedUpdateMenu(const std::string& err, bool checker,
 
 	if (action == 1)
 	{
-		updater_check_updates = false;
-		M_SaveDefaults(nullptr);
-		notifySettingsChanged();
+		setMode(UpdaterMode::Disabled);
 		hideBanner();
 	}
 }
@@ -1430,7 +1505,7 @@ void LauncherUpdater::openReleaseNotesDialog(QWidget* dialogParent) const
 
 	auto* btnRow = new QHBoxLayout();
 	btnRow->addStretch();
-	auto* btnBack = new QPushButton(LStr("TXT_BACK", "Back"), &dlg);
+	auto* btnBack = new QPushButton(LStr("OPTVAL_CLOSE", "Close"), &dlg);
 	QObject::connect(btnBack, &QPushButton::clicked, &dlg, &QDialog::accept);
 	btnRow->addWidget(btnBack);
 	layout->addLayout(btnRow);
@@ -1458,8 +1533,14 @@ bool LauncherUpdater::ensureFullUpdateInfo(QWidget* dialogParent)
 
 	if (!outcome.ok)
 	{
-		if (!outcome.silentFail && !outcome.errorMessage.empty())
-			openFailedUpdateMenu(outcome.errorMessage, true, dialogParent);
+		if (!outcome.silentFail)
+		{
+			const std::string errText = outcome.invalidJson
+				? stdStr(LStr("UPDATER_INVALID_JSON", "Invalid Update JSON"))
+				: outcome.errorMessage;
+			if (!errText.empty())
+				openFailedUpdateMenu(errText, true, dialogParent);
+		}
 		return false;
 	}
 
@@ -1547,6 +1628,12 @@ void LauncherUpdater::openUpdateMenu(bool isAutoUpdate, QWidget* dialogParent)
 			dlg.accept();
 		});
 	}
+	else
+	{
+		auto* btnClose = new QPushButton(LStr("TXT_CLOSE", "Close"), &dlg);
+		btnRow->addWidget(btnClose);
+		QObject::connect(btnClose, &QPushButton::clicked, &dlg, &QDialog::reject);
+	}
 
 	layout->addLayout(btnRow);
 	dlg.exec();
@@ -1615,9 +1702,7 @@ void LauncherUpdater::onDismissBannerClicked()
 	}
 	else if (action == 2)
 	{
-		updater_check_updates = false;
-		M_SaveDefaults(nullptr);
-		notifySettingsChanged();
+		setMode(UpdaterMode::Disabled);
 	}
 	hideBanner();
 }
@@ -1662,6 +1747,7 @@ void LauncherUpdater::startUpdate(QWidget* dialogParent)
 	bool wasCancelled = false;
 	std::string downloadErr;
 	std::vector<std::byte> downloadedData;
+	StageResult stageResult;
 
 	bool userCancelled = false;
 	QObject::connect(btnCancel, &QPushButton::clicked, &dlg, [&]() {
@@ -1695,6 +1781,15 @@ void LauncherUpdater::startUpdate(QWidget* dialogParent)
 		});
 
 		downloadOk = dl.download(downloadUrl, downloadedData, downloadErr, wasCancelled);
+		if (downloadOk && !wasCancelled && !cancelFlag->load(std::memory_order_relaxed))
+		{
+			QMetaObject::invokeMethod(&dlg, [lblStatus, progressBar, btnCancel]() {
+				progressBar->setRange(0, 0);
+				btnCancel->setEnabled(false);
+				lblStatus->setText(LStr("UPDATER_EXTRACTING", "Extracting update..."));
+			}, Qt::QueuedConnection);
+			stageResult = extractAndStageWindowsUpdate(downloadUrl, downloadedData);
+		}
 		QMetaObject::invokeMethod(&dlg, [&dlg]() {
 			dlg.accept();
 		}, Qt::QueuedConnection);
@@ -1707,6 +1802,8 @@ void LauncherUpdater::startUpdate(QWidget* dialogParent)
 
 	if (wasCancelled || userCancelled || dlgRes != QDialog::Accepted)
 	{
+		if (stageResult.ok)
+			cleanupStagedWindowsUpdate(stageResult.hadExistingUpdaterExe, true);
 		QMessageBox::information(
 			parent,
 			LStr("TXT_CANCELLED", "Cancelled"),
@@ -1720,20 +1817,29 @@ void LauncherUpdater::startUpdate(QWidget* dialogParent)
 		return;
 	}
 
-	bool zipOpenFailed = false;
-	std::string stageErr;
-	if (!extractAndStageWindowsUpdate(downloadUrl, downloadedData, zipOpenFailed, stageErr))
+	if (!stageResult.ok)
 	{
-		if (zipOpenFailed)
+		if (stageResult.errorKind == StageErrorKind::ZipOpenFailed)
 		{
 			QMessageBox::warning(
 				parent,
 				LStr("UPDATER_ZIP_FAIL", "Failed to open zip file"),
 				LStr("UPDATER_CANCELLED", "Update was cancelled"));
 		}
+		else if (stageResult.errorKind == StageErrorKind::NotADir)
+		{
+			const std::string errText = stdStr(formatLocalizedWithArgs(
+				"UPDATER_NOT_A_DIR", "'{}' is not a directory", stageResult.errorPath));
+			openFailedUpdateMenu(errText, false, dialogParent);
+		}
 		else
 		{
-			openFailedUpdateMenu(stageErr, false, dialogParent);
+			const std::string errText = stdStr(formatLocalizedWithArgs(
+				"UPDATER_ZIP_ERROR",
+				"Failed to extract zip, error: '{}' while writing file '{}'",
+				stageResult.errorDetail,
+				stageResult.errorPath));
+			openFailedUpdateMenu(errText, false, dialogParent);
 		}
 		return;
 	}
@@ -1757,10 +1863,14 @@ void LauncherUpdater::startUpdate(QWidget* dialogParent)
 	doneLayout->addLayout(doneBtnRow);
 
 	QObject::connect(btnConfirm, &QPushButton::clicked, &doneDlg, &QDialog::accept);
-	doneDlg.exec();
+	if (doneDlg.exec() != QDialog::Accepted)
+	{
+		cleanupStagedWindowsUpdate(stageResult.hadExistingUpdaterExe, true);
+		return;
+	}
 
 	std::string launchErr;
-	if (!launchWindowsUpdaterAndRestart(launchErr))
+	if (!launchWindowsUpdaterAndRestart(stageResult.hadExistingUpdaterExe, launchErr))
 	{
 		openFailedUpdateMenu(launchErr, false, dialogParent);
 	}
@@ -1780,8 +1890,14 @@ void LauncherUpdater::handleCheckOutcome(
 
 	if (!outcome.ok)
 	{
-		if (!outcome.silentFail && !outcome.errorMessage.empty())
-			openFailedUpdateMenu(outcome.errorMessage, true, dialogParent);
+		if (!outcome.silentFail)
+		{
+			const std::string errText = outcome.invalidJson
+				? stdStr(LStr("UPDATER_INVALID_JSON", "Invalid Update JSON"))
+				: outcome.errorMessage;
+			if (!errText.empty())
+				openFailedUpdateMenu(errText, true, dialogParent);
+		}
 		return;
 	}
 
@@ -1795,8 +1911,6 @@ void LauncherUpdater::handleCheckOutcome(
 	}
 	else
 	{
-		if (currentUpdate.has_value() && !currentUpdate->cached)
-			newUpdate = false;
 		currentUpdate.reset();
 		updater_last_update_check = std::to_string(curTime).c_str();
 		updater_cached_update = "";
@@ -1819,8 +1933,8 @@ void LauncherUpdater::handleCheckOutcome(
 		if (shouldUpdate && (force || skippedVer != currentUpdate->version))
 		{
 			if ((updater_auto_updates && newUpdate) || force)
-				openUpdateMenu(true, dialogParent);
-			else
+				openUpdateMenu(!force, dialogParent);
+			else if (currentMode() != UpdaterMode::Disabled)
 				showBanner();
 			return;
 		}
@@ -1846,8 +1960,8 @@ void LauncherUpdater::checkForUpdate(bool force, QWidget* dialogParent)
 	if (!updater_check_updates_initialized)
 	{
 		DEBUG_LOG("onboarding");
-		runOnboardingFlow(dialogParent);
-		if (!force)
+		const bool enabled = runOnboardingFlow(dialogParent);
+		if (!force || !enabled)
 			return;
 	}
 
@@ -1857,7 +1971,6 @@ void LauncherUpdater::checkForUpdate(bool force, QWidget* dialogParent)
 		return;
 	}
 
-	bool newUpdate = true;
 	if (updater_cached_update->Length() > 0)
 	{
 		const VersionInfo cachedVer(updater_cached_update);
@@ -1867,10 +1980,9 @@ void LauncherUpdater::checkForUpdate(bool force, QWidget* dialogParent)
 			updater_cached_update = "";
 			M_SaveDefaults(nullptr);
 		}
-		else
+		else if (!currentUpdate.has_value() || currentUpdate->cached || currentUpdate->version != cachedVer)
 		{
 			DEBUG_LOG("using cache");
-			newUpdate = false;
 			currentUpdate = UpdaterReleaseInfo{cachedVer, true, {}, ""};
 		}
 	}
@@ -1927,17 +2039,12 @@ void LauncherUpdater::checkForUpdate(bool force, QWidget* dialogParent)
 		return;
 	}
 
-	if (currentUpdate.has_value())
+	if (currentUpdate.has_value() && currentMode() != UpdaterMode::Disabled)
 	{
 		const VersionInfo current = GetCurrentVersionForUpdater();
 		const bool shouldUpdate = updater_debug_always_update || (currentUpdate->version > current);
 		if (shouldUpdate && (skippedVer != currentUpdate->version))
-		{
-			if ((updater_auto_updates && newUpdate) || force)
-				openUpdateMenu(true, dialogParent);
-			else
-				showBanner();
-		}
+			showBanner();
 	}
 }
 

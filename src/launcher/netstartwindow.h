@@ -73,8 +73,6 @@ private:
 	bool exitReason = false;
 	bool aborted = false;
 	bool inCallback = false;
-	int curPlayers = 0;
-	int maxPlayers = 0;
 
 	bool (*callback)(void*) = nullptr;
 	void* userdata = nullptr;

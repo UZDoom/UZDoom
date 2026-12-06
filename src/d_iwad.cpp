@@ -817,7 +817,10 @@ int FIWadManager::IdentifyVersion (std::vector<FileSys::ResourceName>&wadfiles, 
 	}
 
 	const bool wantQueryLauncher = queryiwad || HoldingQueryKey(queryiwad_key);
-	if (!headlessRun && !havepicked && (forceLauncher || (!iwadparm && !foundprio && (wantQueryLauncher || picks.Size() == 0))))
+	const bool showLauncher = !headlessRun && !havepicked
+		&& (forceLauncher || (!iwadparm && !foundprio && (wantQueryLauncher || picks.Size() == 0)));
+
+	if (showLauncher)
 	{
 		TArray<WadStuff> wads;
 		for (auto& found : picks)
@@ -830,27 +833,45 @@ int FIWadManager::IdentifyVersion (std::vector<FileSys::ResourceName>&wadfiles, 
 				wads.Push(stuff);
 			}
 		}
-		FStartupSelectionInfo info2 = FStartupSelectionInfo(wads, *Args, 0);
-		info2.DefaultFileLoadBehaviour = i_exit_on_not_found;
-		info2.displayRelease = (i_display_new_release != 1) ? i_display_new_release : (i_is_new_release ? 1 : 0);
-		info2.notifyNewRelease = !!i_display_new_release;
+
+		int flags = 0;
+		if (disableautoload) flags |= 1;
+		if (autoloadlights) flags |= 2;
+		if (autoloadbrightmaps) flags |= 4;
+		if (autoloadwidescreen) flags |= 8;
+		if (i_loadsupportwad) flags |= 16;
+
+		FStartupSelectionInfo info = FStartupSelectionInfo(wads, *Args, flags);
+		info.DefaultFileLoadBehaviour = i_exit_on_not_found;
+		info.displayRelease = (i_display_new_release != 1) ? i_display_new_release : (i_is_new_release ? 1 : 0);
+		info.notifyNewRelease = !!i_display_new_release;
+		info.RememberSize = ui_remember_size;
 		if (ui_remember_size)
 		{
-			info2.LauncherWidth = ui_launcher_width;
-			info2.LauncherHeight = ui_launcher_height;
-			info2.LauncherMaximized = ui_launcher_maximized;
+			info.LauncherWidth = ui_launcher_width;
+			info.LauncherHeight = ui_launcher_height;
+			info.LauncherMaximized = ui_launcher_maximized;
 		}
-		I_PickIWad(true, info2);
-		i_exit_on_not_found = info2.DefaultFileLoadBehaviour;
-		if (!info2.notifyNewRelease)
+
+		I_PickIWad(true, info);
+
+		if (GameConfig != nullptr)
+		{
+			GameConfig->LoadConfigFile();
+			GameConfig->DoGlobalSetup();
+		}
+
+		info.SaveLauncherPrefs();
+		i_exit_on_not_found = info.DefaultFileLoadBehaviour;
+		if (!info.notifyNewRelease)
 			i_display_new_release = 0;
 		else if (i_display_new_release == 0)
 			i_display_new_release = 1;
 		if (ui_remember_size)
 		{
-			ui_launcher_width = info2.LauncherWidth;
-			ui_launcher_height = info2.LauncherHeight;
-			ui_launcher_maximized = info2.LauncherMaximized;
+			ui_launcher_width = info.LauncherWidth;
+			ui_launcher_height = info.LauncherHeight;
+			ui_launcher_maximized = info.LauncherMaximized;
 		}
 		return -1;
 	}
@@ -891,11 +912,7 @@ int FIWadManager::IdentifyVersion (std::vector<FileSys::ResourceName>&wadfiles, 
 	}
 	int pick = 0;
 
-	// Present the IWAD selection box.
-	bool showlauncher = forceLauncher;
-	bool alwaysshow = (queryiwad && !Args->CheckParm(FArg_iwad) && !foundprio) || showlauncher;
-
-	if (!headlessRun && !havepicked && (alwaysshow || picks.Size() > 1))
+	if (!headlessRun && !havepicked && picks.Size() > 1)
 	{
 		TArray<WadStuff> wads;
 		for (auto & found : picks)
@@ -914,41 +931,7 @@ int FIWadManager::IdentifyVersion (std::vector<FileSys::ResourceName>&wadfiles, 
 		if (i_loadsupportwad) flags |= 16;
 
 		FStartupSelectionInfo info = FStartupSelectionInfo(wads, *Args, flags);
-
-		info.DefaultFileLoadBehaviour = i_exit_on_not_found;
-		info.displayRelease = (i_display_new_release != 1)? i_display_new_release: i_is_new_release? 1: 0;
-		info.notifyNewRelease = !!i_display_new_release;
-
-		if (ui_remember_size)
-		{
-			info.LauncherWidth = ui_launcher_width;
-			info.LauncherHeight = ui_launcher_height;
-			info.LauncherMaximized = ui_launcher_maximized;
-		}
-
-		const bool pickRes = I_PickIWad(queryiwad || showlauncher || HoldingQueryKey(queryiwad_key), info);
-		if (pickRes)
-		{
-			pick = info.SaveInfo();
-			disableautoload = !!(info.DefaultStartFlags & 1);
-			autoloadlights = !!(info.DefaultStartFlags & 2);
-			autoloadbrightmaps = !!(info.DefaultStartFlags & 4);
-			autoloadwidescreen = !!(info.DefaultStartFlags & 8);
-			i_loadsupportwad = !!(info.DefaultStartFlags & 16);
-		}
-		i_exit_on_not_found = info.DefaultFileLoadBehaviour;
-		if (!info.notifyNewRelease)
-			i_display_new_release = 0; // don't change truthy values
-		if (ui_remember_size)
-		{
-			ui_launcher_width = info.LauncherWidth;
-			ui_launcher_height = info.LauncherHeight;
-			ui_launcher_maximized = info.LauncherMaximized;
-		}
-
-		if (!pickRes)
-			return -1;
-
+		pick = info.SaveInfo();
 		havepicked = true;
 	}
 

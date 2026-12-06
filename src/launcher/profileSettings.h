@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "flageditor.h"
 #include "profile.h"
 
 #include <QDialog>
@@ -34,6 +35,7 @@ class QPushButton;
 class QRadioButton;
 class QSpinBox;
 class QTabWidget;
+class QTimer;
 class QWidget;
 
 class ProfileSettingsDialog : public QDialog
@@ -55,6 +57,7 @@ public:
 		QWidget* parent = nullptr);
 
 	ActionResult actionResult() const { return action; }
+	bool originalWasSaved() const { return savedOriginalOnClone; }
 	const Profile& clonedProfile() const { return cloned; }
 
 public slots:
@@ -96,6 +99,7 @@ private:
 	void rebuildModList(const std::vector<std::string>& mods, int selectRow = -1);
 	void appendModPath(const QString& filePath);
 	bool commitPendingModCopies(Profile& target, const QString& targetProfFolder, bool updateDialogState);
+	bool copyExternalCoverIntoFolder(Profile& target, const QString& profFolder, bool updateEditField);
 	void syncCompatModeFromFlags();
 	void updateFlagSummary();
 	void updateCommandPreview();
@@ -106,14 +110,12 @@ private:
 	const std::vector<Profile>& allProfiles;
 	std::string currentLauncherLanguage;
 	ActionResult action = ActionResult::Cancelled;
+	bool savedOriginalOnClone = false;
+	bool loading = false;
+	bool logsLoaded = false;
 	Profile cloned;
 
-	bool alwaysApplyDMFlags = false;
-	uint32_t dmflags = 0;
-	uint32_t dmflags2 = 0;
-	uint32_t dmflags3 = 0;
-	uint32_t compatflags = 0;
-	uint32_t compatflags2 = 0;
+	FlagEditorDialog::FlagValues flagValues;
 
 	QLineEdit* editTitle = nullptr;
 	QLineEdit* editAuthor = nullptr;
@@ -205,5 +207,9 @@ private:
 	QPushButton* btnOpenLogsDir = nullptr;
 	QPushButton* btnDeleteLog = nullptr;
 	QPushButton* btnClearAllLogs = nullptr;
+	QTimer* copyCmdTimer = nullptr;
+	QTimer* copyLogTimer = nullptr;
 	QString fullLogText;
+	QStringList fullLogLines;
+	std::vector<int> fullLogSeverities;
 };

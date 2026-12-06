@@ -50,7 +50,8 @@ struct LauncherThemeDefinition
 };
 
 std::string normalizeThemeId(const std::string& rawId);
-std::vector<LauncherThemeDefinition> getAllLauncherThemes();
+std::vector<LauncherThemeDefinition> getAllLauncherThemes(bool forceReload = false);
+void invalidateCustomThemesCache();
 QString getLauncherThemeDisplayName(const LauncherThemeDefinition& def);
 bool isAutoLauncherTheme(const std::string& themeId);
 bool isDarkLauncherTheme(const std::string& themeId);

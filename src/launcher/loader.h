@@ -27,8 +27,7 @@ enum class ImportResult
 	Success,
 	UnsupportedFile,
 	DuplicateProfile,
-	ExtractionFailed,
-	Cancelled
+	ExtractionFailed
 };
 
 struct ImportOutcome
@@ -51,7 +50,7 @@ std::string calculateFileMD5(const std::string& filepath);
 bool isWadHeaderIWAD(const std::string& filepath);
 bool tryExtractCoverForProfile(Profile& prof);
 
-ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std::vector<Profile>& existingProfiles);
+ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std::vector<Profile>& existingProfiles, int orderIndex = -1);
 
 std::vector<DiscoveredIWadCandidate> scanUnregisteredIWADs(
 	const std::vector<Profile>& existingProfiles,
@@ -60,4 +59,3 @@ std::vector<DiscoveredIWadCandidate> scanUnregisteredIWADs(
 	const std::atomic<bool>* cancelFlag = nullptr);
 
 int commitDiscoveredIWADs(std::vector<Profile>& profiles, const std::vector<DiscoveredIWadCandidate>& candidates);
-int autoDetectAndImportIWADs(std::vector<Profile>& profiles);

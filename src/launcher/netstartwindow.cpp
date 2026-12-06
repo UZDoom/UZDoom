@@ -42,15 +42,22 @@ NetStartWindow* NetStartWindow::Instance = nullptr;
 
 namespace
 {
+	constexpr unsigned kNetFlagLocal = 1u;
+	constexpr unsigned kNetFlagHost = 2u;
+	constexpr int kNetStatusConnecting = 1;
+	constexpr int kNetStatusWaiting = 2;
+	constexpr int kNetStatusReady = 3;
+	constexpr int kNetPollIntervalMs = 500;
+
 	QString statusTextForCode(int status)
 	{
 		switch (status)
 		{
-		case 1:
+		case kNetStatusConnecting:
 			return LStr("NETMENU_STATUS_CONNECTING", "CONNECTING");
-		case 2:
+		case kNetStatusWaiting:
 			return LStr("NETMENU_STATUS_WAITING", "WAITING");
-		case 3:
+		case kNetStatusReady:
 			return LStr("NETMENU_STATUS_READY", "READY");
 		default:
 			return {};
@@ -76,7 +83,7 @@ NetStartWindow::NetStartWindow(bool host, QWidget* parent)
 	mf.setBold(true);
 	msgLabel->setFont(mf);
 
-	progressLabel = new QLabel("0/0", this);
+	progressLabel = new QLabel(this);
 	progressLabel->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
 	headerRow->addWidget(msgLabel, 1);
 	headerRow->addWidget(progressLabel);
@@ -122,7 +129,7 @@ NetStartWindow::NetStartWindow(bool host, QWidget* parent)
 	mainLayout->addLayout(btnLayout);
 
 	timer = new QTimer(this);
-	timer->setInterval(50);
+	timer->setInterval(kNetPollIntervalMs);
 	connect(timer, &QTimer::timeout, this, &NetStartWindow::onTimerTick);
 }
 
@@ -228,18 +235,18 @@ void NetStartWindow::NetInit(const char* message, bool host)
 		Instance->shouldStart = false;
 		Instance->kickQueue.clear();
 		Instance->banQueue.clear();
-		Instance->curPlayers = 0;
-		Instance->maxPlayers = 0;
 		Instance->kickButtons.clear();
 		Instance->banButtons.clear();
 		Instance->table->setRowCount(0);
-		Instance->progressLabel->setText("0/0");
+		Instance->progressLabel->clear();
+		if (Instance->btnStart)
+			Instance->btnStart->setEnabled(true);
 		if (!Instance->isVisible())
 			Instance->show();
 	}
-	if (message)
-		Instance->msgLabel->setText(QString::fromUtf8(message));
-	QApplication::processEvents();
+	Instance->msgLabel->setText(message ? QString::fromUtf8(message) : LStr("NETMENU_WAITING", "Waiting for other players..."));
+	if (!Instance->inCallback)
+		QApplication::processEvents();
 }
 
 void NetStartWindow::NetMessage(const char* message)
@@ -247,7 +254,8 @@ void NetStartWindow::NetMessage(const char* message)
 	if (Instance && message)
 	{
 		Instance->msgLabel->setText(QString::fromUtf8(message));
-		QApplication::processEvents();
+		if (!Instance->inCallback)
+			QApplication::processEvents();
 	}
 }
 
@@ -258,16 +266,17 @@ void NetStartWindow::NetConnect(int client, const char* name, unsigned flags, in
 
 	Instance->ensureRowCount(client + 1);
 	QString flagStr;
-	if (flags & 1u)
+	if (flags & kNetFlagLocal)
 		flagStr += '*';
-	if (flags & 2u)
+	if (flags & kNetFlagHost)
 		flagStr += 'H';
 
 	Instance->table->item(client, 1)->setText(flagStr);
 	Instance->table->item(client, 2)->setText(name ? QString::fromUtf8(name) : QString());
 	Instance->updateRowStatus(client, status);
 	Instance->setRowActionsEnabled(client, true);
-	QApplication::processEvents();
+	if (!Instance->inCallback)
+		QApplication::processEvents();
 }
 
 void NetStartWindow::NetUpdate(int client, int status)
@@ -275,7 +284,8 @@ void NetStartWindow::NetUpdate(int client, int status)
 	if (!Instance || client < 0)
 		return;
 	Instance->updateRowStatus(client, status);
-	QApplication::processEvents();
+	if (!Instance->inCallback)
+		QApplication::processEvents();
 }
 
 void NetStartWindow::NetDisconnect(int client)
@@ -286,19 +296,21 @@ void NetStartWindow::NetDisconnect(int client)
 	Instance->table->item(client, 2)->setText(QString());
 	Instance->table->item(client, 3)->setText(QString());
 	Instance->setRowActionsEnabled(client, false);
-	QApplication::processEvents();
+	if (!Instance->inCallback)
+		QApplication::processEvents();
 }
 
 void NetStartWindow::NetProgress(int cur, int limit)
 {
 	if (!Instance)
 		return;
-	Instance->curPlayers = cur;
-	Instance->maxPlayers = limit;
 	Instance->ensureRowCount(limit);
 	if (limit > 0)
 		Instance->progressLabel->setText(QString("%1/%2").arg(cur).arg(limit));
-	QApplication::processEvents();
+	else
+		Instance->progressLabel->clear();
+	if (!Instance->inCallback)
+		QApplication::processEvents();
 }
 
 void NetStartWindow::NetDone()
@@ -327,7 +339,7 @@ void NetStartWindow::NetClose()
 	if (Instance)
 	{
 		Instance->onAbort();
-		Instance->hide();
+		NetDone();
 	}
 }
 
@@ -385,17 +397,17 @@ bool NetStartWindow::NetLoop(bool (*timer_callback)(void*), void* userdata)
 	win->timer->start();
 	eventLoop.exec();
 
-	if (!win)
-		return false;
-
-	win->timer->stop();
-	win->loop = nullptr;
-
-	win->callback = nullptr;
-	win->userdata = nullptr;
-
-	const std::exception_ptr pendingEx = win->callbackException;
-	const bool result = win->exitReason && !win->aborted;
+	std::exception_ptr pendingEx;
+	bool result = false;
+	if (win)
+	{
+		win->timer->stop();
+		win->loop = nullptr;
+		win->callback = nullptr;
+		win->userdata = nullptr;
+		pendingEx = win->callbackException;
+		result = win->exitReason && !win->aborted;
+	}
 	if (pendingEx)
 		std::rethrow_exception(pendingEx);
 
@@ -428,6 +440,8 @@ void NetStartWindow::onAbort()
 void NetStartWindow::onForceStart()
 {
 	shouldStart = true;
+	if (btnStart)
+		btnStart->setEnabled(false);
 }
 
 void NetStartWindow::onTimerTick()

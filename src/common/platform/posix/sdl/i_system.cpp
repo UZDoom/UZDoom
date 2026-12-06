@@ -109,7 +109,6 @@ void Unix_I_FatalError(const char* errortext)
 	extern void I_NetDone();
 	I_NetDone();
 
-	// Cleanly tear down screen/Video and SDL video before showing the modal Qt error window.
 	I_ShutdownGraphics();
 	S_StopMusic(true);
 

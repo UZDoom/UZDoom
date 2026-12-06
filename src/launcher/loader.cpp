@@ -16,6 +16,8 @@
 #include "loader.h"
 #include "const.h"
 
+#include "resourcefile.h"
+
 #include <QCryptographicHash>
 #include <QDate>
 #include <QDir>
@@ -28,15 +30,12 @@
 #include <QMutexLocker>
 #include <QRegularExpression>
 #include <QSet>
-#include <7z.h>
-#include <7zAlloc.h>
-#include <7zCrc.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <miniz.h>
-#include <mutex>
+#include <memory>
 #include <unordered_set>
 
 namespace
@@ -62,12 +61,7 @@ namespace
 
 	QString normLower(const std::string& s)
 	{
-		const QString clean = QDir::cleanPath(qStr(s)).replace('\\', '/');
-#ifdef Q_OS_WIN
-		return clean.toLower();
-#else
-		return clean;
-#endif
+		return normalizePathKey(qStr(s));
 	}
 
 	const std::string& primaryGameFileOf(const Profile& p)
@@ -100,10 +94,22 @@ namespace
 			return true;
 		if (md5.empty())
 			return false;
+
+		const QFileInfo targetInfo(qStr(path));
+		const qint64 targetSize = targetInfo.exists() ? targetInfo.size() : -1;
+
 		for (const auto& p : profiles)
 		{
 			const std::string& primary = primaryGameFileOf(p);
-			if (!primary.empty() && calculateFileMD5(primary) == md5)
+			if (primary.empty())
+				continue;
+			if (targetSize >= 0)
+			{
+				const QFileInfo existingInfo(qStr(primary));
+				if (!existingInfo.exists() || existingInfo.size() != targetSize)
+					continue;
+			}
+			if (calculateFileMD5(primary) == md5)
 				return true;
 		}
 		return false;
@@ -120,47 +126,76 @@ namespace
 		return false;
 	}
 
-	void enrichFromTxtSidecar(const QString& filePath, Profile& prof, bool allowAnyFallback)
+	bool isSupportedSidecarTextFile(const QString& fileName)
+	{
+		const QString lower = fileName.toLower();
+		if (lower.endsWith(QStringLiteral(".txt")) || lower.endsWith(QStringLiteral(".md")))
+			return true;
+		if (lower == QStringLiteral("readme") || lower == QStringLiteral("read_me") || lower == QStringLiteral("read-me"))
+			return true;
+		return false;
+	}
+
+	QString decodeTextFileBytes(const QByteArray& raw)
+	{
+		const QString utf8 = QString::fromUtf8(raw);
+		if (utf8.contains(QChar(0xFFFD)))
+			return QString::fromLatin1(raw);
+		return utf8;
+	}
+
+	void enrichFromTxtSidecar(const QString& filePath, Profile& prof, bool allowAnyFallback, bool overwriteTitle = true, const QString& extraSearchDir = {})
 	{
 		const QFileInfo fi(filePath);
-		const QDir dir = fi.dir();
-		QStringList txtCandidates;
-		for (const QString& entry : dir.entryList(QDir::Files))
-		{
-			const QString lower = entry.toLower();
-			if (lower.endsWith(QStringLiteral(".txt")) || lower.startsWith(QStringLiteral("readme")))
-				txtCandidates << entry;
-		}
-		if (txtCandidates.isEmpty())
-			return;
-
-		std::sort(txtCandidates.begin(), txtCandidates.end(), [](const QString& a, const QString& b)
-		{
-			return a.compare(b, Qt::CaseInsensitive) < 0;
-		});
-
 		const QString stem = fi.completeBaseName().toLower();
+
+		QStringList searchDirs;
+		const QString primaryDir = fi.absolutePath();
+		if (!primaryDir.isEmpty())
+			searchDirs << primaryDir;
+		if (!extraSearchDir.isEmpty() && normalizePathKey(extraSearchDir) != normalizePathKey(primaryDir))
+			searchDirs << extraSearchDir;
+
 		QString chosen;
-		for (const QString& c : txtCandidates)
+		for (const QString& dirPath : searchDirs)
 		{
-			if (QFileInfo(c).completeBaseName().toLower() == stem)
+			const QDir dir(dirPath);
+			QStringList txtCandidates;
+			for (const QString& entry : dir.entryList(QDir::Files))
 			{
-				chosen = dir.filePath(c);
-				break;
+				if (isSupportedSidecarTextFile(entry))
+					txtCandidates << entry;
 			}
+			if (txtCandidates.isEmpty())
+				continue;
+
+			std::sort(txtCandidates.begin(), txtCandidates.end(), [](const QString& a, const QString& b)
+			{
+				return a.compare(b, Qt::CaseInsensitive) < 0;
+			});
+
+			for (const QString& c : txtCandidates)
+			{
+				if (QFileInfo(c).completeBaseName().toLower() == stem)
+				{
+					chosen = dir.filePath(c);
+					break;
+				}
+			}
+			if (!chosen.isEmpty())
+				break;
+			if (allowAnyFallback && chosen.isEmpty())
+				chosen = dir.filePath(txtCandidates.first());
 		}
+
 		if (chosen.isEmpty())
-		{
-			if (!allowAnyFallback)
-				return;
-			chosen = dir.filePath(txtCandidates.first());
-		}
+			return;
 
 		QFile tf(chosen);
-		if (!tf.open(QIODevice::ReadOnly | QIODevice::Text))
+		if (!tf.open(QIODevice::ReadOnly))
 			return;
 
-		const QString text = QString::fromUtf8(tf.read(65536));
+		const QString text = decodeTextFileBytes(tf.read(65536)).replace(QStringLiteral("\r\n"), QStringLiteral("\n")).replace(QLatin1Char('\r'), QLatin1Char('\n'));
 		auto matchField = [&](const QString& pattern) -> QString
 		{
 			QRegularExpression re(pattern, QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
@@ -168,10 +203,10 @@ namespace
 			return m.hasMatch() ? m.captured(1).trimmed() : QString();
 		};
 
-		const QString title = matchField("^\\s*Title\\s*:\\s*(.+)$");
-		const QString author = matchField("^\\s*Authors?\\s*:\\s*(.+)$");
-		const QString releaseDate = matchField("^\\s*Release date\\s*:\\s*(.+)$");
-		if (!title.isEmpty())
+		const QString title = matchField(QStringLiteral("^[ \\t]*Title[ \\t]*:[ \\t]*([^\\r\\n]+)$"));
+		const QString author = matchField(QStringLiteral("^[ \\t]*Authors?[ \\t]*:[ \\t]*([^\\r\\n]+)$"));
+		const QString releaseDate = matchField(QStringLiteral("^[ \\t]*Release[ \\t]+date[ \\t]*:[ \\t]*([^\\r\\n]+)$"));
+		if (overwriteTitle && !title.isEmpty())
 			prof.title = stdStr(title);
 		if (!author.isEmpty())
 			prof.author = stdStr(author);
@@ -180,13 +215,6 @@ namespace
 		if (prof.description.empty() && !text.trimmed().isEmpty())
 			prof.description = stdStr(text.left(16000).trimmed());
 	}
-
-	struct WadLumpEntry
-	{
-		uint32_t filePos = 0;
-		uint32_t size = 0;
-		char name[9] = {};
-	};
 
 	uint16_t readLE16(const uint8_t* p)
 	{
@@ -201,545 +229,81 @@ namespace
 			| (static_cast<uint32_t>(p[3]) << 24);
 	}
 
-	bool readWadDirectory(QFile& f, std::vector<WadLumpEntry>& outDir)
-	{
-		if (f.size() < 12 || !f.seek(0))
-			return false;
-
-		uint8_t hdr[12] = {};
-		if (f.read(reinterpret_cast<char*>(hdr), 12) != 12)
-			return false;
-		if (std::memcmp(hdr, "IWAD", 4) != 0 && std::memcmp(hdr, "PWAD", 4) != 0)
-			return false;
-
-		const uint32_t numLumps = readLE32(hdr + 4);
-		const uint32_t dirOfs = readLE32(hdr + 8);
-		if (numLumps == 0 || numLumps > 500000)
-			return false;
-
-		const uint64_t dirBytes = static_cast<uint64_t>(numLumps) * 16ull;
-		if (static_cast<uint64_t>(dirOfs) + dirBytes > static_cast<uint64_t>(f.size()))
-			return false;
-		if (!f.seek(dirOfs))
-			return false;
-
-		QByteArray rawDir = f.read(static_cast<qint64>(dirBytes));
-		if (static_cast<uint64_t>(rawDir.size()) != dirBytes)
-			return false;
-
-		outDir.resize(numLumps);
-		const auto* ptr = reinterpret_cast<const uint8_t*>(rawDir.constData());
-		for (uint32_t i = 0; i < numLumps; ++i)
-		{
-			const uint8_t* entry = ptr + static_cast<size_t>(i) * 16;
-			outDir[i].filePos = readLE32(entry);
-			outDir[i].size = readLE32(entry + 4);
-			std::memcpy(outDir[i].name, entry + 8, 8);
-			outDir[i].name[8] = '\0';
-		}
-		return true;
-	}
-
-	QByteArray readWadLumpByName(QFile& f, const std::vector<WadLumpEntry>& dir, const char* targetName, int maxBytes = 16 * 1024 * 1024)
-	{
-		const uint64_t fileSize = static_cast<uint64_t>(f.size());
-		for (int i = static_cast<int>(dir.size()) - 1; i >= 0; --i)
-		{
-			const WadLumpEntry& e = dir[i];
-			if (e.size == 0 || e.size > static_cast<uint32_t>(maxBytes))
-				continue;
-			if (static_cast<uint64_t>(e.filePos) + e.size > fileSize)
-				continue;
-			if (qstricmp(e.name, targetName) == 0)
-			{
-				if (!f.seek(e.filePos))
-					return {};
-				return f.read(e.size);
-			}
-		}
-		return {};
-	}
-
-	size_t zipFileReadCb(void* pOpaque, mz_uint64 file_ofs, void* pBuf, size_t n)
-	{
-		auto* f = static_cast<QFile*>(pOpaque);
-		if (!f)
-			return 0;
-		const qint64 ofs = static_cast<qint64>(file_ofs);
-		if (f->pos() != ofs && !f->seek(ofs))
-			return 0;
-		const qint64 r = f->read(static_cast<char*>(pBuf), static_cast<qint64>(n));
-		return r > 0 ? static_cast<size_t>(r) : 0;
-	}
-
-	QByteArray readZipEntryBytes(mz_zip_archive& zip, mz_uint index, size_t maxBytes = 16 * 1024 * 1024)
-	{
-		mz_zip_archive_file_stat st{};
-		if (!mz_zip_reader_file_stat(&zip, index, &st) || mz_zip_reader_is_file_a_directory(&zip, index))
-			return {};
-		if (st.m_uncomp_size == 0 || st.m_uncomp_size > maxBytes)
-			return {};
-
-		QByteArray buf(static_cast<int>(st.m_uncomp_size), Qt::Uninitialized);
-		if (!mz_zip_reader_extract_to_mem(&zip, index, buf.data(), buf.size(), 0))
-			return {};
-		return buf;
-	}
-
-	struct QFile7zInStream
-	{
-		ISeekInStream vt{};
-		QFile* file = nullptr;
-
-		QFile7zInStream() = default;
-
-		explicit QFile7zInStream(QFile* f)
-			: file(f)
-		{
-			vt.Read = readCb;
-			vt.Seek = seekCb;
-		}
-
-		static SRes readCb(ISeekInStreamPtr pp, void* buf, size_t* size)
-		{
-			auto* self = reinterpret_cast<QFile7zInStream*>(const_cast<ISeekInStream*>(pp));
-			if (!self || !self->file || !size)
-			{
-				if (size)
-					*size = 0;
-				return SZ_ERROR_READ;
-			}
-			const qint64 want = static_cast<qint64>(*size);
-			const qint64 got = self->file->read(static_cast<char*>(buf), want);
-			if (got < 0)
-			{
-				*size = 0;
-				return SZ_ERROR_READ;
-			}
-			*size = static_cast<size_t>(got);
-			return SZ_OK;
-		}
-
-		static SRes seekCb(ISeekInStreamPtr pp, Int64* pos, ESzSeek origin)
-		{
-			auto* self = reinterpret_cast<QFile7zInStream*>(const_cast<ISeekInStream*>(pp));
-			if (!self || !self->file || !pos)
-				return SZ_ERROR_READ;
-
-			qint64 target = *pos;
-			if (origin == SZ_SEEK_CUR)
-				target = self->file->pos() + *pos;
-			else if (origin == SZ_SEEK_END)
-				target = self->file->size() + *pos;
-			else if (origin != SZ_SEEK_SET)
-				return 1;
-
-			if (target < 0 || target > self->file->size() || !self->file->seek(target))
-				return 1;
-
-			*pos = self->file->pos();
-			return SZ_OK;
-		}
+	constexpr uint8_t kDefaultDoomPlaypal[768] = {
+		  0,   0,   0,  31,  23,  11,  23,  15,   7,  75,  75,  75,
+		255, 255, 255,  27,  27,  27,  19,  19,  19,  11,  11,  11,
+		  7,   7,   7,  47,  55,  31,  35,  43,  15,  23,  31,   7,
+		 15,  23,   0,  79,  59,  43,  71,  51,  35,  63,  43,  27,
+		255, 183, 183, 247, 171, 171, 243, 163, 163, 235, 151, 151,
+		231, 143, 143, 223, 135, 135, 219, 123, 123, 211, 115, 115,
+		203, 107, 107, 199,  99,  99, 191,  91,  91, 187,  87,  87,
+		179,  79,  79, 175,  71,  71, 167,  63,  63, 163,  59,  59,
+		155,  51,  51, 151,  47,  47, 143,  43,  43, 139,  35,  35,
+		131,  31,  31, 127,  27,  27, 119,  23,  23, 115,  19,  19,
+		107,  15,  15, 103,  11,  11,  95,   7,   7,  91,   7,   7,
+		 83,   7,   7,  79,   0,   0,  71,   0,   0,  67,   0,   0,
+		255, 235, 223, 255, 227, 211, 255, 219, 199, 255, 211, 187,
+		255, 207, 179, 255, 199, 167, 255, 191, 155, 255, 187, 147,
+		255, 179, 131, 247, 171, 123, 239, 163, 115, 231, 155, 107,
+		223, 147,  99, 215, 139,  91, 207, 131,  83, 203, 127,  79,
+		191, 123,  75, 179, 115,  71, 171, 111,  67, 163, 107,  63,
+		155,  99,  59, 143,  95,  55, 135,  87,  51, 127,  83,  47,
+		119,  79,  43, 107,  71,  39,  95,  67,  35,  83,  63,  31,
+		 75,  55,  27,  63,  47,  23,  51,  43,  19,  43,  35,  15,
+		239, 239, 239, 231, 231, 231, 223, 223, 223, 219, 219, 219,
+		211, 211, 211, 203, 203, 203, 199, 199, 199, 191, 191, 191,
+		183, 183, 183, 179, 179, 179, 171, 171, 171, 167, 167, 167,
+		159, 159, 159, 151, 151, 151, 147, 147, 147, 139, 139, 139,
+		131, 131, 131, 127, 127, 127, 119, 119, 119, 111, 111, 111,
+		107, 107, 107,  99,  99,  99,  91,  91,  91,  87,  87,  87,
+		 79,  79,  79,  71,  71,  71,  67,  67,  67,  59,  59,  59,
+		 55,  55,  55,  47,  47,  47,  39,  39,  39,  35,  35,  35,
+		119, 255, 111, 111, 239, 103, 103, 223,  95,  95, 207,  87,
+		 91, 191,  79,  83, 175,  71,  75, 159,  63,  67, 147,  55,
+		 63, 131,  47,  55, 115,  43,  47,  99,  35,  39,  83,  27,
+		 31,  67,  23,  23,  51,  15,  19,  35,  11,  11,  23,   7,
+		191, 167, 143, 183, 159, 135, 175, 151, 127, 167, 143, 119,
+		159, 135, 111, 155, 127, 107, 147, 123,  99, 139, 115,  91,
+		131, 107,  87, 123,  99,  79, 119,  95,  75, 111,  87,  67,
+		103,  83,  63,  95,  75,  55,  87,  67,  51,  83,  63,  47,
+		159, 131,  99, 143, 119,  83, 131, 107,  75, 119,  95,  63,
+		103,  83,  51,  91,  71,  43,  79,  59,  35,  67,  51,  27,
+		123, 127,  99, 111, 115,  87, 103, 107,  79,  91,  99,  71,
+		 83,  87,  59,  71,  79,  51,  63,  71,  43,  55,  63,  39,
+		255, 255, 115, 235, 219,  87, 215, 187,  67, 195, 155,  47,
+		175, 123,  31, 155,  91,  19, 135,  67,   7, 115,  43,   0,
+		255, 255, 255, 255, 219, 219, 255, 187, 187, 255, 155, 155,
+		255, 123, 123, 255,  95,  95, 255,  63,  63, 255,  31,  31,
+		255,   0,   0, 239,   0,   0, 227,   0,   0, 215,   0,   0,
+		203,   0,   0, 191,   0,   0, 179,   0,   0, 167,   0,   0,
+		155,   0,   0, 139,   0,   0, 127,   0,   0, 115,   0,   0,
+		103,   0,   0,  91,   0,   0,  79,   0,   0,  67,   0,   0,
+		231, 231, 255, 199, 199, 255, 171, 171, 255, 143, 143, 255,
+		115, 115, 255,  83,  83, 255,  55,  55, 255,  27,  27, 255,
+		  0,   0, 255,   0,   0, 227,   0,   0, 203,   0,   0, 179,
+		  0,   0, 155,   0,   0, 131,   0,   0, 107,   0,   0,  83,
+		255, 255, 255, 255, 235, 219, 255, 215, 187, 255, 199, 155,
+		255, 179, 123, 255, 163,  91, 255, 143,  59, 255, 127,  27,
+		243, 115,  23, 235, 111,  15, 223, 103,  15, 215,  95,  11,
+		203,  87,   7, 195,  79,   0, 183,  71,   0, 175,  67,   0,
+		255, 255, 255, 255, 255, 215, 255, 255, 179, 255, 255, 143,
+		255, 255, 107, 255, 255,  71, 255, 255,  35, 255, 255,   0,
+		167,  63,   0, 159,  55,   0, 147,  47,   0, 135,  35,   0,
+		 79,  59,  39,  67,  47,  27,  55,  35,  19,  47,  27,  11,
+		  0,   0,  83,   0,   0,  71,   0,   0,  59,   0,   0,  47,
+		  0,   0,  35,   0,   0,  23,   0,   0,  11,   0,   0,   0,
+		255, 159,  67, 255, 231,  75, 255, 123, 255, 255,   0, 255,
+		207,   0, 207, 159,   0, 155, 111,   0, 107, 167, 107, 107,
 	};
 
-	std::string sevenZipErrorString(SRes res)
+	bool isResourceContainerCandidate(const QString& filePath)
 	{
-		switch (res)
-		{
-		case SZ_ERROR_UNSUPPORTED:
-			return stdStr(LStr("LAUNCHER_ERR_7Z_UNSUPPORTED", "Unsupported 7z compression method or encrypted archive."));
-		case SZ_ERROR_CRC:
-			return stdStr(LStr("LAUNCHER_ERR_7Z_CRC", "7z archive CRC check failed."));
-		case SZ_ERROR_MEM:
-			return stdStr(LStr("LAUNCHER_ERR_7Z_MEM", "Out of memory while reading 7z archive."));
-		case SZ_ERROR_NO_ARCHIVE:
-		case SZ_ERROR_ARCHIVE:
-			return stdStr(LStr("LAUNCHER_ERR_7Z_INVALID", "Invalid or corrupted 7z archive."));
-		default:
-			return stdStr(LStr("LAUNCHER_ERR_7Z_EXTRACT", "Failed to extract 7z archive."));
-		}
-	}
-
-	class ArchiveReaderView
-	{
-	public:
-		virtual ~ArchiveReaderView() = default;
-		virtual uint32_t count() const = 0;
-		virtual bool statFile(uint32_t index, QString& outName, uint64_t& outSize) = 0;
-		virtual QByteArray readFile(uint32_t index, size_t maxBytes) = 0;
-	};
-
-	class ZipArchiveView final : public ArchiveReaderView
-	{
-	public:
-		~ZipArchiveView() override
-		{
-			if (opened)
-				mz_zip_reader_end(&zip);
-		}
-
-		bool open(QFile& f)
-		{
-			if (opened)
-			{
-				mz_zip_reader_end(&zip);
-				opened = false;
-			}
-			std::memset(&zip, 0, sizeof(zip));
-			zip.m_pRead = zipFileReadCb;
-			zip.m_pIO_opaque = &f;
-			if (!mz_zip_reader_init(&zip, static_cast<mz_uint64>(f.size()), 0))
-				return false;
-			opened = true;
-			return true;
-		}
-
-		uint32_t count() const override
-		{
-			return opened ? static_cast<uint32_t>(mz_zip_reader_get_num_files(const_cast<mz_zip_archive*>(&zip))) : 0;
-		}
-
-		bool statFile(uint32_t index, QString& outName, uint64_t& outSize) override
-		{
-			if (!opened)
-				return false;
-			mz_zip_archive_file_stat st{};
-			if (!mz_zip_reader_file_stat(&zip, index, &st) || mz_zip_reader_is_file_a_directory(&zip, index))
-				return false;
-			outName = QString::fromUtf8(st.m_filename);
-			outSize = st.m_uncomp_size;
-			return true;
-		}
-
-		QByteArray readFile(uint32_t index, size_t maxBytes) override
-		{
-			return opened ? readZipEntryBytes(zip, index, maxBytes) : QByteArray();
-		}
-
-	private:
-		mz_zip_archive zip{};
-		bool opened = false;
-	};
-
-	class SevenZipReader final : public ArchiveReaderView
-	{
-	public:
-		SevenZipReader() = default;
-		~SevenZipReader() override
-		{
-			close();
-		}
-
-		SevenZipReader(const SevenZipReader&) = delete;
-		SevenZipReader& operator=(const SevenZipReader&) = delete;
-
-		bool open(QFile& file, SRes* outRes = nullptr)
-		{
-			close();
-			static std::once_flag crcOnce;
-			std::call_once(crcOnce, CrcGenerateTable);
-
-			if (!file.seek(0))
-			{
-				if (outRes)
-					*outRes = SZ_ERROR_READ;
-				return false;
-			}
-
-			inStream = QFile7zInStream(&file);
-			LookToRead2_CreateVTable(&lookStream, false);
-			lookStream.realStream = &inStream.vt;
-			LookToRead2_INIT(&lookStream);
-			lookStream.bufSize = sizeof(streamBuf);
-			lookStream.buf = streamBuf;
-
-			SzArEx_Init(&db);
-			initialized = true;
-
-			const SRes res = SzArEx_Open(&db, &lookStream.vt, &allocMain, &allocTemp);
-			if (outRes)
-				*outRes = res;
-			if (res != SZ_OK)
-			{
-				close();
-				return false;
-			}
-			return true;
-		}
-
-		void close()
-		{
-			if (outBuffer)
-			{
-				IAlloc_Free(&allocMain, outBuffer);
-				outBuffer = nullptr;
-			}
-			outBufferSize = 0;
-			blockIndex = 0xFFFFFFFFu;
-			if (initialized)
-			{
-				SzArEx_Free(&db, &allocMain);
-				initialized = false;
-			}
-		}
-
-		uint32_t count() const override
-		{
-			return initialized ? static_cast<uint32_t>(db.NumFiles) : 0;
-		}
-
-		bool isDir(uint32_t index) const
-		{
-			return !initialized || index >= db.NumFiles || (db.IsDirs && SzArEx_IsDir(&db, index));
-		}
-
-		QString entryName(uint32_t index) const
-		{
-			if (!initialized || !db.FileNameOffsets || index >= db.NumFiles)
-				return {};
-			const size_t len = SzArEx_GetFileNameUtf16(&db, index, nullptr);
-			if (len == 0)
-				return {};
-			std::vector<UInt16> utf16(len);
-			SzArEx_GetFileNameUtf16(&db, index, utf16.data());
-			while (!utf16.empty() && utf16.back() == 0)
-				utf16.pop_back();
-			if (utf16.empty())
-				return {};
-			return QString::fromUtf16(reinterpret_cast<const char16_t*>(utf16.data()), static_cast<qsizetype>(utf16.size()));
-		}
-
-		bool statFile(uint32_t index, QString& outName, uint64_t& outSize) override
-		{
-			if (isDir(index))
-				return false;
-			outName = entryName(index);
-			if (outName.isEmpty())
-				return false;
-			outSize = SzArEx_GetFileSize(&db, index);
-			return true;
-		}
-
-		QByteArray readFile(uint32_t index, size_t maxBytes) override
-		{
-			if (!initialized || isDir(index))
-				return {};
-			const UInt64 sz = SzArEx_GetFileSize(&db, index);
-			if (sz == 0 || sz > maxBytes || sz > static_cast<UInt64>(std::numeric_limits<int>::max()))
-				return {};
-
-			size_t offset = 0;
-			size_t outSize = 0;
-			if (!extractCached(index, offset, outSize))
-				return {};
-			return QByteArray(reinterpret_cast<const char*>(outBuffer + offset), static_cast<int>(outSize));
-		}
-
-		bool extractEntryToFile(uint32_t index, QFile& outFile, SRes* outRes = nullptr)
-		{
-			if (!initialized || isDir(index))
-				return false;
-
-			size_t offset = 0;
-			size_t outSize = 0;
-			if (!extractCached(index, offset, outSize, outRes))
-				return false;
-
-			const char* dataPtr = reinterpret_cast<const char*>(outBuffer + offset);
-			size_t writtenTotal = 0;
-			while (writtenTotal < outSize)
-			{
-				const size_t step = std::min<size_t>(outSize - writtenTotal, 64 * 1024 * 1024);
-				const qint64 chunk = outFile.write(dataPtr + writtenTotal, static_cast<qint64>(step));
-				if (chunk <= 0)
-					return false;
-				writtenTotal += static_cast<size_t>(chunk);
-			}
-			return true;
-		}
-
-	private:
-		bool extractCached(uint32_t index, size_t& offset, size_t& outSize, SRes* outRes = nullptr)
-		{
-			const SRes res = SzArEx_Extract(
-				&db,
-				&lookStream.vt,
-				index,
-				&blockIndex,
-				&outBuffer,
-				&outBufferSize,
-				&offset,
-				&outSize,
-				&allocMain,
-				&allocTemp);
-			if (outRes)
-				*outRes = res;
-			if (res != SZ_OK)
-			{
-				if (outBuffer)
-				{
-					IAlloc_Free(&allocMain, outBuffer);
-					outBuffer = nullptr;
-				}
-				outBufferSize = 0;
-				blockIndex = 0xFFFFFFFFu;
-				return false;
-			}
-			return true;
-		}
-
-		ISzAlloc allocMain{ SzAlloc, SzFree };
-		ISzAlloc allocTemp{ SzAllocTemp, SzFreeTemp };
-		QFile7zInStream inStream;
-		CLookToRead2 lookStream{};
-		Byte streamBuf[1 << 14]{};
-		CSzArEx db{};
-		UInt32 blockIndex = 0xFFFFFFFFu;
-		Byte* outBuffer = nullptr;
-		size_t outBufferSize = 0;
-		bool initialized = false;
-	};
-
-	bool findPlaypalInArchive(ArchiveReaderView& arch, uint8_t outPalette[768])
-	{
-		const uint32_t count = arch.count();
-		for (uint32_t i = 0; i < count; ++i)
-		{
-			QString name;
-			uint64_t size = 0;
-			if (!arch.statFile(i, name, size) || size < 768)
-				continue;
-			const QString base = QFileInfo(name.replace('\\', '/')).completeBaseName();
-			if (base.compare("playpal", Qt::CaseInsensitive) == 0)
-			{
-				const QByteArray pal = arch.readFile(i, 65536);
-				if (pal.size() >= 768)
-				{
-					std::memcpy(outPalette, pal.constData(), 768);
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-
-	bool tryLoadPlaypalFromFile(const QString& filePath, uint8_t outPalette[768])
-	{
-		if (filePath.isEmpty() || !QFileInfo::exists(filePath))
+		if (filePath.isEmpty())
 			return false;
-
-		QFile f(filePath);
-		if (!f.open(QIODevice::ReadOnly))
+		const QString lower = filePath.toLower();
+		if (hasExtension(lower, {".deh", ".bex", ".cfg", ".txt", ".ini", ".lmp"}))
 			return false;
-
-		std::vector<WadLumpEntry> wadDir;
-		if (readWadDirectory(f, wadDir))
-		{
-			const QByteArray pal = readWadLumpByName(f, wadDir, "PLAYPAL", 65536);
-			if (pal.size() >= 768)
-			{
-				std::memcpy(outPalette, pal.constData(), 768);
-				return true;
-			}
-			return false;
-		}
-
-		ZipArchiveView zip;
-		if (zip.open(f))
-			return findPlaypalInArchive(zip, outPalette);
-
-		SevenZipReader sz;
-		if (sz.open(f))
-			return findPlaypalInArchive(sz, outPalette);
-
-		return false;
-	}
-
-	void resolvePaletteForProfile(const Profile& prof, const QString& primaryFile, uint8_t outPalette[768])
-	{
-		// Fallback to standard Doom PLAYPAL when neither the mod nor any installed IWAD supplies one.
-		static constexpr uint8_t kDefaultDoomPlaypal[768] = {
-			  0,   0,   0,  31,  23,  11,  23,  15,   7,  75,  75,  75,
-			255, 255, 255,  27,  27,  27,  19,  19,  19,  11,  11,  11,
-			  7,   7,   7,  47,  55,  31,  35,  43,  15,  23,  31,   7,
-			 15,  23,   0,  79,  59,  43,  71,  51,  35,  63,  43,  27,
-			255, 183, 183, 247, 171, 171, 243, 163, 163, 235, 151, 151,
-			231, 143, 143, 223, 135, 135, 219, 123, 123, 211, 115, 115,
-			203, 107, 107, 199,  99,  99, 191,  91,  91, 187,  87,  87,
-			179,  79,  79, 175,  71,  71, 167,  63,  63, 163,  59,  59,
-			155,  51,  51, 151,  47,  47, 143,  43,  43, 139,  35,  35,
-			131,  31,  31, 127,  27,  27, 119,  23,  23, 115,  19,  19,
-			107,  15,  15, 103,  11,  11,  95,   7,   7,  91,   7,   7,
-			 83,   7,   7,  79,   0,   0,  71,   0,   0,  67,   0,   0,
-			255, 235, 223, 255, 227, 211, 255, 219, 199, 255, 211, 187,
-			255, 207, 179, 255, 199, 167, 255, 191, 155, 255, 187, 147,
-			255, 179, 131, 247, 171, 123, 239, 163, 115, 231, 155, 107,
-			223, 147,  99, 215, 139,  91, 207, 131,  83, 203, 127,  79,
-			191, 123,  75, 179, 115,  71, 171, 111,  67, 163, 107,  63,
-			155,  99,  59, 143,  95,  55, 135,  87,  51, 127,  83,  47,
-			119,  79,  43, 107,  71,  39,  95,  67,  35,  83,  63,  31,
-			 75,  55,  27,  63,  47,  23,  51,  43,  19,  43,  35,  15,
-			239, 239, 239, 231, 231, 231, 223, 223, 223, 219, 219, 219,
-			211, 211, 211, 203, 203, 203, 199, 199, 199, 191, 191, 191,
-			183, 183, 183, 179, 179, 179, 171, 171, 171, 167, 167, 167,
-			159, 159, 159, 151, 151, 151, 147, 147, 147, 139, 139, 139,
-			131, 131, 131, 127, 127, 127, 119, 119, 119, 111, 111, 111,
-			107, 107, 107,  99,  99,  99,  91,  91,  91,  87,  87,  87,
-			 79,  79,  79,  71,  71,  71,  67,  67,  67,  59,  59,  59,
-			 55,  55,  55,  47,  47,  47,  39,  39,  39,  35,  35,  35,
-			119, 255, 111, 111, 239, 103, 103, 223,  95,  95, 207,  87,
-			 91, 191,  79,  83, 175,  71,  75, 159,  63,  67, 147,  55,
-			 63, 131,  47,  55, 115,  43,  47,  99,  35,  39,  83,  27,
-			 31,  67,  23,  23,  51,  15,  19,  35,  11,  11,  23,   7,
-			191, 167, 143, 183, 159, 135, 175, 151, 127, 167, 143, 119,
-			159, 135, 111, 155, 127, 107, 147, 123,  99, 139, 115,  91,
-			131, 107,  87, 123,  99,  79, 119,  95,  75, 111,  87,  67,
-			103,  83,  63,  95,  75,  55,  87,  67,  51,  83,  63,  47,
-			159, 131,  99, 143, 119,  83, 131, 107,  75, 119,  95,  63,
-			103,  83,  51,  91,  71,  43,  79,  59,  35,  67,  51,  27,
-			123, 127,  99, 111, 115,  87, 103, 107,  79,  91,  99,  71,
-			 83,  87,  59,  71,  79,  51,  63,  71,  43,  55,  63,  39,
-			255, 255, 115, 235, 219,  87, 215, 187,  67, 195, 155,  47,
-			175, 123,  31, 155,  91,  19, 135,  67,   7, 115,  43,   0,
-			255, 255, 255, 255, 219, 219, 255, 187, 187, 255, 155, 155,
-			255, 123, 123, 255,  95,  95, 255,  63,  63, 255,  31,  31,
-			255,   0,   0, 239,   0,   0, 227,   0,   0, 215,   0,   0,
-			203,   0,   0, 191,   0,   0, 179,   0,   0, 167,   0,   0,
-			155,   0,   0, 139,   0,   0, 127,   0,   0, 115,   0,   0,
-			103,   0,   0,  91,   0,   0,  79,   0,   0,  67,   0,   0,
-			231, 231, 255, 199, 199, 255, 171, 171, 255, 143, 143, 255,
-			115, 115, 255,  83,  83, 255,  55,  55, 255,  27,  27, 255,
-			  0,   0, 255,   0,   0, 227,   0,   0, 203,   0,   0, 179,
-			  0,   0, 155,   0,   0, 131,   0,   0, 107,   0,   0,  83,
-			255, 255, 255, 255, 235, 219, 255, 215, 187, 255, 199, 155,
-			255, 179, 123, 255, 163,  91, 255, 143,  59, 255, 127,  27,
-			243, 115,  23, 235, 111,  15, 223, 103,  15, 215,  95,  11,
-			203,  87,   7, 195,  79,   0, 183,  71,   0, 175,  67,   0,
-			255, 255, 255, 255, 255, 215, 255, 255, 179, 255, 255, 143,
-			255, 255, 107, 255, 255,  71, 255, 255,  35, 255, 255,   0,
-			167,  63,   0, 159,  55,   0, 147,  47,   0, 135,  35,   0,
-			 79,  59,  39,  67,  47,  27,  55,  35,  19,  47,  27,  11,
-			  0,   0,  83,   0,   0,  71,   0,   0,  59,   0,   0,  47,
-			  0,   0,  35,   0,   0,  23,   0,   0,  11,   0,   0,   0,
-			255, 159,  67, 255, 231,  75, 255, 123, 255, 255,   0, 255,
-			207,   0, 207, 159,   0, 155, 111,   0, 107, 167, 107, 107,
-		};
-		std::memcpy(outPalette, kDefaultDoomPlaypal, 768);
-
-		if (tryLoadPlaypalFromFile(primaryFile, outPalette))
-			return;
-		for (int i = static_cast<int>(prof.mods.size()) - 1; i >= 0; --i)
-		{
-			if (tryLoadPlaypalFromFile(qStr(prof.mods[i]), outPalette))
-				return;
-		}
-		if (!prof.iwadPath.empty() && tryLoadPlaypalFromFile(qStr(prof.iwadPath), outPalette))
-			return;
-		for (const auto& w : g_discoveredEngineIWads)
-		{
-			if (tryLoadPlaypalFromFile(qStr(w.path), outPalette))
-				return;
-		}
+		return QFileInfo::exists(filePath) && QFileInfo(filePath).isFile();
 	}
 
 	QImage applyDoomAspectCorrection(QImage img)
@@ -780,20 +344,17 @@ namespace
 				&& minHeaderSize < totalLen)
 			{
 				bool validColumns = true;
-				bool hasStartCol = false;
 				for (int x = 0; x < width; ++x)
 				{
 					const uint32_t colOfs = readLE32(raw + 8 + static_cast<size_t>(x) * 4);
-					if (colOfs == minHeaderSize)
-						hasStartCol = true;
-					else if (colOfs >= totalLen)
+					if (colOfs < minHeaderSize || colOfs >= totalLen)
 					{
 						validColumns = false;
 						break;
 					}
 				}
 
-				if (validColumns && hasStartCol)
+				if (validColumns)
 				{
 					QImage img(width, height, QImage::Format_ARGB32);
 					img.fill(qRgba(0, 0, 0, 255));
@@ -803,10 +364,12 @@ namespace
 						uint32_t colOfs = readLE32(raw + 8 + static_cast<size_t>(x) * 4);
 						int top = -1;
 						int safety = 0;
-						while (colOfs + 3 <= totalLen && safety++ < 4096)
+						while (colOfs + 1 <= totalLen && safety++ < 4096)
 						{
 							const uint8_t topdelta = raw[colOfs];
 							if (topdelta == 0xFF)
+								break;
+							if (colOfs + 3 > totalLen)
 								break;
 							const uint8_t length = raw[colOfs + 1];
 							if (topdelta <= top)
@@ -858,178 +421,252 @@ namespace
 		return {};
 	}
 
-	QImage extractTitleImageFromArchive(ArchiveReaderView& arch, const uint8_t palette[768])
+	struct ContainerScanResult
 	{
-		static const char* const kTitleLumps[] = {
-			"TITLEPIC", "DMENUPIC", "TITLE", "INTERPIC", "BOSSBACK", "CREDIT"
-		};
+		bool hasPalette = false;
+		uint8_t palette[768] = {};
+		QByteArray titleBytes;
+	};
 
-		const uint32_t count = arch.count();
-		for (const char* lumpName : kTitleLumps)
+	ContainerScanResult scanResourceContainerForCoverAndPalette(const QString& filePath, bool needPalette, bool needTitle)
+	{
+		ContainerScanResult result;
+		if (!isResourceContainerCandidate(filePath) || (!needPalette && !needTitle))
+			return result;
+
+		try
 		{
-			for (int i = static_cast<int>(count) - 1; i >= 0; --i)
+			const QByteArray pathUtf8 = filePath.toUtf8();
+			std::unique_ptr<FileSys::FResourceFile> rf(FileSys::FResourceFile::OpenResourceFile(pathUtf8.constData(), true));
+			if (!rf)
+				return result;
+
+			static constexpr const char* kTitleLumps[] = {
+				"TITLEPIC", "DMENUPIC", "TITLE", "INTERPIC", "BOSSBACK", "CREDIT"
+			};
+			constexpr size_t kNumTitleLumps = std::size(kTitleLumps);
+			constexpr size_t kMaxImageBytes = 16 * 1024 * 1024;
+
+			int bestPlaypalIdx = -1;
+			bool playpalIsRoot = false;
+			std::array<int, kNumTitleLumps> bestTitleIdx;
+			bestTitleIdx.fill(-1);
+			int fallbackImageIdx = -1;
+
+			const uint32_t count = rf->EntryCountU();
+			for (uint32_t i = 0; i < count; ++i)
 			{
-				QString entryPath;
-				uint64_t size = 0;
-				if (!arch.statFile(static_cast<uint32_t>(i), entryPath, size))
+				const char* rawName = rf->getName(i);
+				const size_t len = rf->Length(i);
+				if (!rawName || !*rawName || len == 0)
 					continue;
 
-				entryPath.replace('\\', '/');
+				QString entryPath = QString::fromUtf8(rawName).replace('\\', '/');
 				const QFileInfo entryFi(entryPath);
 				const QString base = entryFi.completeBaseName();
-				if (base.compare(QLatin1String(lumpName), Qt::CaseInsensitive) != 0)
-					continue;
-
 				const QString dirPrefix = entryFi.path().toLower();
-				if (!dirPrefix.isEmpty() && dirPrefix != "." && !dirPrefix.startsWith("graphics") && !dirPrefix.startsWith("hires"))
-					continue;
+				const bool isRootDir = (dirPrefix.isEmpty() || dirPrefix == QStringLiteral("."));
 
-				const QByteArray bytes = arch.readFile(static_cast<uint32_t>(i), 16 * 1024 * 1024);
-				QImage img = decodeDoomPatchOrRaw(bytes, palette);
-				if (!img.isNull())
-					return img;
+				if (needPalette && len >= 768 && len <= 65536 && base.compare(QStringLiteral("playpal"), Qt::CaseInsensitive) == 0)
+				{
+					if (isRootDir || !playpalIsRoot)
+					{
+						bestPlaypalIdx = static_cast<int>(i);
+						if (isRootDir)
+							playpalIsRoot = true;
+					}
+				}
+
+				if (needTitle && len <= kMaxImageBytes)
+				{
+					const bool allowedDir = isRootDir
+						|| dirPrefix.startsWith(QStringLiteral("graphics"))
+						|| dirPrefix.startsWith(QStringLiteral("hires"));
+					if (allowedDir)
+					{
+						for (size_t k = 0; k < kNumTitleLumps; ++k)
+						{
+							if (base.compare(QLatin1String(kTitleLumps[k]), Qt::CaseInsensitive) == 0)
+							{
+								bestTitleIdx[k] = static_cast<int>(i);
+								break;
+							}
+						}
+					}
+					if (fallbackImageIdx < 0)
+					{
+						const QString lower = entryPath.toLower();
+						if ((lower.contains(QStringLiteral("cover")) || lower.contains(QStringLiteral("banner")) || lower.contains(QStringLiteral("titlepic")))
+							&& hasExtension(lower, {".png", ".jpg", ".jpeg", ".webp"}))
+						{
+							fallbackImageIdx = static_cast<int>(i);
+						}
+					}
+				}
 			}
-		}
 
-		for (uint32_t i = 0; i < count; ++i)
-		{
-			QString entryPath;
-			uint64_t size = 0;
-			if (!arch.statFile(i, entryPath, size))
-				continue;
-
-			const QString lower = entryPath.toLower();
-			if ((lower.contains("cover") || lower.contains("banner") || lower.contains("titlepic"))
-				&& (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg")))
+			if (needPalette && bestPlaypalIdx >= 0)
 			{
-				const QByteArray bytes = arch.readFile(i, 16 * 1024 * 1024);
-				QImage img = decodeDoomPatchOrRaw(bytes, palette);
-				if (!img.isNull())
-					return img;
+				const FileSys::FileData pal = rf->Read(static_cast<uint32_t>(bestPlaypalIdx));
+				if (pal.size() >= 768)
+				{
+					std::memcpy(result.palette, pal.data(), 768);
+					result.hasPalette = true;
+				}
+			}
+
+			if (needTitle)
+			{
+				for (size_t k = 0; k < kNumTitleLumps; ++k)
+				{
+					if (bestTitleIdx[k] >= 0)
+					{
+						const FileSys::FileData data = rf->Read(static_cast<uint32_t>(bestTitleIdx[k]));
+						if (data.size() > 0)
+						{
+							result.titleBytes = QByteArray(data.string(), static_cast<int>(data.size()));
+							break;
+						}
+					}
+				}
+				if (result.titleBytes.isEmpty() && fallbackImageIdx >= 0)
+				{
+					const FileSys::FileData data = rf->Read(static_cast<uint32_t>(fallbackImageIdx));
+					if (data.size() > 0)
+						result.titleBytes = QByteArray(data.string(), static_cast<int>(data.size()));
+				}
 			}
 		}
+		catch (...)
+		{
+		}
 
-		return {};
+		return result;
 	}
 
-	QImage extractTitleImageFromSingleFile(const QString& filePath, const uint8_t palette[768])
+	bool archiveContainsRunnableEntry(const QString& archivePath, std::string* errOut)
 	{
-		if (filePath.isEmpty() || !QFileInfo::exists(filePath))
-			return {};
-
-		QFile f(filePath);
-		if (!f.open(QIODevice::ReadOnly))
-			return {};
-
-		static const char* const kTitleLumps[] = {
-			"TITLEPIC", "DMENUPIC", "TITLE", "INTERPIC", "BOSSBACK", "CREDIT"
-		};
-
-		std::vector<WadLumpEntry> wadDir;
-		if (readWadDirectory(f, wadDir))
+		try
 		{
-			for (const char* lumpName : kTitleLumps)
+			const QByteArray pathUtf8 = archivePath.toUtf8();
+			std::unique_ptr<FileSys::FResourceFile> rf(FileSys::FResourceFile::OpenResourceFile(pathUtf8.constData(), true));
+			if (!rf)
 			{
-				const QByteArray bytes = readWadLumpByName(f, wadDir, lumpName);
-				if (bytes.isEmpty())
-					continue;
-				QImage img = decodeDoomPatchOrRaw(bytes, palette);
-				if (!img.isNull())
-					return img;
+				if (errOut)
+					*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_OPEN", "Failed to open archive."));
+				return false;
 			}
-			return {};
+			const uint32_t count = rf->EntryCountU();
+			if (count == 0)
+			{
+				if (errOut)
+					*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_EMPTY", "Archive is empty."));
+				return false;
+			}
+			for (uint32_t i = 0; i < count; ++i)
+			{
+				const char* rawName = rf->getName(i);
+				if (!rawName || !*rawName)
+					continue;
+				const QString lower = QString::fromUtf8(rawName).toLower();
+				if (hasExtension(lower, {".wad", ".iwad", ".pwad", ".pk3", ".ipk3", ".pk7", ".ipk7", ".deh", ".bex"}))
+					return true;
+			}
+			if (errOut)
+				*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_NO_RUNNABLE", "Archive does not contain a runnable WAD, PK3, PK7, DEH, or BEX file."));
+			return false;
 		}
-
-		ZipArchiveView zip;
-		if (zip.open(f))
-			return extractTitleImageFromArchive(zip, palette);
-
-		SevenZipReader sz;
-		if (sz.open(f))
-			return extractTitleImageFromArchive(sz, palette);
-
-		return {};
-	}
-
-	bool extract7zArchiveToDir(const QString& archivePath, const QString& destDir, std::string* errOut)
-	{
-		QFile inFile(archivePath);
-		if (!inFile.open(QIODevice::ReadOnly))
+		catch (const std::exception& ex)
+		{
+			if (errOut)
+				*errOut = ex.what();
+			return false;
+		}
+		catch (...)
 		{
 			if (errOut)
 				*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_OPEN", "Failed to open archive."));
 			return false;
 		}
+	}
 
-		SevenZipReader sz;
-		SRes res = SZ_OK;
-		if (!sz.open(inFile, &res))
+	bool extract7zArchiveToDir(const QString& archivePath, const QString& destDir, std::string* errOut)
+	{
+		try
 		{
-			if (errOut)
-				*errOut = sevenZipErrorString(res);
-			return false;
-		}
-
-		const uint32_t numFiles = sz.count();
-		if (numFiles == 0)
-		{
-			if (errOut)
-				*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_EMPTY", "Archive is empty."));
-			return false;
-		}
-
-		const QString cleanDest = QDir::cleanPath(destDir);
-		const QString destPrefix = cleanDest.endsWith('/') ? cleanDest : (cleanDest + '/');
-		QDir().mkpath(cleanDest);
-
-		for (uint32_t i = 0; i < numFiles; ++i)
-		{
-			QString entryName = sz.entryName(i).replace('\\', '/');
-			while (entryName.startsWith('/'))
-				entryName.remove(0, 1);
-			if (entryName.isEmpty() || entryName.contains(':') || QFileInfo(entryName).isAbsolute())
-				continue;
-
-			const QStringList parts = entryName.split('/', Qt::SkipEmptyParts);
-			if (parts.isEmpty() || parts.contains(".."))
-				continue;
-
-			const QString outPath = QDir::cleanPath(QDir(cleanDest).filePath(entryName));
-			if (!outPath.startsWith(destPrefix))
-				continue;
-
-			if (sz.isDir(i))
-			{
-				QDir().mkpath(outPath);
-				continue;
-			}
-
-			QDir().mkpath(QFileInfo(outPath).absolutePath());
-			QFile outFile(outPath);
-			if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate))
+			const QByteArray pathUtf8 = archivePath.toUtf8();
+			std::unique_ptr<FileSys::FResourceFile> rf(FileSys::FResourceFile::OpenResourceFile(pathUtf8.constData(), true));
+			if (!rf)
 			{
 				if (errOut)
-					*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_ENTRY", "Failed to extract archive entry: %1").arg(entryName));
+					*errOut = stdStr(LStr("LAUNCHER_ERR_7Z_INVALID", "Invalid or corrupted 7z archive."));
 				return false;
 			}
 
-			if (!sz.extractEntryToFile(i, outFile, &res))
+			const uint32_t numFiles = rf->EntryCountU();
+			if (numFiles == 0)
 			{
 				if (errOut)
-					*errOut = sevenZipErrorString(res) + " (" + stdStr(entryName) + ")";
+					*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_EMPTY", "Archive is empty."));
 				return false;
 			}
-		}
 
-		return true;
+			const QString cleanDest = normalizeSlashPath(QFileInfo(destDir).absoluteFilePath());
+			const QString destPrefix = cleanDest.endsWith('/') ? cleanDest : (cleanDest + '/');
+			const Qt::CaseSensitivity cs = launcherPathCaseSensitivity();
+			QDir().mkpath(cleanDest);
+
+			for (uint32_t i = 0; i < numFiles; ++i)
+			{
+				const char* rawName = rf->getName(i);
+				if (!rawName || !*rawName)
+					continue;
+				QString entryName = QString::fromUtf8(rawName).replace('\\', '/');
+				while (entryName.startsWith('/'))
+					entryName.remove(0, 1);
+				if (entryName.isEmpty() || entryName.contains(':') || QFileInfo(entryName).isAbsolute())
+					continue;
+				const QStringList parts = entryName.split('/', Qt::SkipEmptyParts);
+				if (parts.isEmpty() || parts.contains(QStringLiteral("..")))
+					continue;
+
+				const QString outPath = normalizeSlashPath(QDir(cleanDest).filePath(entryName));
+				if (!outPath.startsWith(destPrefix, cs))
+					continue;
+
+				QDir().mkpath(QFileInfo(outPath).absolutePath());
+				const FileSys::FileData data = rf->Read(i);
+				QFile outFile(outPath);
+				if (!outFile.open(QIODevice::WriteOnly | QIODevice::Truncate)
+					|| (data.size() > 0 && outFile.write(data.string(), static_cast<qint64>(data.size())) != static_cast<qint64>(data.size())))
+				{
+					if (errOut)
+						*errOut = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_ENTRY", "Failed to extract archive entry: %1").arg(entryName));
+					return false;
+				}
+			}
+			return true;
+		}
+		catch (const std::exception& ex)
+		{
+			if (errOut)
+				*errOut = ex.what();
+			return false;
+		}
+		catch (...)
+		{
+			if (errOut)
+				*errOut = stdStr(LStr("LAUNCHER_ERR_7Z_EXTRACT", "Failed to extract 7z archive."));
+			return false;
+		}
 	}
 
 	bool extractArchiveToDir(const QString& archivePath, const QString& destDir, std::string* errOut)
 	{
 		const QString lower = archivePath.toLower();
-		if (lower.endsWith(".zip"))
+		if (lower.endsWith(QStringLiteral(".zip")))
 			return extractZipArchiveToDir(archivePath, destDir, nullptr, errOut);
-		if (lower.endsWith(".7z"))
+		if (lower.endsWith(QStringLiteral(".7z")))
 			return extract7zArchiveToDir(archivePath, destDir, errOut);
 
 		if (errOut)
@@ -1037,12 +674,8 @@ namespace
 		return false;
 	}
 
-	bool checkIsIWADFile(const std::string& path, const QString& md5)
+	bool checkIsIWADFileWithoutDb(const std::string& path)
 	{
-		const auto& db = getWadDatabase();
-		if (auto it = db.find(md5.toStdString()); it != db.end())
-			return it->second.isIWAD;
-
 		if (hasExtension(qStr(path), {".ipk3", ".ipk7", ".iwad"}))
 			return true;
 
@@ -1104,6 +737,7 @@ bool isWadHeaderIWAD(const std::string& filepath)
 
 bool tryExtractCoverForProfile(Profile& prof)
 {
+	prof.coverChecked = true;
 	if (!prof.coverImagePath.empty() && QFileInfo::exists(qStr(prof.coverImagePath)))
 		return true;
 	if (prof.filePath.empty())
@@ -1113,39 +747,81 @@ bool tryExtractCoverForProfile(Profile& prof)
 	if (profFolder.isEmpty())
 		return false;
 
-	const QString primaryPath = qStr(prof.isIWAD ? prof.iwadPath : prof.pwadPath);
-	uint8_t palette[768] = {};
-	resolvePaletteForProfile(prof, primaryPath, palette);
-
 	QStringList sources;
-	if (!prof.isIWAD && !prof.pwadPath.empty())
-		sources << qStr(prof.pwadPath);
-	for (int i = static_cast<int>(prof.mods.size()) - 1; i >= 0; --i)
+	QSet<QString> seenSources;
+	auto addSource = [&](const std::string& pathStd)
 	{
-		if (!prof.mods[i].empty())
-			sources << qStr(prof.mods[i]);
-	}
-	if (!prof.iwadPath.empty())
-		sources << qStr(prof.iwadPath);
+		if (pathStd.empty())
+			return;
+		const QString p = qStr(pathStd);
+		const QString key = normalizePathKey(p);
+		if (!seenSources.contains(key))
+		{
+			seenSources.insert(key);
+			sources << p;
+		}
+	};
+
+	if (!prof.isIWAD)
+		addSource(prof.pwadPath);
+	for (int i = static_cast<int>(prof.mods.size()) - 1; i >= 0; --i)
+		addSource(prof.mods[i]);
+	addSource(prof.iwadPath);
+
+	uint8_t palette[768] = {};
+	std::memcpy(palette, kDefaultDoomPlaypal, 768);
+	bool foundPalette = false;
+	QByteArray foundTitleBytes;
 
 	for (const QString& src : sources)
 	{
-		QImage img = extractTitleImageFromSingleFile(src, palette);
-		if (!img.isNull())
+		if (foundPalette && !foundTitleBytes.isEmpty())
+			break;
+		const ContainerScanResult scan = scanResourceContainerForCoverAndPalette(src, !foundPalette, foundTitleBytes.isEmpty());
+		if (!foundPalette && scan.hasPalette)
 		{
-			QDir().mkpath(profFolder);
-			const QString outPath = QDir(profFolder).filePath("cover.png");
-			if (img.save(outPath, "PNG"))
+			std::memcpy(palette, scan.palette, 768);
+			foundPalette = true;
+		}
+		if (foundTitleBytes.isEmpty() && !scan.titleBytes.isEmpty())
+			foundTitleBytes = scan.titleBytes;
+	}
+
+	if (!foundTitleBytes.isEmpty() && !foundPalette)
+	{
+		for (const auto& w : g_discoveredEngineIWads)
+		{
+			const QString p = qStr(w.path);
+			if (seenSources.contains(normalizePathKey(p)))
+				continue;
+			const ContainerScanResult scan = scanResourceContainerForCoverAndPalette(p, true, false);
+			if (scan.hasPalette)
 			{
-				prof.coverImagePath = stdStr(outPath);
-				return true;
+				std::memcpy(palette, scan.palette, 768);
+				foundPalette = true;
+				break;
 			}
 		}
+	}
+
+	if (foundTitleBytes.isEmpty())
+		return false;
+
+	const QImage img = decodeDoomPatchOrRaw(foundTitleBytes, palette);
+	if (img.isNull())
+		return false;
+
+	QDir().mkpath(profFolder);
+	const QString outPath = QDir(profFolder).filePath(QStringLiteral("cover.png"));
+	if (img.save(outPath, "PNG"))
+	{
+		prof.coverImagePath = stdStr(outPath);
+		return true;
 	}
 	return false;
 }
 
-ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std::vector<Profile>& existingProfiles)
+ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std::vector<Profile>& existingProfiles, int orderIndex)
 {
 	ImportOutcome out;
 	const QFileInfo fi(qStr(filePath));
@@ -1157,7 +833,7 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 	}
 
 	const QString lower = fi.fileName().toLower();
-	if (lower.endsWith(".uzdp"))
+	if (lower.endsWith(QStringLiteral(".uzdp")))
 	{
 		Profile imported;
 		std::string err;
@@ -1167,6 +843,11 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 			out.message = err;
 			return out;
 		}
+		if (orderIndex >= 0)
+		{
+			imported.orderIndex = orderIndex;
+			saveProfileToDisk(imported);
+		}
 		out.status = ImportResult::Success;
 		out.createdProfile = std::move(imported);
 		return out;
@@ -1174,11 +855,21 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 
 	if (hasExtension(lower, {".zip", ".7z"}))
 	{
+		std::string checkErr;
+		if (!archiveContainsRunnableEntry(fi.absoluteFilePath(), &checkErr))
+		{
+			out.status = ImportResult::UnsupportedFile;
+			out.message = checkErr;
+			return out;
+		}
+
 		Profile prof;
 		prof.title = stdStr(fi.completeBaseName());
+		if (orderIndex >= 0)
+			prof.orderIndex = orderIndex;
 		createDefaultDirectoryStructure(prof);
 		const QString profFolder = QFileInfo(qStr(prof.filePath)).absolutePath();
-		const QString extractDir = QDir(profFolder).filePath("content");
+		const QString extractDir = QDir(profFolder).filePath(QStringLiteral("content"));
 		QDir().mkpath(extractDir);
 
 		std::string extractErr;
@@ -1198,42 +889,55 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 			extractedAll << it.next();
 
 		const QDir extractQDir(extractDir);
-		std::sort(extractedAll.begin(), extractedAll.end(), [&](const QString& a, const QString& b)
-		{
-			const QString relA = extractQDir.relativeFilePath(a).replace('\\', '/');
-			const QString relB = extractQDir.relativeFilePath(b).replace('\\', '/');
-			const int depthA = relA.count('/');
-			const int depthB = relB.count('/');
-			if (depthA != depthB)
-				return depthA < depthB;
-			return relA.compare(relB, Qt::CaseInsensitive) < 0;
-		});
-
-		QString primaryFile;
-		QStringList extraMods;
+		QStringList runnableCandidates;
+		QStringList dehCandidates;
 		for (const QString& f : extractedAll)
 		{
 			const QString fl = f.toLower();
 			if (hasExtension(fl, {".wad", ".iwad", ".pwad", ".pk3", ".ipk3", ".pk7", ".ipk7"}))
-			{
-				if (primaryFile.isEmpty())
-					primaryFile = f;
-				else
-					extraMods << f;
-			}
+				runnableCandidates << f;
 			else if (hasExtension(fl, {".deh", ".bex"}))
-			{
-				extraMods << f;
-			}
+				dehCandidates << f;
 		}
 
-		if (primaryFile.isEmpty() && extraMods.isEmpty())
+		if (runnableCandidates.isEmpty() && dehCandidates.isEmpty())
 		{
 			QDir(profFolder).removeRecursively();
 			out.status = ImportResult::UnsupportedFile;
 			out.message = stdStr(LStr("LAUNCHER_ERR_ARCHIVE_NO_RUNNABLE", "Archive does not contain a runnable WAD, PK3, PK7, DEH, or BEX file."));
 			return out;
 		}
+
+		std::sort(runnableCandidates.begin(), runnableCandidates.end(), [&](const QString& a, const QString& b)
+		{
+			const bool iwadA = checkIsIWADFileWithoutDb(stdStr(a));
+			const bool iwadB = checkIsIWADFileWithoutDb(stdStr(b));
+			if (iwadA != iwadB)
+				return iwadA;
+			const int depthA = extractQDir.relativeFilePath(a).replace('\\', '/').count('/');
+			const int depthB = extractQDir.relativeFilePath(b).replace('\\', '/').count('/');
+			if (depthA != depthB)
+				return depthA < depthB;
+			const qint64 sizeA = QFileInfo(a).size();
+			const qint64 sizeB = QFileInfo(b).size();
+			if (sizeA != sizeB)
+				return sizeA > sizeB;
+			return a.compare(b, Qt::CaseInsensitive) < 0;
+		});
+		std::sort(dehCandidates.begin(), dehCandidates.end(), [](const QString& a, const QString& b)
+		{
+			return a.compare(b, Qt::CaseInsensitive) < 0;
+		});
+
+		QString primaryFile;
+		QStringList extraMods;
+		if (!runnableCandidates.isEmpty())
+		{
+			primaryFile = runnableCandidates.first();
+			for (int i = 1; i < runnableCandidates.size(); ++i)
+				extraMods << runnableCandidates[i];
+		}
+		extraMods << dehCandidates;
 
 		if (!primaryFile.isEmpty())
 		{
@@ -1246,8 +950,7 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 				out.message = stdStr(LStr("LAUNCHER_ERR_DUPLICATE_PROFILE", "A profile for this file already exists."));
 				return out;
 			}
-			const QString md5 = qStr(md5Std);
-			prof.isIWAD = checkIsIWADFile(primaryStd, md5);
+
 			const auto& db = getWadDatabase();
 			if (auto dbIt = db.find(md5Std); dbIt != db.end())
 			{
@@ -1258,7 +961,11 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 			}
 			else
 			{
-				enrichFromTxtSidecar(primaryFile, prof, true);
+				prof.isIWAD = checkIsIWADFileWithoutDb(primaryStd);
+				const QFileInfo primaryFi(primaryFile);
+				if (primaryFi.lastModified().isValid())
+					prof.releaseDate = stdStr(primaryFi.lastModified().date().toString(QStringLiteral("dd-MM-yyyy")));
+				enrichFromTxtSidecar(primaryFile, prof, true, true, extractDir);
 			}
 
 			if (prof.isIWAD)
@@ -1287,7 +994,7 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 			}
 			prof.isIWAD = false;
 			prof.iwadPath = findBestDefaultIWADPath(existingProfiles);
-			enrichFromTxtSidecar(extraMods.first(), prof, true);
+			enrichFromTxtSidecar(extraMods.first(), prof, true, true, extractDir);
 		}
 
 		for (const auto& m : extraMods)
@@ -1323,6 +1030,8 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 	}
 
 	Profile prof;
+	if (orderIndex >= 0)
+		prof.orderIndex = orderIndex;
 	const auto& db = getWadDatabase();
 	if (auto dbIt = db.find(md5); dbIt != db.end())
 	{
@@ -1334,27 +1043,29 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 	else
 	{
 		prof.title = stdStr(fi.completeBaseName());
-		prof.isIWAD = checkIsIWADFile(absFilePath, qStr(md5));
+		prof.isIWAD = checkIsIWADFileWithoutDb(absFilePath);
+		bool matchedEngineIwadName = false;
 		for (const auto& w : g_discoveredEngineIWads)
 		{
 			if (normLower(w.path) == normLower(absFilePath) && !w.name.empty())
 			{
 				prof.title = w.name;
+				matchedEngineIwadName = true;
 				break;
 			}
 		}
 		if (fi.birthTime().isValid())
-			prof.releaseDate = stdStr(fi.birthTime().date().toString("dd-MM-yyyy"));
+			prof.releaseDate = stdStr(fi.birthTime().date().toString(QStringLiteral("dd-MM-yyyy")));
 		else if (fi.lastModified().isValid())
-			prof.releaseDate = stdStr(fi.lastModified().date().toString("dd-MM-yyyy"));
-		enrichFromTxtSidecar(fi.absoluteFilePath(), prof, false);
+			prof.releaseDate = stdStr(fi.lastModified().date().toString(QStringLiteral("dd-MM-yyyy")));
+		enrichFromTxtSidecar(fi.absoluteFilePath(), prof, false, !matchedEngineIwadName);
 	}
 
 	createDefaultDirectoryStructure(prof);
 	const QString profFolder = QFileInfo(qStr(prof.filePath)).absolutePath();
 	QString storedPath = fi.absoluteFilePath();
 
-	if (!normLower(absFilePath).startsWith(normLower(LauncherConst::PROFILE_DIR) + "/"))
+	if (!prof.isIWAD && !normLower(absFilePath).startsWith(normLower(LauncherConst::PROFILE_DIR) + "/"))
 	{
 		const QString copyTarget = QDir(profFolder).filePath(fi.fileName());
 		if (QFile::copy(fi.absoluteFilePath(), copyTarget))
@@ -1444,20 +1155,18 @@ std::vector<DiscoveredIWadCandidate> scanUnregisteredIWADs(
 			return;
 		seenCandidatePaths.insert(normAbs);
 
+		const QString lowerName = fi.fileName().toLower();
+		const bool cheapLooksLikeIWad = !engineName.empty()
+			|| lowerName.endsWith(QStringLiteral(".iwad"))
+			|| lowerName.endsWith(QStringLiteral(".ipk3"))
+			|| lowerName.endsWith(QStringLiteral(".ipk7"))
+			|| isWadHeaderIWAD(absStd);
+		if (!cheapLooksLikeIWad)
+			return;
+
 		const std::string md5 = calculateFileMD5(absStd);
 		const auto dbIt = db.find(md5);
 		if (dbIt != db.end() && !dbIt->second.isIWAD)
-			return;
-
-		const bool isKnownIWad = (dbIt != db.end() && dbIt->second.isIWAD);
-		const QString lowerName = fi.fileName().toLower();
-		const bool looksLikeIWad = !engineName.empty() || isKnownIWad ||
-			lowerName.endsWith(".iwad") ||
-			lowerName.endsWith(".ipk3") ||
-			lowerName.endsWith(".ipk7") ||
-			isWadHeaderIWAD(absStd);
-
-		if (!looksLikeIWad)
 			return;
 
 		if (!md5.empty())
@@ -1486,7 +1195,7 @@ std::vector<DiscoveredIWadCandidate> scanUnregisteredIWADs(
 			cand.title = !engineName.empty() ? engineName : stdStr(fi.completeBaseName());
 			cand.author = "Unknown";
 			if (fi.lastModified().isValid())
-				cand.releaseDate = stdStr(fi.lastModified().date().toString("dd-MM-yyyy"));
+				cand.releaseDate = stdStr(fi.lastModified().date().toString(QStringLiteral("dd-MM-yyyy")));
 		}
 		discovered.push_back(std::move(cand));
 	};
@@ -1535,7 +1244,9 @@ int commitDiscoveredIWADs(std::vector<Profile>& profiles, const std::vector<Disc
 		prof.releaseDate = cand.releaseDate;
 		prof.isIWAD = true;
 		prof.iwadPath = cand.absPath;
+		prof.orderIndex = static_cast<int>(profiles.size());
 		createDefaultDirectoryStructure(prof);
+		const QString profFolder = QFileInfo(qStr(prof.filePath)).absolutePath();
 		tryExtractCoverForProfile(prof);
 		if (saveProfileToDisk(prof))
 		{
@@ -1544,16 +1255,11 @@ int commitDiscoveredIWADs(std::vector<Profile>& profiles, const std::vector<Disc
 			profiles.push_back(std::move(prof));
 			++addedCount;
 		}
+		else if (!profFolder.isEmpty())
+		{
+			QDir(profFolder).removeRecursively();
+		}
 	}
 
 	return addedCount;
-}
-
-int autoDetectAndImportIWADs(std::vector<Profile>& profiles)
-{
-	const std::vector<DiscoveredIWadCandidate> discovered = scanUnregisteredIWADs(
-		profiles,
-		g_discoveredEngineIWads,
-		{LauncherConst::EXEC_DIR, LauncherConst::ROOT_DIR});
-	return commitDiscoveredIWADs(profiles, discovered);
 }

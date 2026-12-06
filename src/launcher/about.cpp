@@ -32,7 +32,6 @@
 #include <QTextBrowser>
 #include <QVBoxLayout>
 #include <rapidxml/rapidxml.hpp>
-#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -40,6 +39,7 @@ namespace
 {
 	struct CachedAboutDocs
 	{
+		bool loaded = false;
 		QString metaXml;
 		QString aboutTxt;
 		QString contributorsTxt;
@@ -47,33 +47,68 @@ namespace
 
 	const CachedAboutDocs& getCachedAboutDocs()
 	{
-		static const CachedAboutDocs docs = []()
+		static CachedAboutDocs docs;
+		if (!docs.loaded)
 		{
-			CachedAboutDocs out;
 			const auto entries = readBaseWadEntries({"meta.xml", "about.txt", "contributors.txt"});
-			auto toQStr = [&](const char* key) -> QString
+			if (!entries.empty())
 			{
-				const auto it = entries.find(key);
-				return (it != entries.end()) ? QString::fromUtf8(it->second.constData(), it->second.size()) : QString();
-			};
-			out.metaXml = toQStr("meta.xml");
-			out.aboutTxt = toQStr("about.txt");
-			out.contributorsTxt = toQStr("contributors.txt");
-			return out;
-		}();
+				auto toQStr = [&](const char* key) -> QString
+				{
+					const auto it = entries.find(key);
+					return (it != entries.end()) ? QString::fromUtf8(it->second.constData(), it->second.size()) : QString();
+				};
+				docs.metaXml = toQStr("meta.xml");
+				docs.aboutTxt = toQStr("about.txt");
+				docs.contributorsTxt = toQStr("contributors.txt");
+				docs.loaded = true;
+			}
+		}
 		return docs;
 	}
 
-	QString formatPrintfStrings(QString fmt, const QStringList& args)
+	QString formatPrintfStrings(const QString& fmt, const QStringList& args)
 	{
-		for (const QString& a : args)
+		QString out;
+		out.reserve(fmt.size() + 32);
+		qsizetype nextIdx = 0;
+		for (qsizetype i = 0; i < fmt.size(); ++i)
 		{
-			const qsizetype pos = fmt.indexOf(QStringLiteral("%s"));
-			if (pos < 0)
-				break;
-			fmt.replace(pos, 2, a);
+			if (fmt[i] != QLatin1Char('%') || i + 1 >= fmt.size())
+			{
+				out.append(fmt[i]);
+				continue;
+			}
+			if (fmt[i + 1] == QLatin1Char('%'))
+			{
+				out.append(QLatin1Char('%'));
+				++i;
+				continue;
+			}
+			if (fmt[i + 1] == QLatin1Char('s'))
+			{
+				if (nextIdx < args.size())
+					out.append(args[nextIdx++]);
+				++i;
+				continue;
+			}
+			if (fmt[i + 1].isDigit())
+			{
+				qsizetype j = i + 1;
+				while (j < fmt.size() && fmt[j].isDigit())
+					++j;
+				if (j + 1 < fmt.size() && fmt[j] == QLatin1Char('$') && fmt[j + 1] == QLatin1Char('s'))
+				{
+					const int posIdx = fmt.mid(i + 1, j - (i + 1)).toInt() - 1;
+					if (posIdx >= 0 && posIdx < args.size())
+						out.append(args[posIdx]);
+					i = j + 1;
+					continue;
+				}
+			}
+			out.append(fmt[i]);
 		}
-		return fmt;
+		return out;
 	}
 
 	QString parseSingleReleaseNode(rapidxml::xml_node<char>* release, bool showUpcoming, VersionInfo* outVersion)
@@ -108,30 +143,37 @@ namespace
 			});
 		md += "# " + relHeader + "\n\n";
 
-		auto appendInlineNodes = [&](const QString& prefix, rapidxml::xml_node<char>* node)
+		std::function<void(rapidxml::xml_node<char>*, QString&)> collectInline = [&](rapidxml::xml_node<char>* node, QString& dst)
 		{
-			QString line;
 			while (node)
 			{
-				const char* wrap = "";
-				rapidxml::xml_node<char>* target = nullptr;
 				if (node->type() == rapidxml::node_element)
 				{
 					const std::string_view tag(node->name());
+					const char* wrap = "";
 					if (tag == "em")
 						wrap = "*";
 					else if (tag == "code")
 						wrap = "`";
-					target = node;
+					dst += QLatin1String(wrap);
+					if (node->first_node())
+						collectInline(node->first_node(), dst);
+					else if (node->value())
+						dst += QString::fromUtf8(node->value());
+					dst += QLatin1String(wrap);
 				}
-				else if (node->type() == rapidxml::node_data)
+				else if (node->type() == rapidxml::node_data && node->value())
 				{
-					target = node;
+					dst += QString::fromUtf8(node->value());
 				}
-				if (target && target->value())
-					line += wrap + QString::fromUtf8(target->value()) + wrap;
 				node = node->next_sibling();
 			}
+		};
+
+		auto appendInlineNodes = [&](const QString& prefix, rapidxml::xml_node<char>* node)
+		{
+			QString line;
+			collectInline(node, line);
 			md += prefix + line + "\n";
 		};
 
@@ -202,7 +244,7 @@ AboutDialog::AboutDialog(
 	: QDialog(parent)
 	, showUpcoming(showUpcomingReleases)
 {
-	setWindowTitle(LStr("LAUNCHER_INFO_TITLE", "Additional Information"));
+	setWindowTitle(LStr("MNU_INFO", "Info"));
 	setMinimumSize(700, 500);
 	resize(760, 540);
 
@@ -223,7 +265,7 @@ AboutDialog::AboutDialog(
 	releaseNotesView->setOpenExternalLinks(true);
 	relLayout->addWidget(releaseNotesView);
 
-	chkShowAfterUpdate = new QCheckBox(LStr("PICKER_SHOWTHIS", "Show Page after each Update"), releaseTab);
+	chkShowAfterUpdate = new QCheckBox(LStr("LAUNCHER_SHOW_NOTES_AFTER_UPDATE", "Show Release Notes after each Update"), releaseTab);
 	chkShowAfterUpdate->setChecked(showAfterUpdate);
 	relLayout->addWidget(chkShowAfterUpdate);
 
@@ -245,7 +287,7 @@ AboutDialog::AboutDialog(
 	(void)checkUpdatesCallback;
 #endif
 	bottomBar->addStretch();
-	btnReturn = new QPushButton(LStr("TXT_BACK", "Back"), this);
+	btnReturn = new QPushButton(LStr("OPTVAL_CLOSE", "Close"), this);
 	btnReturn->setMinimumWidth(110);
 	connect(btnReturn, &QPushButton::clicked, this, &QDialog::accept);
 	bottomBar->addWidget(btnReturn);
@@ -319,13 +361,14 @@ void AboutDialog::populateAbout()
 	const QString& aboutTxt = docs.aboutTxt;
 	const QString& contribTxt = docs.contributorsTxt;
 
-	const QString rawGitTime = QString::fromUtf8(GetGitTime());
-	const QDateTime parsedDt = QDateTime::fromString(rawGitTime, Qt::ISODate);
-	const QString formattedDate = parsedDt.isValid() ? parsedDt.date().toString("dd-MM-yyyy") : rawGitTime;
+	const QString formattedDate = formatGitBuildDate(GetGitTime());
 
 	QString md;
 	md += QString("# %1 %2\n\n").arg(GAMENAME).arg(GetVersionString());
 	md += QString("**%1** %2\n\n").arg(LStr("LAUNCHER_BUILD_DATE", "Build Date:"), formattedDate);
+#ifdef COMPILED_FEATURES
+	md += QString("**%1** `%2`\n\n").arg(LStr("LAUNCHER_EXPERIMENTS", "Experiments enabled:"), QString::fromUtf8(COMPILED_FEATURES));
+#endif
 	if (!aboutTxt.isEmpty())
 		md += aboutTxt + "\n\n";
 	else

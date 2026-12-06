@@ -16,6 +16,7 @@
 #include "const.h"
 #include "theme.h"
 
+#include "d_main.h"
 #include "doomdef.h"
 #include "filesystem.h"
 #include "findfile.h"
@@ -28,8 +29,10 @@
 #include "version.h"
 
 #include <QApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QFont>
 #include <QGuiApplication>
 #include <QImage>
@@ -45,6 +48,17 @@
 
 namespace
 {
+	int s_qtArgc = 0;
+	std::string s_qtArg0;
+	char* s_qtArgv[2] = {nullptr, nullptr};
+	std::unique_ptr<QApplication> s_ownedApp;
+
+	void ensureWritableForRemoval(const QString& path)
+	{
+		if (QFileInfo::exists(path))
+			QFile::setPermissions(path, QFile::permissions(path) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
+	}
+
 	std::string loadSavedLauncherTheme()
 	{
 		QString configPath;
@@ -78,39 +92,23 @@ namespace
 	}
 }
 
-QApplication* ensureLauncherQtApplication()
+QApplication* ensureLauncherQtApplication(bool applySavedTheme)
 {
 	if (QApplication* existing = qobject_cast<QApplication*>(QCoreApplication::instance()))
 		return existing;
 
-	static int s_argc = 0;
-	static std::vector<std::string> s_argStrings;
-	static std::vector<char*> s_argv;
-	static std::unique_ptr<QApplication> s_ownedApp;
-
 	if (!s_ownedApp)
 	{
-		s_argStrings.clear();
-		s_argv.clear();
-		if (Args && Args->NumArgs() > 0)
-		{
-			const int count = Args->NumArgs();
-			s_argStrings.reserve(static_cast<size_t>(count));
-			for (int i = 0; i < count; ++i)
-				s_argStrings.emplace_back(Args->GetArg(i));
-		}
+		if (Args && Args->NumArgs() > 0 && Args->GetArg(0) && *Args->GetArg(0))
+			s_qtArg0 = Args->GetArg(0);
 		else
-		{
-			s_argStrings.emplace_back(GAMENAMELOWERCASE);
-		}
+			s_qtArg0 = GAMENAMELOWERCASE;
 
-		s_argv.reserve(s_argStrings.size() + 1);
-		for (std::string& arg : s_argStrings)
-			s_argv.push_back(arg.data());
-		s_argv.push_back(nullptr);
-		s_argc = static_cast<int>(s_argStrings.size());
+		s_qtArgv[0] = s_qtArg0.data();
+		s_qtArgv[1] = nullptr;
+		s_qtArgc = 1;
 
-		s_ownedApp = std::make_unique<QApplication>(s_argc, s_argv.data());
+		s_ownedApp = std::make_unique<QApplication>(s_qtArgc, s_qtArgv);
 		QCoreApplication::setApplicationName(GAMENAME);
 		QCoreApplication::setOrganizationName("UZDoom");
 #if defined(Q_OS_UNIX) && !defined(Q_OS_MACOS)
@@ -121,10 +119,133 @@ QApplication* ensureLauncherQtApplication()
 		s_ownedApp->setFont(appFont);
 		s_ownedApp->setWindowIcon(QIcon(loadUZDoomLogoPixmap(64)));
 		QGuiApplication::setQuitOnLastWindowClosed(false);
-		applyLauncherTheme(loadSavedLauncherTheme());
+		if (applySavedTheme)
+			applyLauncherTheme(loadSavedLauncherTheme());
 	}
 
 	return s_ownedApp.get();
+}
+
+void ShutdownLauncherQtApplication()
+{
+	s_ownedApp.reset();
+}
+
+Qt::CaseSensitivity launcherPathCaseSensitivity()
+{
+#ifdef Q_OS_WIN
+	return Qt::CaseInsensitive;
+#else
+	return Qt::CaseSensitive;
+#endif
+}
+
+QString normalizeSlashPath(const QString& path)
+{
+	return QDir::cleanPath(path).replace('\\', '/');
+}
+
+QString normalizePathKey(const QString& path)
+{
+	const QString clean = normalizeSlashPath(path);
+#ifdef Q_OS_WIN
+	return clean.toLower();
+#else
+	return clean;
+#endif
+}
+
+bool atomicReplaceFile(const QString& srcPath, const QString& destPath)
+{
+	const QString tmpPath = destPath + QStringLiteral(".uztmp");
+	const QString bakPath = destPath + QStringLiteral(".uzbak");
+	ensureWritableForRemoval(tmpPath);
+	ensureWritableForRemoval(bakPath);
+	QFile::remove(tmpPath);
+	QFile::remove(bakPath);
+
+	if (!QFile::copy(srcPath, tmpPath))
+		return false;
+
+	const bool hadExisting = QFileInfo::exists(destPath);
+	if (hadExisting)
+	{
+		ensureWritableForRemoval(destPath);
+		if (!QFile::rename(destPath, bakPath))
+		{
+			ensureWritableForRemoval(tmpPath);
+			QFile::remove(tmpPath);
+			return false;
+		}
+	}
+	if (!QFile::rename(tmpPath, destPath))
+	{
+		ensureWritableForRemoval(tmpPath);
+		QFile::remove(tmpPath);
+		if (hadExisting)
+			QFile::rename(bakPath, destPath);
+		return false;
+	}
+	if (hadExisting)
+	{
+		ensureWritableForRemoval(bakPath);
+		QFile::remove(bakPath);
+	}
+	return true;
+}
+
+bool atomicWriteFile(const QString& destPath, const QByteArray& data)
+{
+	const QString tmpPath = destPath + QStringLiteral(".uztmp");
+	const QString bakPath = destPath + QStringLiteral(".uzbak");
+	ensureWritableForRemoval(tmpPath);
+	ensureWritableForRemoval(bakPath);
+	QFile::remove(tmpPath);
+	QFile::remove(bakPath);
+
+	{
+		QFile tmpFile(tmpPath);
+		if (!tmpFile.open(QIODevice::WriteOnly | QIODevice::Truncate))
+			return false;
+		if (tmpFile.write(data) != data.size() || !tmpFile.flush())
+		{
+			tmpFile.close();
+			QFile::remove(tmpPath);
+			return false;
+		}
+		tmpFile.close();
+	}
+
+	const bool hadExisting = QFileInfo::exists(destPath);
+	if (hadExisting)
+	{
+		ensureWritableForRemoval(destPath);
+		if (!QFile::rename(destPath, bakPath))
+		{
+			QFile::remove(tmpPath);
+			return false;
+		}
+	}
+	if (!QFile::rename(tmpPath, destPath))
+	{
+		QFile::remove(tmpPath);
+		if (hadExisting)
+			QFile::rename(bakPath, destPath);
+		return false;
+	}
+	if (hadExisting)
+	{
+		ensureWritableForRemoval(bakPath);
+		QFile::remove(bakPath);
+	}
+	return true;
+}
+
+QString formatGitBuildDate(const char* rawGitTime)
+{
+	const QString raw = rawGitTime ? QString::fromUtf8(rawGitTime) : QString();
+	const QDateTime parsedDt = QDateTime::fromString(raw, Qt::ISODate);
+	return parsedDt.isValid() ? parsedDt.date().toString(QStringLiteral("yyyy-MM-dd")) : raw;
 }
 
 QString LStr(const char* key, const char* fallback)
@@ -184,28 +305,35 @@ const std::vector<LauncherLanguage>& getLauncherLanguages()
 		const QByteArray raw = readBaseWadEntry("menudef.txt");
 		if (!raw.isEmpty())
 		{
-			FScanner sc;
-			sc.OpenMem("menudef.txt", raw.constData(), raw.size());
-			while (sc.GetString())
+			try
 			{
-				if (sc.Compare("OptionString"))
+				FScanner sc;
+				sc.OpenMem("menudef.txt", raw.constData(), raw.size());
+				while (sc.GetString())
 				{
-					sc.MustGetString();
-					if (sc.Compare("LanguageOptions"))
+					if (sc.Compare("OptionString"))
 					{
-						sc.MustGetStringName("{");
-						while (!sc.CheckString("}"))
+						sc.MustGetString();
+						if (sc.Compare("LanguageOptions"))
 						{
-							sc.MustGetString();
-							QString iso = QString::fromUtf8(sc.String);
-							sc.MustGetStringName(",");
-							sc.MustGetString();
-							QString label = QString::fromUtf8(sc.String);
-							result.push_back({iso, label});
+							sc.MustGetStringName("{");
+							while (!sc.CheckString("}"))
+							{
+								sc.MustGetString();
+								QString iso = QString::fromUtf8(sc.String);
+								sc.MustGetStringName(",");
+								sc.MustGetString();
+								QString label = QString::fromUtf8(sc.String);
+								result.push_back({iso, label});
+							}
+							break;
 						}
-						break;
 					}
 				}
+			}
+			catch (...)
+			{
+				result.clear();
 			}
 		}
 
@@ -214,33 +342,33 @@ const std::vector<LauncherLanguage>& getLauncherLanguages()
 
 		return std::vector<LauncherLanguage>{
 			{"auto", "Auto"},
-			{"enu", "English (US)"},
-			{"eng", "English (UK)"},
+			{"en-US", "English (US)"},
+			{"en-GB", "English (UK)"},
 			{"cs", "Cesky"},
 			{"da", "Dansk"},
 			{"de", "Deutsch"},
 			{"es", "Espanol"},
-			{"esm", "Espanol (Mexico)"},
+			{"es-MX", "Espanol (Mexico)"},
 			{"eo", "Esperanto"},
 			{"fi", "Suomi"},
 			{"fr", "Francais"},
 			{"hu", "Magyar"},
 			{"it", "Italiano"},
-			{"jp", "Japanese"},
+			{"ja", "Japanese"},
 			{"ko", "Korean"},
 			{"nl", "Nederlands"},
-			{"no", "Norsk"},
+			{"nb-NO", "Norsk"},
 			{"pl", "Polski"},
-			{"ptg", "Portugues (Portugal)"},
-			{"pt", "Portugues (Brasil)"},
+			{"pt", "Portugues (Portugal)"},
+			{"pt-BR", "Portugues (Brasil)"},
 			{"ro", "Romana"},
 			{"ru", "Russkiy"},
 			{"sr", "Srpski"},
 			{"sv", "Svenska"},
 			{"tr", "Turkce"},
 			{"uk", "Ukrainska"},
-			{"chs", "Chinese (Simplified)"},
-			{"cht", "Chinese (Traditional)"}
+			{"zh-Hans", "Chinese (Simplified)"},
+			{"zh-Hant", "Chinese (Traditional)"}
 		};
 	}();
 
@@ -249,12 +377,13 @@ const std::vector<LauncherLanguage>& getLauncherLanguages()
 
 QIcon makeLauncherIcon(const QString& iconKind, const QColor& color, int size)
 {
+	const int safeSize = std::max(1, size);
 	const qreal dpr = (qApp && qApp->devicePixelRatio() > 0.0) ? qApp->devicePixelRatio() : 1.0;
-	const int physSize = std::max(1, static_cast<int>(std::ceil(size * dpr)));
+	const int physSize = std::max(1, static_cast<int>(std::ceil(safeSize * dpr)));
 	const QString cacheKey = QString("uz_icon_%1_%2_%3_%4")
 		.arg(iconKind)
 		.arg(color.rgba(), 8, 16, QLatin1Char('0'))
-		.arg(size)
+		.arg(safeSize)
 		.arg(physSize);
 
 	QPixmap pm;
@@ -262,21 +391,21 @@ QIcon makeLauncherIcon(const QString& iconKind, const QColor& color, int size)
 		return QIcon(pm);
 
 	pm = QPixmap(physSize, physSize);
-	const qreal actualDpr = static_cast<qreal>(physSize) / static_cast<qreal>(size);
+	const qreal actualDpr = static_cast<qreal>(physSize) / static_cast<qreal>(safeSize);
 	pm.setDevicePixelRatio(actualDpr);
 	pm.fill(Qt::transparent);
 
 	QPainter p(&pm);
 	p.setRenderHint(QPainter::Antialiasing, true);
-	QPen pen(color, std::max(1.5, size / 10.0), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+	QPen pen(color, std::max(1.5, safeSize / 10.0), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
 	p.setPen(pen);
 	p.setBrush(Qt::NoBrush);
 
-	const qreal m = size * 0.18;
-	const qreal w = size - 2.0 * m;
-	const qreal h = size - 2.0 * m;
-	const qreal cx = size * 0.5;
-	const qreal cy = size * 0.5;
+	const qreal m = safeSize * 0.18;
+	const qreal w = safeSize - 2.0 * m;
+	const qreal h = safeSize - 2.0 * m;
+	const qreal cx = safeSize * 0.5;
+	const qreal cy = safeSize * 0.5;
 
 	if (iconKind == "up")
 	{
@@ -359,15 +488,16 @@ namespace
 
 QPixmap loadUZDoomLogoPixmap(int size)
 {
+	const int safeSize = std::max(1, size);
 	const qreal dpr = (qApp && qApp->devicePixelRatio() > 0.0) ? qApp->devicePixelRatio() : 1.0;
-	const int physSize = std::max(1, static_cast<int>(std::ceil(size * dpr)));
-	const QString cacheKey = QString("uz_logo_%1_%2").arg(size).arg(physSize);
+	const int physSize = std::max(1, static_cast<int>(std::ceil(safeSize * dpr)));
+	const QString cacheKey = QString("uz_logo_%1_%2").arg(safeSize).arg(physSize);
 
 	QPixmap cachedPm;
 	if (QPixmapCache::find(cacheKey, &cachedPm))
 		return cachedPm;
 
-	const qreal actualDpr = static_cast<qreal>(physSize) / static_cast<qreal>(size);
+	const qreal actualDpr = static_cast<qreal>(physSize) / static_cast<qreal>(safeSize);
 	QPixmap pm(physSize, physSize);
 	pm.setDevicePixelRatio(actualDpr);
 	pm.fill(Qt::transparent);
@@ -376,10 +506,10 @@ QPixmap loadUZDoomLogoPixmap(int size)
 	p.setRenderHint(QPainter::Antialiasing, true);
 	p.setPen(Qt::NoPen);
 	p.setBrush(QColor(0x23, 0x78, 0x87));
-	const qreal radius = size * 0.18;
-	p.drawRoundedRect(QRectF(0.0, 0.0, size, size), radius, radius);
+	const qreal radius = safeSize * 0.18;
+	p.drawRoundedRect(QRectF(0.0, 0.0, safeSize, safeSize), radius, radius);
 
-	const qreal scale = static_cast<qreal>(size) / 3000.0;
+	const qreal scale = static_cast<qreal>(safeSize) / 3000.0;
 	p.scale(scale, scale);
 
 	p.setBrush(Qt::white);
@@ -501,53 +631,24 @@ const std::unordered_map<std::string, WadInfo>& getWadDatabase()
 
 std::vector<CompatModeInfo> getCompatModes()
 {
+	auto makeMode = [](int id, const char* key, const char* fallback) -> CompatModeInfo
+	{
+		uint32_t cf1 = 0, cf2 = 0;
+		D_GetCompatModeFlags(id, cf1, cf2);
+		return {id, LStr(key, fallback), cf1, cf2};
+	};
+
 	return {
-		{0, LStr("OPTVAL_DEFAULT", "Default"), 0, 0},
-		{1, LStr("OPTVAL_DOOM", "Doom"),
-			COMPATF_SHORTTEX | COMPATF_STAIRINDEX | COMPATF_USEBLOCKING | COMPATF_NODOORLIGHT | COMPATF_SPRITESORT |
-			COMPATF_TRACE | COMPATF_MISSILECLIP | COMPATF_SOUNDTARGET | COMPATF_DEHHEALTH | COMPATF_CROSSDROPOFF |
-			COMPATF_LIGHT | COMPATF_MASKEDMIDTEX,
-			COMPATF2_FLOORMOVE | COMPATF2_EXPLODE1 | COMPATF2_RESERVEDLINEFLAG},
-		{2, LStr("OPTVAL_DOOMSTRICT", "Doom (strict)"),
-			COMPATF_SHORTTEX | COMPATF_STAIRINDEX | COMPATF_USEBLOCKING | COMPATF_NODOORLIGHT | COMPATF_SPRITESORT |
-			COMPATF_TRACE | COMPATF_MISSILECLIP | COMPATF_SOUNDTARGET | COMPATF_NO_PASSMOBJ | COMPATF_LIMITPAIN |
-			COMPATF_DEHHEALTH | COMPATF_INVISIBILITY | COMPATF_CROSSDROPOFF | COMPATF_VILEGHOSTS | COMPATF_HITSCAN |
-			COMPATF_WALLRUN | COMPATF_NOTOSSDROPS | COMPATF_LIGHT | COMPATF_MASKEDMIDTEX,
-			COMPATF2_BADANGLES | COMPATF2_FLOORMOVE | COMPATF2_POINTONLINE | COMPATF2_EXPLODE2 | COMPATF2_VOODOO_ZOMBIES |
-			COMPATF2_EMULATEMIKOPORTALS | COMPATF2_RESERVEDLINEFLAG},
-		{3, LStr("OPTVAL_BOOM", "Boom"),
-			COMPATF_TRACE | COMPATF_SOUNDTARGET | COMPATF_BOOMSCROLL | COMPATF_MISSILECLIP | COMPATF_MASKEDMIDTEX,
-			COMPATF2_EXPLODE1 | COMPATF2_RESERVEDLINEFLAG | COMPATF2_TRANSFERSECRET},
-		{6, LStr("OPTVAL_BOOMSTRICT", "Boom (strict)"),
-			COMPATF_TRACE | COMPATF_SOUNDTARGET | COMPATF_BOOMSCROLL | COMPATF_MISSILECLIP | COMPATF_NO_PASSMOBJ |
-			COMPATF_INVISIBILITY | COMPATF_HITSCAN | COMPATF_WALLRUN | COMPATF_NOTOSSDROPS | COMPATF_MASKEDMIDTEX,
-			COMPATF2_POINTONLINE | COMPATF2_EXPLODE2 | COMPATF2_EMULATEMIKOPORTALS | COMPATF2_RESERVEDLINEFLAG |
-			COMPATF2_TRANSFERSECRET},
-		{5, LStr("OPTVAL_MBF", "MBF"),
-			COMPATF_TRACE | COMPATF_SOUNDTARGET | COMPATF_BOOMSCROLL | COMPATF_MISSILECLIP | COMPATF_MUSHROOM |
-			COMPATF_MBFMONSTERMOVE | COMPATF_NOBLOCKFRIENDS | COMPATF_MASKEDMIDTEX,
-			COMPATF2_EXPLODE1 | COMPATF2_AVOID_HAZARDS | COMPATF2_STAYONLIFT | COMPATF2_RESERVEDLINEFLAG},
-		{7, LStr("OPTVAL_MBFSTRICT", "MBF (strict)"),
-			COMPATF_NOBLOCKFRIENDS | COMPATF_MBFMONSTERMOVE | COMPATF_INVISIBILITY |
-			COMPATF_NOTOSSDROPS | COMPATF_MUSHROOM | COMPATF_NO_PASSMOBJ | COMPATF_BOOMSCROLL | COMPATF_WALLRUN |
-			COMPATF_TRACE | COMPATF_HITSCAN | COMPATF_MISSILECLIP | COMPATF_MASKEDMIDTEX | COMPATF_SOUNDTARGET,
-			COMPATF2_POINTONLINE | COMPATF2_EXPLODE1 | COMPATF2_EXPLODE2 | COMPATF2_AVOID_HAZARDS | COMPATF2_STAYONLIFT |
-			COMPATF2_RESERVEDLINEFLAG | COMPATF2_TRANSFERSECRET},
-		{8, LStr("OPTVAL_MBF21", "MBF21"),
-			COMPATF_TRACE | COMPATF_SOUNDTARGET | COMPATF_BOOMSCROLL | COMPATF_MISSILECLIP | COMPATF_CROSSDROPOFF |
-			COMPATF_MUSHROOM | COMPATF_MBFMONSTERMOVE | COMPATF_NOBLOCKFRIENDS | COMPATF_MASKEDMIDTEX,
-			COMPATF2_EXPLODE1 | COMPATF2_AVOID_HAZARDS | COMPATF2_STAYONLIFT | COMPATF2_RESERVEDLINEFLAG |
-			COMPATF2_TRANSFERSECRET},
-		{9, LStr("OPTVAL_MBF21STRICT", "MBF21 (strict)"),
-			COMPATF_NOBLOCKFRIENDS | COMPATF_MBFMONSTERMOVE | COMPATF_INVISIBILITY |
-			COMPATF_NOTOSSDROPS | COMPATF_MUSHROOM | COMPATF_NO_PASSMOBJ | COMPATF_BOOMSCROLL | COMPATF_WALLRUN |
-			COMPATF_TRACE | COMPATF_HITSCAN | COMPATF_MISSILECLIP | COMPATF_CROSSDROPOFF | COMPATF_MASKEDMIDTEX | COMPATF_SOUNDTARGET,
-			COMPATF2_POINTONLINE | COMPATF2_EXPLODE1 | COMPATF2_EXPLODE2 | COMPATF2_AVOID_HAZARDS | COMPATF2_STAYONLIFT |
-			COMPATF2_RESERVEDLINEFLAG | COMPATF2_EMULATEMIKOPORTALS | COMPATF2_TRANSFERSECRET},
-		{4, LStr("OPTVAL_ZDOOM2063", "ZDoom 2.0.63"),
-			COMPATF_SOUNDTARGET | COMPATF_LIGHT,
-			COMPATF2_MULTIEXIT | COMPATF2_TELEPORT | COMPATF2_PUSHWINDOW | COMPATF2_CHECKSWITCHRANGE |
-			COMPATF2_RESERVEDLINEFLAG | COMPATF2_TRANSFERSECRET},
+		makeMode(0, "OPTVAL_DEFAULT", "Default"),
+		makeMode(1, "OPTVAL_DOOM", "Doom"),
+		makeMode(2, "OPTVAL_DOOMSTRICT", "Doom (strict)"),
+		makeMode(3, "OPTVAL_BOOM", "Boom"),
+		makeMode(6, "OPTVAL_BOOMSTRICT", "Boom (strict)"),
+		makeMode(5, "OPTVAL_MBF", "MBF"),
+		makeMode(7, "OPTVAL_MBFSTRICT", "MBF (strict)"),
+		makeMode(8, "OPTVAL_MBF21", "MBF21"),
+		makeMode(9, "OPTVAL_MBF21STRICT", "MBF21 (strict)"),
+		makeMode(4, "OPTVAL_ZDOOM2063", "ZDoom 2.0.63"),
 	};
 }
 
@@ -725,5 +826,13 @@ std::vector<FlagInfo> getCompatFlagsList()
 		{LStr("CMPTMNU_EMULATEMIKOPORTALS", "Emulate Mikoportals"), "Emulate Z underflow below -32768 map units for Mikoportal setups.", 1, COMPATF2_EMULATEMIKOPORTALS, 0, false},
 		{LStr("CMPTMNU_TRANSFERSECRET", "BOOM's floor changing special transfers secret."), "Allow BOOM floor-changing specials to transfer sector secret flags.", 1, COMPATF2_TRANSFERSECRET, 0, false},
 		{LStr("CMPTMNU_RESERVEDLINEFLAG", "Disable reserved linedef flags"), "Disable certain modern linedef flag features that may clash with older Doom maps.", 1, COMPATF2_RESERVEDLINEFLAG, 0, false},
+		{LStr("CMPTMNU_NOSOULCEILBOUNCE", "Lost Souls don't bounce off ceilings"), "Prevent charging Lost Souls from bouncing off ceilings.", 1, COMPATF2_NOSOULCEILBOUNCE, 0, false},
+		{LStr("CMPTMNU_HITSCANSWITCHES", "Only hitscans can trigger shootable switches"), "Prevent projectiles from activating shootable switches (hitscans only).", 1, COMPATF2_HITSCANSWITCHES, 0, false},
+		{LStr("CMPTMNU_MONSTERPROJLINES", "Monster projectiles trigger walkover lines"), "Allow Doom II monster projectiles to trigger walkover linedef specials.", 1, COMPATF2_MONSTERPROJLINES, 0, false},
+		{LStr("CMPTMNU_INFINITEMELEE", "Melee attacks have infinite vertical range"), "Disable vertical Z-range checks for melee attacks.", 1, COMPATF2_INFINITEMELEE, 0, false},
+		{LStr("CMPTMNU_BOOMUSEBLOCKING", "Special lines block <use> unless PassUse is set"), "All special lines block <use> activation unless the Boom PassUse flag is set.", 1, COMPATF2_BOOMUSEBLOCKING, 0, false},
+		{LStr("CMPTMNU_BOOMSCROLLSTRICT", "Use strict Boom scroller physics"), "Use strict Boom scroller physics (including additive scrolling for players and voodoo dolls).", 1, COMPATF2_BOOMSCROLLSTRICT, 0, false},
+		{LStr("CMPTMNU_NOCOUNTLOST", "Lost Souls don't count toward kill total"), "Prevent Lost Souls from counting toward a map's total monster count.", 1, COMPATF2_NOCOUNTLOST, 0, false},
+		{LStr("CMPTMNU_GAPSQUEEZE", "Emulate vanilla/Boom gap squeeze wall sliding"), "Emulate vanilla/Boom angled-wall slide projection (gap squeeze).", 1, COMPATF2_GAPSQUEEZE, 0, false},
 	};
 }

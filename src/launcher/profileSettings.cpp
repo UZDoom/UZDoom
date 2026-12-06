@@ -21,7 +21,6 @@
 
 #include "doomdef.h"
 #include "findfile.h"
-#include "gstrings.h"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -41,12 +40,12 @@
 #include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
-#include <QHeaderView>
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QMetaObject>
 #include <QMimeData>
 #include <QPalette>
 #include <QPlainTextEdit>
@@ -81,99 +80,10 @@ namespace
 		return w;
 	}
 
-	QString normModKey(const QString& path)
-	{
-		const QString clean = QDir::cleanPath(path).replace('\\', '/');
-#ifdef Q_OS_WIN
-		return clean.toLower();
-#else
-		return clean;
-#endif
-	}
-
-	QString expandProfilePathTokens(const QString& raw, const QString& baseDir)
-	{
-		QString norm = QDir::cleanPath(raw.trimmed()).replace('\\', '/');
-		if (norm.isEmpty())
-			return {};
-
-		auto tryExpand = [&](const QString& token, const std::string& base) -> bool
-		{
-			if (base.empty())
-				return false;
-			if (norm.compare(token, Qt::CaseInsensitive) == 0)
-			{
-				norm = QDir::cleanPath(QString::fromStdString(base)).replace('\\', '/');
-				return true;
-			}
-			if (norm.startsWith(token + QLatin1Char('/'), Qt::CaseInsensitive))
-			{
-				const QString baseNorm = QDir::cleanPath(QString::fromStdString(base)).replace('\\', '/');
-				norm = QDir::cleanPath(QDir(baseNorm).filePath(norm.mid(token.size() + 1))).replace('\\', '/');
-				return true;
-			}
-			return false;
-		};
-
-		if (!tryExpand(QStringLiteral("${LAUNCHER_DIR}"), LauncherConst::ROOT_DIR)
-			&& !tryExpand(QStringLiteral("${EXEC_DIR}"), LauncherConst::EXEC_DIR)
-			&& !QFileInfo(norm).isAbsolute() && !baseDir.isEmpty())
-		{
-			norm = QDir::cleanPath(QDir(baseDir).filePath(norm)).replace('\\', '/');
-		}
-		return norm;
-	}
-
-	void ensureWritableForRemoval(const QString& path)
-	{
-		if (QFileInfo::exists(path))
-			QFile::setPermissions(path, QFile::permissions(path) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
-	}
-
-	bool safeReplaceFile(const QString& srcPath, const QString& destPath)
-	{
-		const QString tmpPath = destPath + QStringLiteral(".uztmp");
-		const QString bakPath = destPath + QStringLiteral(".uzbak");
-		ensureWritableForRemoval(tmpPath);
-		ensureWritableForRemoval(bakPath);
-		QFile::remove(tmpPath);
-		QFile::remove(bakPath);
-
-		if (!QFile::copy(srcPath, tmpPath))
-			return false;
-
-		const bool hadExisting = QFileInfo::exists(destPath);
-		if (hadExisting)
-		{
-			ensureWritableForRemoval(destPath);
-			if (!QFile::rename(destPath, bakPath))
-			{
-				ensureWritableForRemoval(tmpPath);
-				QFile::remove(tmpPath);
-				return false;
-			}
-		}
-		if (!QFile::rename(tmpPath, destPath))
-		{
-			ensureWritableForRemoval(tmpPath);
-			QFile::remove(tmpPath);
-			if (hadExisting)
-				QFile::rename(bakPath, destPath);
-			return false;
-		}
-		if (hadExisting)
-		{
-			ensureWritableForRemoval(bakPath);
-			QFile::remove(bakPath);
-		}
-		return true;
-	}
-
 	QString quoteAdditionalArg(const QString& arg)
 	{
 		if (!arg.isEmpty() && !arg.contains(' ') && !arg.contains('\t') && !arg.contains('"'))
 			return arg;
-		// QProcess::splitCommand() treats backslashes literally and uses """ for a literal quote.
 		QString escaped = arg;
 		escaped.replace('"', QStringLiteral("\"\"\""));
 		return '"' + escaped + '"';
@@ -185,7 +95,7 @@ namespace
 		if (!fi.exists() || !fi.isFile())
 			return false;
 		static const QSet<QString> exts = {
-			"wad", "iwad", "pwad", "pk3", "ipk3", "pk7", "ipk7", "deh", "bex", "zip", "7z"
+			"wad", "pwad", "pk3", "ipk3", "pk7", "ipk7", "deh", "bex", "zip", "7z"
 		};
 		return exts.contains(fi.suffix().toLower());
 	}
@@ -213,17 +123,17 @@ namespace
 		return QStringLiteral("-file");
 	}
 
-	bool endsWithFileTakingSwitch(const QString& text)
+	QString trailingFileTakingSwitch(const QString& text)
 	{
 		const QStringList tokens = QProcess::splitCommand(text.trimmed());
 		if (tokens.isEmpty())
-			return false;
+			return {};
 		const QString last = tokens.last().toLower();
 		static const QSet<QString> switches = {
 			"-file", "-deh", "-bex", "-iwad", "-config", "-loadgame",
 			"-playdemo", "-record", "-exec", "+exec", "-savedir", "-shotdir"
 		};
-		return switches.contains(last);
+		return switches.contains(last) ? last : QString();
 	}
 
 	enum class LogLineSeverity
@@ -355,14 +265,20 @@ ProfileSettingsDialog::ProfileSettingsDialog(
 	tabs->addTab(buildGeneralTab(), LStr("PICKER_GENERAL", "General"));
 	tabs->addTab(buildLaunchTab(), LStr("LAUNCHER_TAB_LAUNCH", "Launch"));
 	tabs->addTab(buildFilesTab(), LStr("LAUNCHER_TAB_FILES", "Files"));
-	tabs->addTab(buildOutputTab(), LStr("LAUNCHER_TAB_OUTPUT", "Output"));
+	tabs->addTab(buildOutputTab(), LStr("LAUNCHER_TAB_ENGINE", "Engine"));
 	tabs->addTab(buildAdvancedTab(), LStr("LAUNCHER_TAB_ADVANCED", "Advanced"));
 	tabs->addTab(buildLogsTab(), LStr("LAUNCHER_TAB_LOGS", "Logs"));
 	connect(tabs, &QTabWidget::currentChanged, this, [this](int index)
 	{
-		updateCommandPreview();
+		if (loading)
+			return;
+		if (index == 4)
+			updateCommandPreview();
 		if (index == tabs->count() - 1)
+		{
 			refreshLogView();
+			logsLoaded = true;
+		}
 	});
 	mainLayout->addWidget(tabs, 1);
 
@@ -380,15 +296,20 @@ ProfileSettingsDialog::ProfileSettingsDialog(
 	connect(btnDelete, &QPushButton::clicked, this, &ProfileSettingsDialog::onDeleteProfile);
 	bottomBar->addWidget(btnDelete);
 
+	const bool isSavedProfile = !profile.filePath.empty();
+	btnClone->setEnabled(isSavedProfile);
+	btnExport->setEnabled(isSavedProfile);
+	btnDelete->setEnabled(isSavedProfile);
+
 	bottomBar->addStretch();
 
 	QPushButton* btnCancel = new QPushButton(LStr("OPTVAL_CANCEL", "Cancel"), this);
 	connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
 	bottomBar->addWidget(btnCancel);
 
-	QPushButton* btnSave = new QPushButton(LStr("LAUNCHER_SAVE_RETURN", "Save and Return"), this);
+	QPushButton* btnSave = new QPushButton(LStr("LAUNCHER_SAVE", "Save"), this);
 	btnSave->setDefault(true);
-	btnSave->setMinimumWidth(140);
+	btnSave->setMinimumWidth(110);
 	connect(btnSave, &QPushButton::clicked, this, &ProfileSettingsDialog::onSaveAndReturn);
 	bottomBar->addWidget(btnSave);
 
@@ -434,7 +355,7 @@ QWidget* ProfileSettingsDialog::buildGeneralTab()
 	rightForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 	comboType = new QComboBox(tab);
 	comboType->addItem("IWAD", true);
-	comboType->addItem("(P)WAD", false);
+	comboType->addItem("PWAD", false);
 	connect(comboType, QOverload<int>::of(&QComboBox::currentIndexChanged), this, &ProfileSettingsDialog::onTypeChanged);
 
 	comboQuickIwad = new QComboBox(tab);
@@ -469,6 +390,8 @@ QWidget* ProfileSettingsDialog::buildGeneralTab()
 	});
 	connect(editIwadPath, &QLineEdit::textChanged, this, [this](const QString& text)
 	{
+		if (loading)
+			return;
 		syncQuickIwadFromPath(text);
 		updateCommandPreview();
 	});
@@ -479,16 +402,16 @@ QWidget* ProfileSettingsDialog::buildGeneralTab()
 	{
 		const QString filter = QString("%1 (*.wad *.pwad *.pk3 *.pk7 *.deh *.bex);;%2 (*.*)")
 			.arg(LStr("LAUNCHER_FILTER_DOOM_FILES", "Doom Files"), LStr("FILEPICKER_ANY", "All Files"));
-		const QString p = browsePath(LStr("LAUNCHER_SELECT_PWAD_TITLE", "Select (P)WAD"), filter, editPwadPath->text());
+		const QString p = browsePath(LStr("LAUNCHER_SELECT_PWAD_TITLE", "Select PWAD"), filter, editPwadPath->text());
 		if (!p.isEmpty())
 			editPwadPath->setText(p);
 	});
 	pwadRowWidget = createPathBrowseRow(editPwadPath, btnPwad, tab);
 
 	rightForm->addRow(LStr("LAUNCHER_TYPE", "Type:"), comboType);
-	rightForm->addRow(LStr("LAUNCHER_SELECT_IWAD", "Select IWAD:"), comboQuickIwad);
+	rightForm->addRow(LStr("LAUNCHER_DETECTED_IWAD", "Detected IWAD:"), comboQuickIwad);
 	rightForm->addRow(LStr("LAUNCHER_ASSOC_IWAD", "IWAD Path:"), createPathBrowseRow(editIwadPath, btnIwad, tab));
-	rightForm->addRow(LStr("LAUNCHER_ASSOC_PWAD", "Associated (P)WAD:"), pwadRowWidget);
+	rightForm->addRow(LStr("LAUNCHER_ASSOC_PWAD", "PWAD Path:"), pwadRowWidget);
 
 	topSplit->addLayout(leftForm, 1);
 	topSplit->addSpacing(16);
@@ -547,15 +470,10 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 			QString displayed = p;
 			if (!resolvedSaveDir.isEmpty())
 			{
-				const QString cleanDir = QDir::cleanPath(QFileInfo(resolvedSaveDir).absoluteFilePath()).replace('\\', '/');
-				const QString cleanFile = QDir::cleanPath(QFileInfo(p).absoluteFilePath()).replace('\\', '/');
+				const QString cleanDir = normalizeSlashPath(QFileInfo(resolvedSaveDir).absoluteFilePath());
+				const QString cleanFile = normalizeSlashPath(QFileInfo(p).absoluteFilePath());
 				const QString prefix = cleanDir.endsWith('/') ? cleanDir : (cleanDir + '/');
-#ifdef _WIN32
-				constexpr Qt::CaseSensitivity cs = Qt::CaseInsensitive;
-#else
-				constexpr Qt::CaseSensitivity cs = Qt::CaseSensitive;
-#endif
-				if (cleanFile.startsWith(prefix, cs))
+				if (cleanFile.startsWith(prefix, launcherPathCaseSensitivity()))
 					displayed = QDir(cleanDir).relativeFilePath(cleanFile).replace('\\', '/');
 			}
 			editSavegame->setText(displayed);
@@ -581,7 +499,7 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 
 	chkRecordDemo = new QCheckBox(LStr("LAUNCHER_RECORD_DEMO", "Record Demo:"), grpMode);
 	editRecordDemo = new QLineEdit(grpMode);
-	editRecordDemo->setPlaceholderText(LStr("LAUNCHER_RECORD_DEMO_PLACEHOLDER", "exampleDemoName"));
+	editRecordDemo->setPlaceholderText(LStr("LAUNCHER_RECORD_DEMO_PLACEHOLDER", "demo1"));
 	connect(chkRecordDemo, &QCheckBox::toggled, editRecordDemo, &QWidget::setEnabled);
 
 	saveRowWidget = createPathBrowseRow(editSavegame, btnSave, grpMode);
@@ -605,7 +523,7 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 	QHBoxLayout* skillRow = new QHBoxLayout();
 	skillRow->addWidget(new QLabel(LStr("LAUNCHER_SKILL", "Skill:"), grpDiff));
 	comboSkill = new QComboBox(grpDiff);
-	comboSkill->addItem(LStr("LAUNCHER_SKILL_DISABLED", "Ignore"), 0);
+	comboSkill->addItem(LStr("OPTVAL_DEFAULT", "Default"), 0);
 	comboSkill->addItem("1 - " + LStr("SKILL_BABY", "I'm too young to die"), 1);
 	comboSkill->addItem("2 - " + LStr("SKILL_EASY", "Hey, not too rough"), 2);
 	comboSkill->addItem("3 - " + LStr("SKILL_NORMAL", "Hurt me plenty"), 3);
@@ -624,27 +542,27 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 
 	connect(chkFast, &QCheckBox::toggled, this, [this](bool on)
 	{
-		if (on) dmflags |= DF_FAST_MONSTERS; else dmflags &= ~DF_FAST_MONSTERS;
+		if (on) flagValues.dmflags |= DF_FAST_MONSTERS; else flagValues.dmflags &= ~DF_FAST_MONSTERS;
 		updateFlagSummary();
 	});
 	connect(chkRespawn, &QCheckBox::toggled, this, [this](bool on)
 	{
-		if (on) dmflags |= DF_MONSTERS_RESPAWN; else dmflags &= ~DF_MONSTERS_RESPAWN;
+		if (on) flagValues.dmflags |= DF_MONSTERS_RESPAWN; else flagValues.dmflags &= ~DF_MONSTERS_RESPAWN;
 		updateFlagSummary();
 	});
 	connect(chkNoMonsters, &QCheckBox::toggled, this, [this](bool on)
 	{
-		if (on) dmflags |= DF_NO_MONSTERS; else dmflags &= ~DF_NO_MONSTERS;
+		if (on) flagValues.dmflags |= DF_NO_MONSTERS; else flagValues.dmflags &= ~DF_NO_MONSTERS;
 		updateFlagSummary();
 	});
 	connect(chkMultiItems, &QCheckBox::toggled, this, [this](bool on)
 	{
-		if (on) dmflags2 |= DF2_ALWAYS_SPAWN_MULTI; else dmflags2 &= ~DF2_ALWAYS_SPAWN_MULTI;
+		if (on) flagValues.dmflags2 |= DF2_ALWAYS_SPAWN_MULTI; else flagValues.dmflags2 &= ~DF2_ALWAYS_SPAWN_MULTI;
 		updateFlagSummary();
 	});
 	connect(chkPistolStart, &QCheckBox::toggled, this, [this](bool on)
 	{
-		if (on) dmflags3 |= DF3_PISTOL_START; else dmflags3 &= ~DF3_PISTOL_START;
+		if (on) flagValues.dmflags3 |= DF3_PISTOL_START; else flagValues.dmflags3 &= ~DF3_PISTOL_START;
 		updateFlagSummary();
 	});
 
@@ -675,7 +593,7 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 
 	QVBoxLayout* rightCol = new QVBoxLayout();
 
-	QGroupBox* grpRemote = new QGroupBox(LStr("LAUNCHER_REMOTE_MP", "Remote Multiplayer"), tab);
+	QGroupBox* grpRemote = new QGroupBox(LStr("LAUNCHER_JOIN_MP", "Join Multiplayer"), tab);
 	grpRemote->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 	QFormLayout* remoteForm = new QFormLayout(grpRemote);
 	remoteForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
@@ -705,7 +623,8 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 
 	comboTicRate = new QComboBox(grpHost);
 	comboTicRate->addItems({"35 Hz", "17.5 Hz", "11.6 Hz"});
-	chkExtraTic = new QCheckBox(LStr("PICKER_NETBACKUP", "ExtraTic"), grpHost);
+	chkExtraTic = new QCheckBox(LStr("LAUNCHER_EXTRA_TIC", "Extra Tic"), grpHost);
+	chkExtraTic->setToolTip(LStr("LAUNCHER_EXTRA_TIC_TIP", "Send an extra tic with each network packet to reduce lag spikes (-extratic)."));
 
 	comboGamemode = new QComboBox(grpHost);
 	comboGamemode->addItem(LStr("OPTVAL_NONE", "None"));
@@ -768,8 +687,8 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 		CompatModeInfo info;
 		if (findCompatModeById(id, info))
 		{
-			compatflags = info.compatflags;
-			compatflags2 = info.compatflags2;
+			flagValues.compatflags = info.compatflags;
+			flagValues.compatflags2 = info.compatflags2;
 			syncCompatModeFromFlags();
 			updateFlagSummary();
 		}
@@ -1056,13 +975,16 @@ QWidget* ProfileSettingsDialog::buildAdvancedTab()
 		if (picked.isEmpty())
 			return;
 		QString current = editAppendArgs->toPlainText();
-		const bool hasPrecedingSwitch = endsWithFileTakingSwitch(current);
+		const QString trailingSwitch = trailingFileTakingSwitch(current);
 		QStringList tokens;
 		for (int i = 0; i < picked.size(); ++i)
 		{
 			const QString& p = picked[i];
-			if (!hasPrecedingSwitch)
-				tokens << switchForAdditionalFile(p);
+			const QString desiredSwitch = switchForAdditionalFile(p);
+			const bool canReuseTrailing = (i == 0 && !trailingSwitch.isEmpty())
+				|| (trailingSwitch == QStringLiteral("-file") && desiredSwitch == QStringLiteral("-file"));
+			if (!canReuseTrailing)
+				tokens << desiredSwitch;
 			tokens << quoteAdditionalArg(p);
 		}
 		if (!current.trimmed().isEmpty() && !current.endsWith(' ') && !current.endsWith('\n'))
@@ -1076,7 +998,11 @@ QWidget* ProfileSettingsDialog::buildAdvancedTab()
 	editAppendArgs = new QPlainTextEdit(tab);
 	editAppendArgs->setFixedHeight(100);
 	editAppendArgs->setPlaceholderText(LStr("LAUNCHER_APPEND_ARGS_PLACEHOLDER", "Parameters appended after profile options..."));
-	connect(editAppendArgs, &QPlainTextEdit::textChanged, this, &ProfileSettingsDialog::updateCommandPreview);
+	connect(editAppendArgs, &QPlainTextEdit::textChanged, this, [this]()
+	{
+		if (!loading)
+			updateCommandPreview();
+	});
 	vbox->addWidget(editAppendArgs);
 
 	vbox->addSpacing(8);
@@ -1090,9 +1016,21 @@ QWidget* ProfileSettingsDialog::buildAdvancedTab()
 	comboPreviewMode->addItem(LStr("PICKER_PLAY", "Play Game"), static_cast<int>(LaunchTargetMode::Single));
 	comboPreviewMode->addItem(LStr("PICKER_PLAYHOST", "Host Game"), static_cast<int>(LaunchTargetMode::Host));
 	comboPreviewMode->addItem(LStr("PICKER_PLAYJOIN", "Join Game"), static_cast<int>(LaunchTargetMode::Join));
-	connect(comboPreviewMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int) { updateCommandPreview(); });
+	connect(comboPreviewMode, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int)
+	{
+		if (!loading)
+			updateCommandPreview();
+	});
 	cmdTopRow->addWidget(comboPreviewMode);
 	cmdTopRow->addStretch();
+
+	copyCmdTimer = new QTimer(this);
+	copyCmdTimer->setSingleShot(true);
+	connect(copyCmdTimer, &QTimer::timeout, this, [this]()
+	{
+		if (btnCopyCommand)
+			btnCopyCommand->setText(LStr("ACTION_COPYTOCLIPBOARD", "Copy to Clipboard"));
+	});
 
 	btnCopyCommand = new QPushButton(LStr("ACTION_COPYTOCLIPBOARD", "Copy to Clipboard"), grpCmd);
 	connect(btnCopyCommand, &QPushButton::clicked, this, [this]()
@@ -1101,11 +1039,7 @@ QWidget* ProfileSettingsDialog::buildAdvancedTab()
 		if (QClipboard* cb = QApplication::clipboard())
 			cb->setText(editCommandPreview->toPlainText());
 		btnCopyCommand->setText(LStr("LAUNCHER_COPIED", "Copied!"));
-		QTimer::singleShot(1400, btnCopyCommand, [this]()
-		{
-			if (btnCopyCommand)
-				btnCopyCommand->setText(LStr("ACTION_COPYTOCLIPBOARD", "Copy to Clipboard"));
-		});
+		copyCmdTimer->start(1400);
 	});
 	cmdTopRow->addWidget(btnCopyCommand);
 	cmdLayout->addLayout(cmdTopRow);
@@ -1161,17 +1095,21 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 	connect(btnRefreshLog, &QPushButton::clicked, this, &ProfileSettingsDialog::refreshLogView);
 	btnRow->addWidget(btnRefreshLog);
 
+	copyLogTimer = new QTimer(this);
+	copyLogTimer->setSingleShot(true);
+	connect(copyLogTimer, &QTimer::timeout, this, [this]()
+	{
+		if (btnCopyLog)
+			btnCopyLog->setText(LStr("ACTION_COPYTOCLIPBOARD", "Copy to Clipboard"));
+	});
+
 	btnCopyLog = new QPushButton(LStr("ACTION_COPYTOCLIPBOARD", "Copy to Clipboard"), tab);
 	connect(btnCopyLog, &QPushButton::clicked, this, [this]()
 	{
 		if (QClipboard* cb = QApplication::clipboard())
 			cb->setText(editLogView->toPlainText());
 		btnCopyLog->setText(LStr("LAUNCHER_COPIED", "Copied!"));
-		QTimer::singleShot(1400, btnCopyLog, [this]()
-		{
-			if (btnCopyLog)
-				btnCopyLog->setText(LStr("ACTION_COPYTOCLIPBOARD", "Copy to Clipboard"));
-		});
+		copyLogTimer->start(1400);
 	});
 	btnRow->addWidget(btnCopyLog);
 
@@ -1256,7 +1194,7 @@ void ProfileSettingsDialog::populateQuickIwadCombo()
 		const QString trimmed = path.trimmed();
 		if (trimmed.isEmpty())
 			return;
-		const QString key = normModKey(trimmed);
+		const QString key = normalizePathKey(trimmed);
 		if (seenPaths.contains(key))
 			return;
 		seenPaths.insert(key);
@@ -1301,7 +1239,7 @@ void ProfileSettingsDialog::syncQuickIwadFromPath(const QString& path)
 
 	const QSignalBlocker blocker(comboQuickIwad);
 	const QString trimmed = path.trimmed();
-	const QString targetKey = trimmed.isEmpty() ? QString() : normModKey(trimmed);
+	const QString targetKey = trimmed.isEmpty() ? QString() : normalizePathKey(trimmed);
 	const int customIdx = comboQuickIwad->findData(QStringLiteral("__custom__"));
 
 	if (!targetKey.isEmpty())
@@ -1311,7 +1249,7 @@ void ProfileSettingsDialog::syncQuickIwadFromPath(const QString& path)
 			const QString itemPath = comboQuickIwad->itemData(i).toString();
 			if (itemPath == QStringLiteral("__custom__") || itemPath == QStringLiteral("__browse__"))
 				continue;
-			if (normModKey(itemPath) == targetKey)
+			if (normalizePathKey(itemPath) == targetKey)
 			{
 				comboQuickIwad->setCurrentIndex(i);
 				if (customIdx >= 0)
@@ -1422,7 +1360,7 @@ void ProfileSettingsDialog::refreshLogView()
 
 				comboLogFiles->addItem(label, absPath);
 				comboLogFiles->setItemData(i, QDir::toNativeSeparators(absPath), Qt::ToolTipRole);
-				if (!prevSelected.isEmpty() && absPath.compare(prevSelected, Qt::CaseInsensitive) == 0)
+				if (!prevSelected.isEmpty() && absPath.compare(prevSelected, launcherPathCaseSensitivity()) == 0)
 					restoreIdx = i;
 			}
 			comboLogFiles->setCurrentIndex(restoreIdx);
@@ -1457,6 +1395,8 @@ void ProfileSettingsDialog::loadSelectedLogFile()
 	if (logPath.isEmpty() || !fi.exists() || !fi.isFile())
 	{
 		fullLogText.clear();
+		fullLogLines.clear();
+		fullLogSeverities.clear();
 		editLogView->setPlaceholderText(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."));
 		editLogView->clear();
 		updateProblemsBadge(0, 0);
@@ -1471,6 +1411,8 @@ void ProfileSettingsDialog::loadSelectedLogFile()
 	if (!f.open(QIODevice::ReadOnly))
 	{
 		fullLogText.clear();
+		fullLogLines.clear();
+		fullLogSeverities.clear();
 		editLogView->setPlainText(LStr("LAUNCHER_LOG_READ_ERR", "Unable to read selected log file."));
 		updateProblemsBadge(0, 0);
 		if (chkLogProblemsOnly) chkLogProblemsOnly->setEnabled(false);
@@ -1483,22 +1425,34 @@ void ProfileSettingsDialog::loadSelectedLogFile()
 	constexpr qint64 kMaxPreviewBytes = 512 * 1024;
 	const qint64 totalSize = f.size();
 	QString prefixNotice;
+	QByteArray raw;
 	if (totalSize > kMaxPreviewBytes)
 	{
 		f.seek(totalSize - kMaxPreviewBytes);
+		raw = f.readAll();
+		const int nlPos = raw.indexOf('\n');
+		if (nlPos >= 0 && nlPos + 1 < raw.size())
+			raw = raw.mid(nlPos + 1);
 		prefixNotice = LStr("LAUNCHER_LOG_TRUNCATED_NOTICE", "[Showing last %1 KB of %2 KB — click 'Open Log File' to view full log]\n\n")
 			.arg(kMaxPreviewBytes / 1024)
 			.arg((totalSize + 1023) / 1024);
 	}
+	else
+	{
+		raw = f.readAll();
+	}
 
-	const QByteArray raw = f.readAll();
 	fullLogText = prefixNotice + QString::fromUtf8(raw);
+	fullLogLines = fullLogText.split('\n');
+	fullLogSeverities.clear();
+	fullLogSeverities.reserve(static_cast<size_t>(fullLogLines.size()));
 
 	int errorCount = 0;
 	int warningCount = 0;
-	for (const QString& line : fullLogText.split('\n'))
+	for (const QString& line : fullLogLines)
 	{
 		const LogLineSeverity sev = classifyLogLine(line);
+		fullLogSeverities.push_back(static_cast<int>(sev));
 		if (sev == LogLineSeverity::Error)
 			++errorCount;
 		else if (sev == LogLineSeverity::Warning)
@@ -1520,32 +1474,41 @@ void ProfileSettingsDialog::applyLogFilter()
 	if (!editLogView)
 		return;
 
+	if (fullLogText.trimmed().isEmpty())
+	{
+		editLogView->setPlaceholderText(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."));
+		editLogView->clear();
+		if (btnCopyLog)
+			btnCopyLog->setEnabled(false);
+		return;
+	}
+
 	const QString needle = editLogFilter ? editLogFilter->text().trimmed() : QString();
 	const bool problemsOnly = chkLogProblemsOnly && chkLogProblemsOnly->isChecked();
 	if (needle.isEmpty() && !problemsOnly)
 	{
-		editLogView->setPlaceholderText(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."));
 		editLogView->setPlainText(fullLogText);
 		if (btnCopyLog)
-			btnCopyLog->setEnabled(!fullLogText.trimmed().isEmpty());
+			btnCopyLog->setEnabled(true);
 		return;
 	}
 
-	const QStringList lines = fullLogText.split('\n');
 	QStringList matched;
-	for (const QString& line : lines)
+	for (int i = 0; i < fullLogLines.size(); ++i)
 	{
 		if (problemsOnly)
 		{
-			const LogLineSeverity sev = classifyLogLine(line);
+			const LogLineSeverity sev = (static_cast<size_t>(i) < fullLogSeverities.size())
+				? static_cast<LogLineSeverity>(fullLogSeverities[static_cast<size_t>(i)])
+				: LogLineSeverity::Normal;
 			if (sev != LogLineSeverity::Error && sev != LogLineSeverity::Warning)
 				continue;
 		}
-		if (!needle.isEmpty() && !line.contains(needle, Qt::CaseInsensitive))
+		if (!needle.isEmpty() && !fullLogLines[i].contains(needle, Qt::CaseInsensitive))
 			continue;
-		matched << line;
+		matched << fullLogLines[i];
 	}
-	if (matched.isEmpty() && !fullLogText.trimmed().isEmpty())
+	if (matched.isEmpty())
 	{
 		editLogView->setPlaceholderText(problemsOnly && needle.isEmpty()
 			? LStr("LAUNCHER_LOG_NO_PROBLEMS", "No errors or warnings found in this launch log.")
@@ -1563,6 +1526,8 @@ void ProfileSettingsDialog::applyLogFilter()
 
 void ProfileSettingsDialog::loadFromProfile()
 {
+	loading = true;
+
 	editTitle->setText(qStr(profile.title));
 	editAuthor->setText(qStr(profile.author));
 	editReleaseDate->setText(qStr(profile.releaseDate));
@@ -1586,7 +1551,6 @@ void ProfileSettingsDialog::loadFromProfile()
 	editDemoPlay->setText(qStr(profile.selectedLaunchDemoPlayback));
 	chkRecordDemo->setChecked(profile.recordDemo);
 	editRecordDemo->setText(qStr(profile.selectedLaunchDemoRecord));
-	editRecordDemo->setEnabled(profile.recordDemo);
 	onLaunchModeChanged();
 
 	comboSkill->setCurrentIndex(std::clamp(profile.difficulty, 0, comboSkill->count() - 1));
@@ -1594,8 +1558,16 @@ void ProfileSettingsDialog::loadFromProfile()
 	editPlayerName->setText(qStr(profile.playerName));
 	editPlayerClass->setText(qStr(profile.playerClass));
 	comboPlayerGender->setCurrentIndex(std::clamp(profile.playerGender, 0, 3));
-	const int langIdx = comboWadLang->findData(qStr(profile.wadLanguage));
-	comboWadLang->setCurrentIndex(langIdx >= 0 ? langIdx : 0);
+	{
+		const QString wadLang = qStr(profile.wadLanguage);
+		int langIdx = comboWadLang->findData(wadLang);
+		if (langIdx < 0 && !wadLang.isEmpty())
+		{
+			comboWadLang->addItem(wadLang, wadLang);
+			langIdx = comboWadLang->count() - 1;
+		}
+		comboWadLang->setCurrentIndex(langIdx >= 0 ? langIdx : 0);
+	}
 
 	editRemoteAddr->setText(qStr(profile.remoteAddress));
 	spinRemotePort->setValue(std::clamp(profile.remotePort, 0, 65535));
@@ -1605,31 +1577,39 @@ void ProfileSettingsDialog::loadFromProfile()
 	spinMaxPlayers->setValue(std::clamp(profile.maxPlayers, 1, 64));
 	comboTicRate->setCurrentIndex(std::clamp(profile.hostTicRate, 0, 2));
 	chkExtraTic->setChecked(profile.hostExtraTic);
-	const int gm = (profile.hostGamemode == 4) ? 2 : std::clamp(profile.hostGamemode, 0, 3);
-	const bool altDm = profile.hostAltDeathmatch || (profile.hostGamemode == 4);
+	const int gm = std::clamp(profile.hostGamemode, 0, 3);
 	comboGamemode->setCurrentIndex(gm);
 	chkHostAltDM->setEnabled(gm == 2 || gm == 3);
-	chkHostAltDM->setChecked((gm == 2 || gm == 3) && altDm);
+	chkHostAltDM->setChecked((gm == 2 || gm == 3) && profile.hostAltDeathmatch);
 	spinHostTeam->setValue(std::clamp(profile.hostTeam, 0, 255));
 	spinHostTeam->setEnabled(gm == 3);
 
-	const int clIdx = comboEngineComplevel->findData(qStr(profile.complevel));
-	comboEngineComplevel->setCurrentIndex(clIdx >= 0 ? clIdx : 0);
+	{
+		const QString clVal = qStr(profile.complevel);
+		int clIdx = comboEngineComplevel->findData(clVal);
+		if (clIdx < 0 && !clVal.isEmpty())
+		{
+			comboEngineComplevel->addItem(QString("%1 (%2)").arg(LStr("OPTVAL_CUSTOM", "Custom"), clVal), clVal);
+			clIdx = comboEngineComplevel->count() - 1;
+		}
+		comboEngineComplevel->setCurrentIndex(clIdx >= 0 ? clIdx : 0);
+	}
 
-	alwaysApplyDMFlags = profile.alwaysApplyDMFlags;
-	dmflags = profile.dmflags;
-	dmflags2 = profile.dmflags2;
-	dmflags3 = profile.dmflags3;
+	flagValues.alwaysApplyDMFlags = profile.alwaysApplyDMFlags;
+	flagValues.alwaysApplyCompatFlags = profile.alwaysApplyCompatFlags;
+	flagValues.dmflags = profile.dmflags;
+	flagValues.dmflags2 = profile.dmflags2;
+	flagValues.dmflags3 = profile.dmflags3;
 	if (profile.fastMonsters)
-		dmflags |= DF_FAST_MONSTERS;
+		flagValues.dmflags |= DF_FAST_MONSTERS;
 	if (profile.respawnMonsters)
-		dmflags |= DF_MONSTERS_RESPAWN;
+		flagValues.dmflags |= DF_MONSTERS_RESPAWN;
 	if (profile.noMonsters)
-		dmflags |= DF_NO_MONSTERS;
+		flagValues.dmflags |= DF_NO_MONSTERS;
 	if (profile.allowMultiplayerItems)
-		dmflags2 |= DF2_ALWAYS_SPAWN_MULTI;
+		flagValues.dmflags2 |= DF2_ALWAYS_SPAWN_MULTI;
 	if (profile.pistolStartAllLevels)
-		dmflags3 |= DF3_PISTOL_START;
+		flagValues.dmflags3 |= DF3_PISTOL_START;
 
 	{
 		const QSignalBlocker b1(chkFast);
@@ -1637,29 +1617,19 @@ void ProfileSettingsDialog::loadFromProfile()
 		const QSignalBlocker b3(chkNoMonsters);
 		const QSignalBlocker b4(chkMultiItems);
 		const QSignalBlocker b5(chkPistolStart);
-		chkFast->setChecked((dmflags & DF_FAST_MONSTERS) != 0);
-		chkRespawn->setChecked((dmflags & DF_MONSTERS_RESPAWN) != 0);
-		chkNoMonsters->setChecked((dmflags & DF_NO_MONSTERS) != 0);
-		chkMultiItems->setChecked((dmflags2 & DF2_ALWAYS_SPAWN_MULTI) != 0);
-		chkPistolStart->setChecked((dmflags3 & DF3_PISTOL_START) != 0);
+		chkFast->setChecked((flagValues.dmflags & DF_FAST_MONSTERS) != 0);
+		chkRespawn->setChecked((flagValues.dmflags & DF_MONSTERS_RESPAWN) != 0);
+		chkNoMonsters->setChecked((flagValues.dmflags & DF_NO_MONSTERS) != 0);
+		chkMultiItems->setChecked((flagValues.dmflags2 & DF2_ALWAYS_SPAWN_MULTI) != 0);
+		chkPistolStart->setChecked((flagValues.dmflags3 & DF3_PISTOL_START) != 0);
 	}
 
-	compatflags = profile.compatflags;
-	compatflags2 = profile.compatflags2;
-	if (profile.compatLevel > 0 && compatflags == 0 && compatflags2 == 0)
-	{
-		CompatModeInfo info;
-		if (findCompatModeById(profile.compatLevel, info))
-		{
-			compatflags = info.compatflags;
-			compatflags2 = info.compatflags2;
-		}
-	}
+	flagValues.compatflags = profile.compatflags;
+	flagValues.compatflags2 = profile.compatflags2;
 	syncCompatModeFromFlags();
 	updateFlagSummary();
 
 	editConfigFile->setText(qStr(profile.configFilePath));
-	editConfigFile->setToolTip(qStr(profile.configFilePath));
 	editSaveDir->setText(qStr(profile.saveDirPath));
 	editShotDir->setText(qStr(profile.screenshotDirPath));
 	editDemoDir->setText(qStr(profile.demoDirPath));
@@ -1669,7 +1639,7 @@ void ProfileSettingsDialog::loadFromProfile()
 	for (const auto& dm : profile.disabledMods)
 	{
 		if (!dm.empty())
-			disabledModKeys.insert(normModKey(qStr(dm)));
+			disabledModKeys.insert(normalizePathKey(qStr(dm)));
 	}
 	rebuildModList(profile.mods);
 
@@ -1701,9 +1671,8 @@ void ProfileSettingsDialog::loadFromProfile()
 	chkWidescreen->setChecked(profile.extraWidescreen);
 
 	editAppendArgs->setPlainText(qStr(profile.appendAdditionalParameters));
-	updateCommandPreview();
-	refreshLogView();
 
+	loading = false;
 	initialSnapshot = profile;
 	writeToProfile(initialSnapshot);
 }
@@ -1760,12 +1729,13 @@ void ProfileSettingsDialog::writeToProfile(Profile& target) const
 
 	target.complevel = stdStr(comboEngineComplevel->currentData().toString());
 	target.compatLevel = comboCompatLevel->currentData().toInt();
-	target.alwaysApplyDMFlags = alwaysApplyDMFlags;
-	target.dmflags = dmflags;
-	target.dmflags2 = dmflags2;
-	target.dmflags3 = dmflags3;
-	target.compatflags = compatflags;
-	target.compatflags2 = compatflags2;
+	target.alwaysApplyDMFlags = flagValues.alwaysApplyDMFlags;
+	target.alwaysApplyCompatFlags = flagValues.alwaysApplyCompatFlags;
+	target.dmflags = flagValues.dmflags;
+	target.dmflags2 = flagValues.dmflags2;
+	target.dmflags3 = flagValues.dmflags3;
+	target.compatflags = flagValues.compatflags;
+	target.compatflags2 = flagValues.compatflags2;
 
 	target.configFilePath = stdStr(editConfigFile->text().trimmed());
 	target.saveDirPath = stdStr(editSaveDir->text().trimmed());
@@ -1776,7 +1746,7 @@ void ProfileSettingsDialog::writeToProfile(Profile& target) const
 	target.disabledMods.clear();
 	for (const auto& m : modPaths)
 	{
-		if (disabledModKeys.contains(normModKey(qStr(m))))
+		if (disabledModKeys.contains(normalizePathKey(qStr(m))))
 			target.disabledMods.push_back(m);
 	}
 
@@ -1832,7 +1802,8 @@ void ProfileSettingsDialog::reject()
 
 void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods, int selectRow)
 {
-	modPaths = mods;
+	if (&modPaths != &mods)
+		modPaths = mods;
 	listMods->setUpdatesEnabled(false);
 	listMods->clear();
 
@@ -1843,7 +1814,7 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 	for (int row = 0; row < static_cast<int>(modPaths.size()); ++row)
 	{
 		const QString fullPath = qStr(modPaths[row]);
-		const QString modKey = normModKey(fullPath);
+		const QString modKey = normalizePathKey(fullPath);
 		const bool isEnabled = !disabledModKeys.contains(modKey);
 		const bool fileExists = QFileInfo::exists(fullPath);
 		const QString fileName = QFileInfo(fullPath).fileName();
@@ -1893,11 +1864,16 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 		btnDel->setAutoRaise(true);
 		connect(btnDel, &QToolButton::clicked, this, [this, row, modKey]()
 		{
+			if (row < 0 || row >= static_cast<int>(modPaths.size()))
+				return;
 			disabledModKeys.remove(modKey);
 			pendingModCopies.remove(modKey);
 			modPaths.erase(modPaths.begin() + row);
-			rebuildModList(modPaths, std::min(row, static_cast<int>(modPaths.size()) - 1));
-			updateCommandPreview();
+			const int nextRow = std::min(row, static_cast<int>(modPaths.size()) - 1);
+			QMetaObject::invokeMethod(this, [this, nextRow]() {
+				rebuildModList(modPaths, nextRow);
+				updateCommandPreview();
+			}, Qt::QueuedConnection);
 		});
 
 		QToolButton* btnUp = new QToolButton(rowWidget);
@@ -1907,11 +1883,13 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 		btnUp->setAutoRaise(true);
 		connect(btnUp, &QToolButton::clicked, this, [this, row]()
 		{
-			if (row > 0)
+			if (row > 0 && row < static_cast<int>(modPaths.size()))
 			{
 				std::swap(modPaths[row], modPaths[row - 1]);
-				rebuildModList(modPaths, row - 1);
-				updateCommandPreview();
+				QMetaObject::invokeMethod(this, [this, row]() {
+					rebuildModList(modPaths, row - 1);
+					updateCommandPreview();
+				}, Qt::QueuedConnection);
 			}
 		});
 
@@ -1922,11 +1900,13 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 		btnDown->setAutoRaise(true);
 		connect(btnDown, &QToolButton::clicked, this, [this, row]()
 		{
-			if (row + 1 < static_cast<int>(modPaths.size()))
+			if (row >= 0 && row + 1 < static_cast<int>(modPaths.size()))
 			{
 				std::swap(modPaths[row], modPaths[row + 1]);
-				rebuildModList(modPaths, row + 1);
-				updateCommandPreview();
+				QMetaObject::invokeMethod(this, [this, row]() {
+					rebuildModList(modPaths, row + 1);
+					updateCommandPreview();
+				}, Qt::QueuedConnection);
 			}
 		});
 
@@ -1960,20 +1940,20 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 		const QString dest = modsDir.filePath(QFileInfo(filePath).fileName());
 		const QString srcAbs = QFileInfo(filePath).absoluteFilePath();
 		const QString destAbs = QFileInfo(dest).absoluteFilePath();
-		const QString srcKey = normModKey(srcAbs);
-		const QString destKey = normModKey(destAbs);
+		const QString srcKey = normalizePathKey(srcAbs);
+		const QString destKey = normalizePathKey(destAbs);
 		if (srcKey != destKey)
 		{
 			QString queuedSrcKey;
 			QString queuedSrcPath;
 			for (auto it = pendingModCopies.constBegin(); it != pendingModCopies.constEnd(); ++it)
 			{
-				if (normModKey(it.value()) == destKey && it.key() != srcKey)
+				if (normalizePathKey(it.value()) == destKey && it.key() != srcKey)
 				{
 					queuedSrcKey = it.key();
 					for (const std::string& existing : modPaths)
 					{
-						if (normModKey(qStr(existing)) == queuedSrcKey)
+						if (normalizePathKey(qStr(existing)) == queuedSrcKey)
 						{
 							queuedSrcPath = qStr(existing);
 							break;
@@ -1987,7 +1967,7 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 			{
 				for (auto it = pendingModCopies.begin(); it != pendingModCopies.end();)
 				{
-					if (normModKey(it.value()) == destKey)
+					if (normalizePathKey(it.value()) == destKey)
 						it = pendingModCopies.erase(it);
 					else
 						++it;
@@ -1998,7 +1978,6 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 			const bool hasConflict = existsOnDisk || !queuedSrcKey.isEmpty();
 			if (!hasConflict)
 			{
-				// Defer the actual disk copy until Save so Cancel -> Discard leaves the profile folder untouched.
 				pendingModCopies[srcKey] = destAbs;
 				finalPath = srcAbs;
 			}
@@ -2024,8 +2003,9 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 					QMessageBox box(this);
 					box.setIcon(QMessageBox::Question);
 					box.setWindowTitle(LStr("LAUNCHER_MOD_EXISTS_TITLE", "Mod Already Exists"));
-					box.setText(LStr("LAUNCHER_MOD_EXISTS_MSG", "A different file named '%1' already exists in this profile's mods folder.\n\nOverwrite it with the selected file?")
-						.arg(QFileInfo(filePath).fileName()));
+					box.setText(!queuedSrcPath.isEmpty()
+						? LStr("LAUNCHER_MOD_EXISTS_QUEUED_MSG", "A different file named '%1' is already queued to be copied into this profile's mods folder.\n\nReplace it with the selected file?").arg(QFileInfo(filePath).fileName())
+						: LStr("LAUNCHER_MOD_EXISTS_MSG", "A different file named '%1' already exists in this profile's mods folder.\n\nOverwrite it with the selected file?").arg(QFileInfo(filePath).fileName()));
 					QPushButton* btnOverwrite = box.addButton(LStr("LAUNCHER_OVERWRITE", "Overwrite"), QMessageBox::AcceptRole);
 					QPushButton* btnKeep = box.addButton(LStr("LAUNCHER_KEEP_EXISTING", "Keep Existing"), QMessageBox::NoRole);
 					box.addButton(QMessageBox::Cancel);
@@ -2037,7 +2017,7 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 						clearPendingForDest();
 						modPaths.erase(std::remove_if(modPaths.begin(), modPaths.end(), [&](const std::string& existing)
 						{
-							const QString k = normModKey(qStr(existing));
+							const QString k = normalizePathKey(qStr(existing));
 							return k == destKey || (!queuedSrcKey.isEmpty() && k == queuedSrcKey);
 						}), modPaths.end());
 						disabledModKeys.remove(destKey);
@@ -2068,15 +2048,23 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 	}
 
 	const std::string addedStd = stdStr(finalPath);
-	const QString addedKey = normModKey(finalPath);
-	const bool alreadyPresent = std::any_of(modPaths.begin(), modPaths.end(), [&](const std::string& existing)
+	const QString addedKey = normalizePathKey(finalPath);
+	int existingRow = -1;
+	for (int i = 0; i < static_cast<int>(modPaths.size()); ++i)
 	{
-		return normModKey(qStr(existing)) == addedKey;
-	});
-	if (!alreadyPresent)
+		if (normalizePathKey(qStr(modPaths[i])) == addedKey)
+		{
+			existingRow = i;
+			break;
+		}
+	}
+	if (existingRow < 0)
+	{
 		modPaths.push_back(addedStd);
+		existingRow = static_cast<int>(modPaths.size()) - 1;
+	}
 	disabledModKeys.remove(addedKey);
-	rebuildModList(modPaths, static_cast<int>(modPaths.size()) - 1);
+	rebuildModList(modPaths, existingRow);
 	updateCommandPreview();
 }
 
@@ -2093,18 +2081,20 @@ bool ProfileSettingsDialog::commitPendingModCopies(Profile& target, const QStrin
 	for (std::string& modPath : target.mods)
 	{
 		const QString srcQ = qStr(modPath);
-		const QString srcKey = normModKey(srcQ);
+		const QString srcKey = normalizePathKey(srcQ);
 		const auto it = pendingModCopies.constFind(srcKey);
 		if (it == pendingModCopies.constEnd())
 			continue;
 
 		const QString destAbs = QFileInfo(modsDir.filePath(QFileInfo(it.value()).fileName())).absoluteFilePath();
-		if (!safeReplaceFile(srcQ, destAbs))
+		const bool existedBefore = QFileInfo::exists(destAbs);
+		if (!atomicReplaceFile(srcQ, destAbs))
 		{
 			allOk = false;
 			QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"),
-				LStr("LAUNCHER_MOD_OVERWRITE_PROFILE_ERR", "Could not overwrite '%1' in the profile's mods folder.")
-					.arg(QFileInfo(destAbs).fileName()));
+				existedBefore
+					? LStr("LAUNCHER_MOD_OVERWRITE_PROFILE_ERR", "Could not overwrite '%1' in the profile's mods folder.").arg(QFileInfo(destAbs).fileName())
+					: LStr("LAUNCHER_MOD_COPY_PROFILE_ERR", "Could not copy '%1' into the profile's mods folder.").arg(QFileInfo(destAbs).fileName()));
 			continue;
 		}
 		modPath = stdStr(destAbs);
@@ -2117,7 +2107,7 @@ bool ProfileSettingsDialog::commitPendingModCopies(Profile& target, const QStrin
 		QSet<QString> seen;
 		for (const std::string& m : target.mods)
 		{
-			const QString key = normModKey(qStr(m));
+			const QString key = normalizePathKey(qStr(m));
 			if (!seen.contains(key))
 			{
 				seen.insert(key);
@@ -2128,7 +2118,7 @@ bool ProfileSettingsDialog::commitPendingModCopies(Profile& target, const QStrin
 
 		for (std::string& dm : target.disabledMods)
 		{
-			const auto it = committedPaths.constFind(normModKey(qStr(dm)));
+			const auto it = committedPaths.constFind(normalizePathKey(qStr(dm)));
 			if (it != committedPaths.constEnd())
 				dm = stdStr(it.value());
 		}
@@ -2141,7 +2131,7 @@ bool ProfileSettingsDialog::commitPendingModCopies(Profile& target, const QStrin
 			for (const std::string& dm : target.disabledMods)
 			{
 				if (!dm.empty())
-					disabledModKeys.insert(normModKey(qStr(dm)));
+					disabledModKeys.insert(normalizePathKey(qStr(dm)));
 			}
 			rebuildModList(target.mods);
 		}
@@ -2149,12 +2139,52 @@ bool ProfileSettingsDialog::commitPendingModCopies(Profile& target, const QStrin
 	return allOk;
 }
 
+bool ProfileSettingsDialog::copyExternalCoverIntoFolder(Profile& target, const QString& profFolder, bool updateEditField)
+{
+	if (target.coverImagePath.empty() || profFolder.isEmpty())
+		return true;
+
+	const QString cleanProf = normalizeSlashPath(QFileInfo(profFolder).absoluteFilePath());
+	const QString covPath = expandProfilePathTokens(qStr(target.coverImagePath), cleanProf);
+	const QFileInfo covFi(covPath);
+	if (!covFi.exists() || !covFi.isFile())
+		return true;
+
+	const QString profPrefix = cleanProf.endsWith('/') ? cleanProf : (cleanProf + '/');
+	const QString covAbs = normalizeSlashPath(covFi.absoluteFilePath());
+	if (!covAbs.startsWith(profPrefix, launcherPathCaseSensitivity()))
+	{
+		QDir().mkpath(cleanProf);
+		const QString ext = covFi.suffix().isEmpty() ? QStringLiteral("png") : covFi.suffix().toLower();
+		const QString destCover = QDir(cleanProf).filePath(QStringLiteral("custom_cover.") + ext);
+		if (!atomicReplaceFile(covAbs, destCover))
+			return false;
+		const QString destKey = normalizePathKey(destCover);
+		for (const QFileInfo& oldCov : QDir(cleanProf).entryInfoList({QStringLiteral("custom_cover.*")}, QDir::Files))
+		{
+			if (normalizePathKey(oldCov.absoluteFilePath()) != destKey)
+				QFile::remove(oldCov.absoluteFilePath());
+		}
+		target.coverImagePath = stdStr(destCover);
+		target.coverChecked = true;
+		if (updateEditField && editCoverImage)
+			editCoverImage->setText(destCover);
+	}
+	else
+	{
+		target.coverImagePath = stdStr(covAbs);
+		target.coverChecked = true;
+	}
+	return true;
+}
+
 void ProfileSettingsDialog::syncCompatModeFromFlags()
 {
 	if (!comboCompatLevel)
 		return;
+	const QSignalBlocker blocker(comboCompatLevel);
 	const int customIdx = comboCompatLevel->findData(-1);
-	const int matchedId = findMatchingCompatModeId(compatflags, compatflags2);
+	const int matchedId = findMatchingCompatModeId(flagValues.compatflags, flagValues.compatflags2);
 	if (matchedId >= 0)
 	{
 		if (customIdx >= 0)
@@ -2179,34 +2209,39 @@ void ProfileSettingsDialog::updateFlagSummary()
 	if (!lblFlagSummary)
 		return;
 	lblFlagSummary->setText(QString("dmflags: %1 | dmflags2: %2 | dmflags3: %3\ncompatflags: %4 | compatflags2: %5")
-		.arg(dmflags).arg(dmflags2).arg(dmflags3).arg(compatflags).arg(compatflags2));
+		.arg(flagValues.dmflags).arg(flagValues.dmflags2).arg(flagValues.dmflags3)
+		.arg(flagValues.compatflags).arg(flagValues.compatflags2));
 }
 
 void ProfileSettingsDialog::updateCommandPreview()
 {
-	if (!editCommandPreview || !comboPreviewMode)
+	if (loading || !editCommandPreview || !comboPreviewMode)
+		return;
+	if (tabs && tabs->currentIndex() != 4)
 		return;
 
 	Profile preview = profile;
 	writeToProfile(preview);
 	const LaunchTargetMode mode = static_cast<LaunchTargetMode>(comboPreviewMode->currentData().toInt());
-	const QString exe = quoteAdditionalArg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
+	const QString exe = quoteLauncherArg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()));
 	const QString args = QString::fromStdString(preview.giveLaunchCommand(mode, currentLauncherLanguage));
 	editCommandPreview->setPlainText(args.isEmpty() ? exe : (exe + " " + args));
 }
 
 QString ProfileSettingsDialog::browsePath(const QString& caption, const QString& filter, const QString& current, bool directory)
 {
+	const QString profDir = profile.filePath.empty()
+		? qStr(LauncherConst::PROFILE_DIR)
+		: QFileInfo(qStr(profile.filePath)).absolutePath();
 	QString startDir;
-	if (current.isEmpty())
+	if (current.trimmed().isEmpty())
 	{
-		startDir = profile.filePath.empty()
-			? qStr(LauncherConst::PROFILE_DIR)
-			: QFileInfo(qStr(profile.filePath)).absolutePath();
+		startDir = profDir;
 	}
 	else
 	{
-		const QFileInfo fi(current);
+		const QString expanded = expandProfilePathTokens(current, profDir);
+		const QFileInfo fi(expanded);
 		if ((directory || fi.isDir()) && fi.exists())
 			startDir = fi.absoluteFilePath();
 		else
@@ -2226,33 +2261,24 @@ void ProfileSettingsDialog::onTypeChanged(int)
 
 void ProfileSettingsDialog::onLaunchModeChanged()
 {
+	const bool demoPlayback = radioDemoPlay->isChecked();
 	editMap->setEnabled(radioMap->isChecked());
 	if (saveRowWidget)
 		saveRowWidget->setEnabled(radioSavegame->isChecked());
 	if (demoRowWidget)
-		demoRowWidget->setEnabled(radioDemoPlay->isChecked());
+		demoRowWidget->setEnabled(demoPlayback);
+	if (chkRecordDemo)
+		chkRecordDemo->setEnabled(!demoPlayback);
+	if (editRecordDemo)
+		editRecordDemo->setEnabled(!demoPlayback && chkRecordDemo->isChecked());
 }
 
 void ProfileSettingsDialog::onOpenFlagEditor()
 {
-	FlagEditorDialog::FlagValues init;
-	init.alwaysApplyDMFlags = alwaysApplyDMFlags;
-	init.dmflags = dmflags;
-	init.dmflags2 = dmflags2;
-	init.dmflags3 = dmflags3;
-	init.compatflags = compatflags;
-	init.compatflags2 = compatflags2;
-
-	FlagEditorDialog dlg(init, this);
+	FlagEditorDialog dlg(flagValues, this);
 	if (dlg.exec() == QDialog::Accepted)
 	{
-		const auto v = dlg.values();
-		alwaysApplyDMFlags = v.alwaysApplyDMFlags;
-		dmflags = v.dmflags;
-		dmflags2 = v.dmflags2;
-		dmflags3 = v.dmflags3;
-		compatflags = v.compatflags;
-		compatflags2 = v.compatflags2;
+		flagValues = dlg.values();
 
 		{
 			const QSignalBlocker b1(chkFast);
@@ -2260,11 +2286,11 @@ void ProfileSettingsDialog::onOpenFlagEditor()
 			const QSignalBlocker b3(chkNoMonsters);
 			const QSignalBlocker b4(chkMultiItems);
 			const QSignalBlocker b5(chkPistolStart);
-			chkFast->setChecked((dmflags & DF_FAST_MONSTERS) != 0);
-			chkRespawn->setChecked((dmflags & DF_MONSTERS_RESPAWN) != 0);
-			chkNoMonsters->setChecked((dmflags & DF_NO_MONSTERS) != 0);
-			chkMultiItems->setChecked((dmflags2 & DF2_ALWAYS_SPAWN_MULTI) != 0);
-			chkPistolStart->setChecked((dmflags3 & DF3_PISTOL_START) != 0);
+			chkFast->setChecked((flagValues.dmflags & DF_FAST_MONSTERS) != 0);
+			chkRespawn->setChecked((flagValues.dmflags & DF_MONSTERS_RESPAWN) != 0);
+			chkNoMonsters->setChecked((flagValues.dmflags & DF_NO_MONSTERS) != 0);
+			chkMultiItems->setChecked((flagValues.dmflags2 & DF2_ALWAYS_SPAWN_MULTI) != 0);
+			chkPistolStart->setChecked((flagValues.dmflags3 & DF3_PISTOL_START) != 0);
 		}
 		syncCompatModeFromFlags();
 		updateFlagSummary();
@@ -2286,56 +2312,59 @@ void ProfileSettingsDialog::onAddModFiles()
 
 void ProfileSettingsDialog::onSaveAndReturn()
 {
-	saveToProfile();
+	Profile candidate = profile;
+	writeToProfile(candidate);
 
-	if (!pendingModCopies.isEmpty() && !profile.filePath.empty())
+	if (candidate.filePath.empty())
+		createDefaultDirectoryStructure(candidate);
+
+	const QString profFolder = QFileInfo(qStr(candidate.filePath)).absolutePath();
+	if (candidate.copyModsToProfile && !pendingModCopies.isEmpty())
 	{
-		const QString profFolder = QFileInfo(qStr(profile.filePath)).absolutePath();
-		commitPendingModCopies(profile, profFolder, true);
+		if (!commitPendingModCopies(candidate, profFolder, true))
+			return;
+	}
+	else if (!candidate.copyModsToProfile)
+	{
+		pendingModCopies.clear();
 	}
 
-	if (!profile.coverImagePath.empty() && !profile.filePath.empty())
+	copyExternalCoverIntoFolder(candidate, profFolder, true);
+	if (candidate.coverImagePath.empty() || !QFileInfo::exists(qStr(candidate.coverImagePath)))
 	{
-		const QString profFolder = QDir::cleanPath(QFileInfo(qStr(profile.filePath)).absolutePath());
-		const QString covPath = expandProfilePathTokens(qStr(profile.coverImagePath), profFolder);
-		const QFileInfo covFi(covPath);
-		const QString profPrefix = profFolder.endsWith('/') ? profFolder : (profFolder + '/');
-		const QString covAbs = QDir::cleanPath(covFi.absoluteFilePath()).replace('\\', '/');
-#ifdef Q_OS_WIN
-		constexpr Qt::CaseSensitivity pathCs = Qt::CaseInsensitive;
-#else
-		constexpr Qt::CaseSensitivity pathCs = Qt::CaseSensitive;
-#endif
-		if (covFi.exists() && covFi.isFile() && !covAbs.startsWith(profPrefix, pathCs))
-		{
-			QDir().mkpath(profFolder);
-			const QString ext = covFi.suffix().isEmpty() ? QStringLiteral("png") : covFi.suffix().toLower();
-			const QString destCover = QDir(profFolder).filePath("custom_cover." + ext);
-			if (safeReplaceFile(covAbs, destCover))
-			{
-				profile.coverImagePath = stdStr(destCover);
-				if (editCoverImage)
-					editCoverImage->setText(destCover);
-			}
-		}
-		else if (covFi.exists() && covFi.isFile())
-		{
-			profile.coverImagePath = stdStr(covAbs);
-		}
+		candidate.coverChecked = false;
+		tryExtractCoverForProfile(candidate);
 	}
-	if (profile.coverImagePath.empty() || !QFileInfo::exists(qStr(profile.coverImagePath)))
-		tryExtractCoverForProfile(profile);
-	if (!saveProfileToDisk(profile))
+	if (!saveProfileToDisk(candidate))
 	{
 		QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"), LStr("LAUNCHER_SAVE_FAILED_MSG", "Failed to save profile to disk."));
 		return;
 	}
+	profile = std::move(candidate);
 	action = ActionResult::Saved;
 	accept();
 }
 
 void ProfileSettingsDialog::onCloneProfile()
 {
+	bool saveOriginalFirst = false;
+	if (hasUnsavedChanges())
+	{
+		QMessageBox box(this);
+		box.setIcon(QMessageBox::Question);
+		box.setWindowTitle(LStr("LAUNCHER_UNSAVED_TITLE", "Unsaved Changes"));
+		box.setText(LStr("LAUNCHER_CLONE_UNSAVED_MSG", "This profile has unsaved changes. Save changes to the original profile before cloning, or only apply them to the clone?"));
+		QPushButton* btnSaveAndClone = box.addButton(LStr("LAUNCHER_SAVE_AND_CLONE", "Save Original and Clone"), QMessageBox::AcceptRole);
+		QPushButton* btnCloneDraft = box.addButton(LStr("LAUNCHER_CLONE_DRAFT_ONLY", "Clone Draft Only"), QMessageBox::ActionRole);
+		box.addButton(QMessageBox::Cancel);
+		box.setDefaultButton(btnSaveAndClone);
+		box.exec();
+		if (box.clickedButton() == btnSaveAndClone)
+			saveOriginalFirst = true;
+		else if (box.clickedButton() != btnCloneDraft)
+			return;
+	}
+
 	Profile draft = profile;
 	writeToProfile(draft);
 
@@ -2346,24 +2375,60 @@ void ProfileSettingsDialog::onCloneProfile()
 	if (!ok || title.trimmed().isEmpty())
 		return;
 
+	if (saveOriginalFirst)
+	{
+		const QString origFolder = profile.filePath.empty() ? QString() : QFileInfo(qStr(profile.filePath)).absolutePath();
+		if (draft.copyModsToProfile && !pendingModCopies.isEmpty() && !origFolder.isEmpty())
+		{
+			if (!commitPendingModCopies(draft, origFolder, true))
+				return;
+		}
+		copyExternalCoverIntoFolder(draft, origFolder, true);
+		if (!saveProfileToDisk(draft))
+		{
+			QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"), LStr("LAUNCHER_SAVE_FAILED_MSG", "Failed to save profile to disk."));
+			return;
+		}
+		profile = draft;
+		savedOriginalOnClone = true;
+	}
+
 	if (!cloneProfile(draft, stdStr(title.trimmed()), cloned))
 	{
 		QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"), LStr("LAUNCHER_CLONE_FAILED_DIR_MSG", "Failed to clone profile directory."));
 		return;
 	}
-	if (!pendingModCopies.isEmpty() && !cloned.filePath.empty())
+	bool needsResave = false;
+	const QString clonedFolder = QFileInfo(qStr(cloned.filePath)).absolutePath();
+	if (cloned.copyModsToProfile && !pendingModCopies.isEmpty() && !clonedFolder.isEmpty())
 	{
-		const QString clonedFolder = QFileInfo(qStr(cloned.filePath)).absolutePath();
 		commitPendingModCopies(cloned, clonedFolder, false);
-		saveProfileToDisk(cloned);
+		needsResave = true;
 	}
+	const std::string prevCover = cloned.coverImagePath;
+	copyExternalCoverIntoFolder(cloned, clonedFolder, false);
+	if (cloned.coverImagePath != prevCover)
+		needsResave = true;
+	if (needsResave)
+		saveProfileToDisk(cloned);
 	action = ActionResult::Cloned;
 	accept();
 }
 
 void ProfileSettingsDialog::onExportProfile()
 {
-	if (!pendingModCopies.isEmpty() && !profile.filePath.empty())
+	Profile draft = profile;
+	writeToProfile(draft);
+
+	const QString defaultFile = QDir::home().filePath(qStr(sanitizeFolderName(draft.title)) + ".uzdp");
+	const QString filter = QString("%1 (*.uzdp)").arg(LStr("LAUNCHER_FILTER_UZDP", "UZDoom Profile Archive"));
+	QString dest = QFileDialog::getSaveFileName(this, LStr("LAUNCHER_EXPORT_PROFILE", "Export Profile"), defaultFile, filter);
+	if (dest.isEmpty())
+		return;
+	if (QFileInfo(dest).suffix().isEmpty())
+		dest += QStringLiteral(".uzdp");
+
+	if (draft.copyModsToProfile && !pendingModCopies.isEmpty() && !profile.filePath.empty())
 	{
 		const auto reply = QMessageBox::question(
 			this,
@@ -2377,34 +2442,23 @@ void ProfileSettingsDialog::onExportProfile()
 		if (reply == QMessageBox::Yes)
 		{
 			const QString profFolder = QFileInfo(qStr(profile.filePath)).absolutePath();
-			Profile temp = profile;
-			writeToProfile(temp);
-			commitPendingModCopies(temp, profFolder, true);
+			if (!commitPendingModCopies(draft, profFolder, true))
+				return;
 		}
 	}
-
-	Profile draft = profile;
-	writeToProfile(draft);
-
-	const QString defaultFile = QDir::home().filePath(qStr(sanitizeFolderName(draft.title)) + ".uzdp");
-	const QString filter = QString("%1 (*.uzdp);;%2 (*.zip)")
-		.arg(LStr("LAUNCHER_FILTER_UZDP", "UZDoom Profile Archive"), LStr("LAUNCHER_FILTER_ZIP", "ZIP Archive"));
-	const QString dest = QFileDialog::getSaveFileName(this, LStr("LAUNCHER_EXPORT_PROFILE", "Export Profile"), defaultFile, filter);
-	if (dest.isEmpty())
-		return;
 
 	std::string err;
 	const bool exported = exportProfileToZip(draft, stdStr(dest), err);
 
 	if (!exported)
-		QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"), qStr(err));
+		QMessageBox::warning(this, LStr("LAUNCHER_EXPORT_FAILED_TITLE", "Export Failed"), qStr(err));
 	else
-		QMessageBox::information(this, LStr("LAUNCHER_EXPORT_PROFILE", "Export Profile"), LStr("LAUNCHER_EXPORT_SUCCESS_MSG", "Profile exported successfully."));
+		QMessageBox::information(this, LStr("LAUNCHER_EXPORT_COMPLETE_TITLE", "Export Complete"), LStr("LAUNCHER_EXPORT_COMPLETE_MSG", "Exported profile to:\n%1").arg(dest));
 }
 
 void ProfileSettingsDialog::onDeleteProfile()
 {
-	const QMessageBox::StandardButton reply = QMessageBox::question(this,
+	const QMessageBox::StandardButton reply = QMessageBox::warning(this,
 		LStr("LAUNCHER_DELETE_PROFILE", "Delete Profile"),
 		LStr("LAUNCHER_DELETE_PROFILE_SETTINGS_MSG", "Delete profile '%1' and all its local saves/configs/mods?").arg(qStr(profile.title)),
 		QMessageBox::Yes | QMessageBox::No, QMessageBox::No);
@@ -2424,13 +2478,15 @@ void ProfileSettingsDialog::dragEnterEvent(QDragEnterEvent* event)
 {
 	if (!event->mimeData() || !event->mimeData()->hasUrls())
 		return;
-	const bool onGeneralTab = (tabs && tabs->currentIndex() == 0);
+	const int curTab = tabs ? tabs->currentIndex() : -1;
+	const bool onGeneralTab = (curTab == 0);
+	const bool onFilesTab = (curTab == 2);
 	for (const QUrl& u : event->mimeData()->urls())
 	{
 		if (!u.isLocalFile())
 			continue;
 		const QString local = u.toLocalFile();
-		if (isSupportedModDropFile(local) || (onGeneralTab && isSupportedImageDropFile(local)))
+		if ((onFilesTab && isSupportedModDropFile(local)) || (onGeneralTab && isSupportedImageDropFile(local)))
 		{
 			event->acceptProposedAction();
 			return;
@@ -2442,7 +2498,9 @@ void ProfileSettingsDialog::dropEvent(QDropEvent* event)
 {
 	if (!event->mimeData() || !event->mimeData()->hasUrls())
 		return;
-	const bool onGeneralTab = (tabs && tabs->currentIndex() == 0);
+	const int curTab = tabs ? tabs->currentIndex() : -1;
+	const bool onGeneralTab = (curTab == 0);
+	const bool onFilesTab = (curTab == 2);
 	bool accepted = false;
 	for (const QUrl& u : event->mimeData()->urls())
 	{
@@ -2454,7 +2512,7 @@ void ProfileSettingsDialog::dropEvent(QDropEvent* event)
 			editCoverImage->setText(local);
 			accepted = true;
 		}
-		else if (isSupportedModDropFile(local))
+		else if (onFilesTab && isSupportedModDropFile(local))
 		{
 			appendModPath(local);
 			accepted = true;

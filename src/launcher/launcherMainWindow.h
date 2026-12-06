@@ -20,8 +20,11 @@
 
 #include <QElapsedTimer>
 #include <QMainWindow>
+#include <QPixmap>
 #include <QPointer>
+#include <QStringList>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -52,14 +55,19 @@ public:
 		bool showUpcomingNotes = false,
 		const std::string& prideColors = {},
 		float prideMix = 0.0f,
+		bool prideFromCmdLine = false,
+		QStringList forwardedArgs = {},
 		QWidget* parent = nullptr);
 	~LauncherMainWindow() override;
 
 	const LauncherConfig& config() const { return launcherConfig; }
+	bool bannerWasChanged() const { return bannerChanged; }
+	const QString& lastLaunchedIwadPath() const { return lastLaunchedIwad; }
+	std::function<void(QWidget*)> makeUpdateCheckCallback();
 	void setShowReleaseNotes(bool show);
 	void startStartupIWadDetection();
 	void startStartupUpdateCheck();
-	void applyBannerSelection(const std::string& rawId);
+	void applyBannerSelection(const std::string& rawId, QPixmap preloadedCustom = {});
 	void syncBannerMenuState();
 	void onBannerTriggered(QAction* action);
 
@@ -68,7 +76,6 @@ protected:
 	void dragEnterEvent(QDragEnterEvent* event) override;
 	void dropEvent(QDropEvent* event) override;
 	void closeEvent(QCloseEvent* event) override;
-	void resizeEvent(QResizeEvent* event) override;
 
 private slots:
 	void onPlayClicked();
@@ -111,7 +118,7 @@ private:
 	void rebuildMenus();
 	void rebuildThemeMenu();
 	void refreshThemeVisuals();
-	void retranslateUi();
+	void retranslateUi(bool refreshContent = true);
 #ifdef HAS_UPDATER
 	void updateUpdaterMenuState();
 #endif
@@ -128,21 +135,26 @@ private:
 	bool canMoveSelectedBy(int delta) const;
 
 	int selectedProfileIndex() const;
-	void selectProfileIndex(int profileIdx);
+	void selectProfileIndex(int profileIdx, bool updateLastSelected = true);
 	void moveSelectedProfile(int delta);
 	void handleImportedFiles(const QStringList& localPaths);
 	void openSettingsForIndex(int profileIdx);
 	void launchProfile(LaunchTargetMode mode);
 	void cleanupFailedLaunch(bool showErrorDialog);
-	void recordRunningSessionPlaytime();
+	void recordRunningSessionPlaytime(bool updateUi = true, bool exitedNormally = true);
 	void appendLaunchLogFooter(const QString& footerLine);
 	void setRunningState(bool running, const QString& title = {});
-	void startIWadAutoDetect(bool interactive);
+	void updateStatusRunLabel();
+	void cancelIWadAutoDetect();
+	void startIWadAutoDetect();
 	void onIWadScanFinished(const std::vector<DiscoveredIWadCandidate>& candidates);
 
 	LauncherConfig launcherConfig;
 	std::vector<Profile> profiles;
 	bool showUpcomingReleaseNotes = false;
+	bool bannerChanged = false;
+	QString lastLaunchedIwad;
+	QStringList forwardedStartupArgs;
 	QMenu* bannerMenu = nullptr;
 	QActionGroup* bannerGroup = nullptr;
 	std::string prideBannerColors;
@@ -169,6 +181,7 @@ private:
 	QAction* actDontAskAgain = nullptr;
 #ifdef HAS_UPDATER
 	std::unique_ptr<LauncherUpdater> updater;
+	QMenu* updaterMenu = nullptr;
 	QMenu* updaterModeMenu = nullptr;
 	QMenu* updaterIntervalMenu = nullptr;
 	QActionGroup* updaterModeGroup = nullptr;
@@ -193,6 +206,8 @@ private:
 
 	QLabel* statusCountLabel = nullptr;
 	QLabel* statusRunLabel = nullptr;
+	QString runningProfileTitle;
+	bool scanningIWads = false;
 
 	QProcess* gameProcess = nullptr;
 	int runningProfileIndex = -1;
@@ -202,6 +217,5 @@ private:
 	bool wasMaximizedBeforeHide = false;
 
 	QPointer<QThread> detectThread;
-	bool detectInteractive = false;
 	std::shared_ptr<std::atomic<bool>> detectCancel;
 };
