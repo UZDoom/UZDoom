@@ -95,14 +95,14 @@ struct Profile
 	std::string screenshotDirPath;
 	std::string demoDirPath;
 
-	bool fullscreen = true;
-	bool vsync = false;
+	int fullscreen = -1;
+	int vsync = -1;
 	bool loadSupportWads = true;
 	bool disableAutoload = false;
-	bool enableDynLights = true;
-	bool enableShadowmaps = false;
+	int enableDynLights = -1;
+	int enableShadowmaps = -1;
 	int fileLoadStrictness = -1;
-	int renderingAPI = 1;
+	int renderingAPI = -1;
 	bool extraLights = true;
 	bool extraBrightmaps = true;
 	bool extraWidescreen = true;
@@ -113,8 +113,8 @@ struct Profile
 
 	bool operator==(const Profile&) const = default;
 
-	QStringList buildLaunchArguments(LaunchTargetMode mode, const std::string& launcherLanguage = {}) const;
-	std::string giveLaunchCommand(LaunchTargetMode mode, const std::string& launcherLanguage = {}) const;
+	QStringList buildLaunchArguments(LaunchTargetMode mode, const std::string& launcherLanguage = {}, bool forceLauncherLanguage = false) const;
+	std::string giveLaunchCommand(LaunchTargetMode mode, const std::string& launcherLanguage = {}, bool forceLauncherLanguage = false) const;
 };
 
 struct LauncherConfig

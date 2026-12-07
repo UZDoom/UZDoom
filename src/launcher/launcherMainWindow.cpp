@@ -1728,7 +1728,15 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 	if (p.recordDemo && !p.selectedLaunchDemoRecord.empty() && !p.demoDirPath.empty())
 		QDir().mkpath(QString::fromStdString(p.demoDirPath));
 
-	QStringList args = p.buildLaunchArguments(mode, launcherConfig.language);
+	const QString iniPath = QString::fromStdString(p.configFilePath).trimmed();
+	const QString langSyncKey = !iniPath.isEmpty() ? normalizePathKey(iniPath) : QStringLiteral("__global_ini__");
+	const bool profileUsesInGameLang = p.wadLanguage.empty() || p.wadLanguage == "default";
+	const bool hasFreshProfileIni = !iniPath.isEmpty() && !QFileInfo::exists(iniPath);
+	const bool syncLauncherLanguage = profileUsesInGameLang
+		&& ((languageChanged && !languageSyncedInis.contains(langSyncKey))
+			|| (hasFreshProfileIni && !launcherConfig.language.empty()
+				&& launcherConfig.language != "default" && launcherConfig.language != "auto"));
+	QStringList args = p.buildLaunchArguments(mode, launcherConfig.language, syncLauncherLanguage);
 	if (!forwardedStartupArgs.isEmpty())
 		args.append(forwardedStartupArgs);
 	args.erase(std::remove_if(args.begin(), args.end(), [](const QString& a)
@@ -1837,6 +1845,9 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 		cleanupFailedLaunch(true);
 		return;
 	}
+
+	if (syncLauncherLanguage)
+		languageSyncedInis.insert(langSyncKey);
 
 	if (launcherConfig.hideWhilePlaying)
 	{
@@ -2551,6 +2562,8 @@ void LauncherMainWindow::onLanguageTriggered(QAction* action)
 		return;
 	const std::string code = action->data().toString().toStdString();
 	launcherConfig.language = code;
+	languageChanged = true;
+	languageSyncedInis.clear();
 	GStrings.UpdateLanguage(code.c_str());
 	saveLauncherConfig(launcherConfig);
 	retranslateUi();

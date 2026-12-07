@@ -178,16 +178,14 @@ private:
 	QSet<QString> disabledModKeys;
 	QHash<QString, QString> pendingModCopies;
 
-	QCheckBox* chkFullscreen = nullptr;
-	QCheckBox* chkVsync = nullptr;
+	QComboBox* comboFullscreen = nullptr;
+	QComboBox* comboVsync = nullptr;
 	QCheckBox* chkSupportWads = nullptr;
 	QCheckBox* chkDisableAutoload = nullptr;
-	QCheckBox* chkDynLights = nullptr;
-	QCheckBox* chkShadowmaps = nullptr;
+	QComboBox* comboDynLights = nullptr;
+	QComboBox* comboShadowmaps = nullptr;
 	QComboBox* comboFileLoadStrictness = nullptr;
-	QRadioButton* radioVulkan = nullptr;
-	QRadioButton* radioOpenGL = nullptr;
-	QRadioButton* radioGLES = nullptr;
+	QComboBox* comboRenderingAPI = nullptr;
 	QCheckBox* chkLights = nullptr;
 	QCheckBox* chkBrightmaps = nullptr;
 	QCheckBox* chkWidescreen = nullptr;

@@ -520,7 +520,7 @@ std::string findBestDefaultIWADPath(const std::vector<Profile>& existingProfiles
 	return {};
 }
 
-QStringList Profile::buildLaunchArguments(LaunchTargetMode mode, const std::string& launcherLanguage) const
+QStringList Profile::buildLaunchArguments(LaunchTargetMode mode, const std::string& launcherLanguage, bool forceLauncherLanguage) const
 {
 	QStringList args;
 	const bool isJoin = (mode == LaunchTargetMode::Join);
@@ -573,11 +573,15 @@ QStringList Profile::buildLaunchArguments(LaunchTargetMode mode, const std::stri
 	if (!screenshotDirPath.empty())
 		args << "-shotdir" << qStr(screenshotDirPath);
 
-	args << "+set" << "vid_fullscreen" << (fullscreen ? "1" : "0");
-	args << "+set" << "vid_vsync" << (vsync ? "1" : "0");
+	if (fullscreen >= 0)
+		args << "+set" << "vid_fullscreen" << (fullscreen ? "1" : "0");
+	if (vsync >= 0)
+		args << "+set" << "vid_vsync" << (vsync ? "1" : "0");
 	args << "+set" << "i_loadsupportwad" << (loadSupportWads ? "1" : "0");
-	args << "+set" << "r_dynlights" << (enableDynLights ? "1" : "0");
-	args << "+set" << "gl_light_shadowmap" << (enableShadowmaps ? "1" : "0");
+	if (enableDynLights >= 0)
+		args << "+set" << "r_dynlights" << (enableDynLights ? "1" : "0");
+	if (enableShadowmaps >= 0)
+		args << "+set" << "gl_light_shadowmap" << (enableShadowmaps ? "1" : "0");
 	if (fileLoadStrictness >= 0)
 		args << "+set" << "i_exit_on_not_found" << QString::number(fileLoadStrictness);
 
@@ -585,7 +589,8 @@ QStringList Profile::buildLaunchArguments(LaunchTargetMode mode, const std::stri
 	if (disableAutoload)
 		args << "-noautoload";
 
-	args << "+set" << "vid_preferbackend" << QString::number(std::clamp(renderingAPI, 0, 2));
+	if (renderingAPI >= 0)
+		args << "+set" << "vid_preferbackend" << QString::number(std::clamp(renderingAPI, 0, 2));
 	args << "+set" << "autoloadlights" << (extraLights ? "1" : "0");
 	args << "+set" << "autoloadbrightmaps" << (extraBrightmaps ? "1" : "0");
 	args << "+set" << "autoloadwidescreen" << (extraWidescreen ? "1" : "0");
@@ -775,7 +780,7 @@ QStringList Profile::buildLaunchArguments(LaunchTargetMode mode, const std::stri
 			args << "+set" << "compatflags" << QString::number(compatflags);
 			args << "+set" << "compatflags2" << QString::number(compatflags2);
 		}
-		else
+		else if (alwaysApplyCompatFlags)
 		{
 			args << "-compatmode" << "0";
 		}
@@ -791,10 +796,13 @@ QStringList Profile::buildLaunchArguments(LaunchTargetMode mode, const std::stri
 		args << "+set" << "gender" << "female";
 	else if (playerGender == 3)
 		args << "+set" << "gender" << "neutral";
-	std::string effectiveLanguage = wadLanguage;
-	if (effectiveLanguage.empty() || effectiveLanguage == "default")
-		effectiveLanguage = (!launcherLanguage.empty() && launcherLanguage != "default") ? launcherLanguage : "auto";
-	args << "+set" << "language" << qStr(effectiveLanguage);
+	std::string effectiveLanguage;
+	if (!wadLanguage.empty() && wadLanguage != "default")
+		effectiveLanguage = wadLanguage;
+	else if (forceLauncherLanguage && !launcherLanguage.empty() && launcherLanguage != "default")
+		effectiveLanguage = launcherLanguage;
+	if (!effectiveLanguage.empty())
+		args << "+set" << "language" << qStr(effectiveLanguage);
 
 	if (!appendAdditionalParameters.empty())
 		args << QProcess::splitCommand(qStr(appendAdditionalParameters));
@@ -802,9 +810,9 @@ QStringList Profile::buildLaunchArguments(LaunchTargetMode mode, const std::stri
 	return args;
 }
 
-std::string Profile::giveLaunchCommand(LaunchTargetMode mode, const std::string& launcherLanguage) const
+std::string Profile::giveLaunchCommand(LaunchTargetMode mode, const std::string& launcherLanguage, bool forceLauncherLanguage) const
 {
-	return formatLaunchCommand(buildLaunchArguments(mode, launcherLanguage));
+	return formatLaunchCommand(buildLaunchArguments(mode, launcherLanguage, forceLauncherLanguage));
 }
 
 LauncherConfig loadLauncherConfig()
@@ -1031,14 +1039,23 @@ namespace
 		p.screenshotDirPath = fromStoredPath(obj["screenshotDirPath"].toString(), profFolder);
 		p.demoDirPath = fromStoredPath(obj["demoDirPath"].toString(), profFolder);
 
-		p.fullscreen = obj["fullscreen"].toBool(true);
-		p.vsync = obj["vsync"].toBool(false);
+		const auto readTriState = [](const QJsonValue& val, int fallback = -1) -> int
+		{
+			if (val.isBool())
+				return val.toBool() ? 1 : 0;
+			if (val.isDouble())
+				return std::clamp(val.toInt(fallback), -1, 1);
+			return fallback;
+		};
+
+		p.fullscreen = readTriState(obj["fullscreen"], -1);
+		p.vsync = readTriState(obj["vsync"], -1);
 		p.loadSupportWads = obj["loadSupportWads"].toBool(true);
 		p.disableAutoload = obj["disableAutoload"].toBool(false);
-		p.enableDynLights = obj["enableDynLights"].toBool(true);
-		p.enableShadowmaps = obj["enableShadowmaps"].toBool(false);
+		p.enableDynLights = readTriState(obj["enableDynLights"], -1);
+		p.enableShadowmaps = readTriState(obj["enableShadowmaps"], -1);
 		p.fileLoadStrictness = obj["fileLoadStrictness"].toInt(-1);
-		p.renderingAPI = std::clamp(obj["renderingAPI"].toInt(1), 0, 2);
+		p.renderingAPI = std::clamp(obj["renderingAPI"].toInt(-1), -1, 2);
 		p.extraLights = obj["extraLights"].toBool(true);
 		p.extraBrightmaps = obj["extraBrightmaps"].toBool(true);
 		p.extraWidescreen = obj["extraWidescreen"].toBool(true);

@@ -473,7 +473,7 @@ QWidget* ProfileSettingsDialog::buildLaunchTab()
 	comboPlayerGender->addItems({LStr("OPTVAL_DEFAULT", "Default"), LStr("OPTVAL_MALE", "Male"), LStr("OPTVAL_FEMALE", "Female"), LStr("OPTVAL_NEUTRAL", "Neutral")});
 
 	comboWadLang = new QComboBox(grpPlayer);
-	comboWadLang->addItem(LStr("LAUNCHER_LANG_DEFAULT", "Default (Launcher Language)"), "default");
+	comboWadLang->addItem(LStr("LAUNCHER_INGAME_OPTION", "In-Game Option"), "default");
 	for (const auto& lang : getLauncherLanguages())
 		comboWadLang->addItem(lang.name, lang.code);
 
@@ -781,29 +781,42 @@ QWidget* ProfileSettingsDialog::buildOutputTab()
 	QWidget* tab = new QWidget(this);
 	QHBoxLayout* cols = new QHBoxLayout(tab);
 
+	auto makeTriStateCombo = [](QWidget* parent) -> QComboBox*
+	{
+		auto* combo = new QComboBox(parent);
+		combo->addItem(LStr("LAUNCHER_INGAME_OPTION", "In-Game Option"), -1);
+		combo->addItem(LStr("OPTVAL_ON", "On"), 1);
+		combo->addItem(LStr("OPTVAL_OFF", "Off"), 0);
+		return combo;
+	};
+
 	QVBoxLayout* leftCol = new QVBoxLayout();
 	QGroupBox* grpGen = new QGroupBox(LStr("PICKER_GENERAL", "General"), tab);
 	grpGen->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 	QVBoxLayout* genBox = new QVBoxLayout(grpGen);
-	chkFullscreen = new QCheckBox(LStr("VIDMNU_FULLSCREEN", "Fullscreen"), grpGen);
-	chkVsync = new QCheckBox(LStr("DSPLYMNU_VSYNC", "Vertical Sync"), grpGen);
-	chkSupportWads = new QCheckBox(LStr("PICKER_SUPPORTWADS", "Load Support WADs"), grpGen);
-	chkSupportWads->setToolTip(LStr("LAUNCHER_SUPPORTWADS_TIP", "Loads optional ID24 support resources (id24res.wad) when available, adding Legacy of Rust / ID24 weapons and assets. Automatically disabled in multiplayer."));
-	chkDisableAutoload = new QCheckBox(LStr("PICKER_NOAUTOLOAD", "Disable Autoload"), grpGen);
-	chkDisableAutoload->setToolTip(LStr("LAUNCHER_NOAUTOLOAD_TIP", "Skips Global.Autoload, per-IWAD autoload sections, zvox.wad, and skins/ (-noautoload). Extra Graphics on the right are controlled separately."));
 
-	for (QCheckBox* c : {chkFullscreen, chkVsync, chkSupportWads, chkDisableAutoload})
-		genBox->addWidget(c);
-
-	QFormLayout* strictForm = new QFormLayout();
-	strictForm->setContentsMargins(0, 6, 0, 0);
+	QFormLayout* genForm = new QFormLayout();
+	genForm->setContentsMargins(0, 0, 0, 0);
+	comboFullscreen = makeTriStateCombo(grpGen);
+	comboVsync = makeTriStateCombo(grpGen);
 	comboFileLoadStrictness = new QComboBox(grpGen);
 	comboFileLoadStrictness->addItem(LStr("LAUNCHER_INHERIT_INI", "From INI"), -1);
 	comboFileLoadStrictness->addItem(LStr("OPTVAL_DEFAULT", "Default"), REQUIRE_DEFAULT);
 	comboFileLoadStrictness->addItem(LStr("OPTVAL_LAX", "Lax"), REQUIRE_NONE);
 	comboFileLoadStrictness->addItem(LStr("OPTVAL_STRICT", "Strict"), REQUIRE_ALL);
-	strictForm->addRow(ensureTrailingColon(LStr("PICKER_FILELOADING", "File Loading")), comboFileLoadStrictness);
-	genBox->addLayout(strictForm);
+	genForm->addRow(ensureTrailingColon(LStr("VIDMNU_FULLSCREEN", "Fullscreen")), comboFullscreen);
+	genForm->addRow(ensureTrailingColon(LStr("DSPLYMNU_VSYNC", "Vertical Sync")), comboVsync);
+	genForm->addRow(ensureTrailingColon(LStr("PICKER_FILELOADING", "File Loading")), comboFileLoadStrictness);
+	genBox->addLayout(genForm);
+
+	genBox->addSpacing(6);
+	chkSupportWads = new QCheckBox(LStr("PICKER_SUPPORTWADS", "Load Support WADs"), grpGen);
+	chkSupportWads->setToolTip(LStr("LAUNCHER_SUPPORTWADS_TIP", "Loads optional ID24 support resources (id24res.wad) when available, adding Legacy of Rust / ID24 weapons and assets. Automatically disabled in multiplayer."));
+	chkDisableAutoload = new QCheckBox(LStr("PICKER_NOAUTOLOAD", "Disable Autoload"), grpGen);
+	chkDisableAutoload->setToolTip(LStr("LAUNCHER_NOAUTOLOAD_TIP", "Skips Global.Autoload, per-IWAD autoload sections, zvox.wad, and skins/ (-noautoload). Extra Graphics on the right are controlled separately."));
+	for (QCheckBox* c : {chkSupportWads, chkDisableAutoload})
+		genBox->addWidget(c);
+
 	leftCol->addWidget(grpGen);
 	leftCol->addStretch();
 
@@ -812,15 +825,12 @@ QWidget* ProfileSettingsDialog::buildOutputTab()
 	QGroupBox* grpApi = new QGroupBox(LStr("PICKER_PREFERBACKEND", "Rendering API"), tab);
 	grpApi->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
 	QVBoxLayout* apiBox = new QVBoxLayout(grpApi);
-	QButtonGroup* apiGroup = new QButtonGroup(grpApi);
-	radioVulkan = new QRadioButton(LStr("OPTVAL_VULKAN", "Vulkan"), grpApi);
-	radioOpenGL = new QRadioButton(LStr("OPTVAL_OPENGL", "OpenGL"), grpApi);
-	radioGLES = new QRadioButton(LStr("OPTVAL_OPENGLES", "OpenGL ES"), grpApi);
-	for (QRadioButton* r : {radioVulkan, radioOpenGL, radioGLES})
-	{
-		apiGroup->addButton(r);
-		apiBox->addWidget(r);
-	}
+	comboRenderingAPI = new QComboBox(grpApi);
+	comboRenderingAPI->addItem(LStr("LAUNCHER_INGAME_OPTION", "In-Game Option"), -1);
+	comboRenderingAPI->addItem(LStr("OPTVAL_VULKAN", "Vulkan"), 1);
+	comboRenderingAPI->addItem(LStr("OPTVAL_OPENGL", "OpenGL"), 0);
+	comboRenderingAPI->addItem(LStr("OPTVAL_OPENGLES", "OpenGL ES"), 2);
+	apiBox->addWidget(comboRenderingAPI);
 
 	QGroupBox* grpExtra = new QGroupBox(LStr("PICKER_EXTRA", "Extra Graphics"), tab);
 	grpExtra->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Maximum);
@@ -828,10 +838,16 @@ QWidget* ProfileSettingsDialog::buildOutputTab()
 	chkLights = new QCheckBox(LStr("PICKER_LIGHTS", "Lights"), grpExtra);
 	chkBrightmaps = new QCheckBox(LStr("PICKER_BRIGHTMAPS", "Brightmaps"), grpExtra);
 	chkWidescreen = new QCheckBox(LStr("PICKER_WIDESCREEN", "Widescreen"), grpExtra);
-	chkDynLights = new QCheckBox(LStr("GLLIGHTMNU_LIGHTSENABLED", "Dynamic Lights"), grpExtra);
-	chkShadowmaps = new QCheckBox(LStr("GLLIGHTMNU_LIGHTSHADOWMAP", "Enable Shadowmaps"), grpExtra);
-	for (QCheckBox* c : {chkLights, chkBrightmaps, chkWidescreen, chkDynLights, chkShadowmaps})
+	for (QCheckBox* c : {chkLights, chkBrightmaps, chkWidescreen})
 		extraBox->addWidget(c);
+
+	QFormLayout* extraForm = new QFormLayout();
+	extraForm->setContentsMargins(0, 6, 0, 0);
+	comboDynLights = makeTriStateCombo(grpExtra);
+	comboShadowmaps = makeTriStateCombo(grpExtra);
+	extraForm->addRow(ensureTrailingColon(LStr("GLLIGHTMNU_LIGHTSENABLED", "Dynamic Lights")), comboDynLights);
+	extraForm->addRow(ensureTrailingColon(LStr("GLLIGHTMNU_LIGHTSHADOWMAP", "Enable Shadowmaps")), comboShadowmaps);
+	extraBox->addLayout(extraForm);
 
 	rightCol->addWidget(grpApi);
 	rightCol->addWidget(grpExtra);
@@ -1536,12 +1552,18 @@ void ProfileSettingsDialog::loadFromProfile()
 	}
 	rebuildModList(profile.mods);
 
-	chkFullscreen->setChecked(profile.fullscreen);
-	chkVsync->setChecked(profile.vsync);
+	auto selectComboByData = [](QComboBox* combo, int val)
+	{
+		const int idx = combo->findData(val);
+		combo->setCurrentIndex(idx >= 0 ? idx : 0);
+	};
+
+	selectComboByData(comboFullscreen, profile.fullscreen);
+	selectComboByData(comboVsync, profile.vsync);
 	chkSupportWads->setChecked(profile.loadSupportWads);
 	chkDisableAutoload->setChecked(profile.disableAutoload);
-	chkDynLights->setChecked(profile.enableDynLights);
-	chkShadowmaps->setChecked(profile.enableShadowmaps);
+	selectComboByData(comboDynLights, profile.enableDynLights);
+	selectComboByData(comboShadowmaps, profile.enableShadowmaps);
 	{
 		const int targetStrict = profile.fileLoadStrictness;
 		int strictIdx = comboFileLoadStrictness->findData(targetStrict);
@@ -1552,12 +1574,7 @@ void ProfileSettingsDialog::loadFromProfile()
 		}
 		comboFileLoadStrictness->setCurrentIndex(strictIdx);
 	}
-	if (profile.renderingAPI == 0)
-		radioOpenGL->setChecked(true);
-	else if (profile.renderingAPI == 2)
-		radioGLES->setChecked(true);
-	else
-		radioVulkan->setChecked(true);
+	selectComboByData(comboRenderingAPI, profile.renderingAPI);
 
 	chkLights->setChecked(profile.extraLights);
 	chkBrightmaps->setChecked(profile.extraBrightmaps);
@@ -1643,19 +1660,14 @@ void ProfileSettingsDialog::writeToProfile(Profile& target) const
 			target.disabledMods.push_back(m);
 	}
 
-	target.fullscreen = chkFullscreen->isChecked();
-	target.vsync = chkVsync->isChecked();
+	target.fullscreen = comboFullscreen->currentData().toInt();
+	target.vsync = comboVsync->currentData().toInt();
 	target.loadSupportWads = chkSupportWads->isChecked();
 	target.disableAutoload = chkDisableAutoload->isChecked();
-	target.enableDynLights = chkDynLights->isChecked();
-	target.enableShadowmaps = chkShadowmaps->isChecked();
+	target.enableDynLights = comboDynLights->currentData().toInt();
+	target.enableShadowmaps = comboShadowmaps->currentData().toInt();
 	target.fileLoadStrictness = comboFileLoadStrictness->currentData().toInt();
-	if (radioOpenGL->isChecked())
-		target.renderingAPI = 0;
-	else if (radioGLES->isChecked())
-		target.renderingAPI = 2;
-	else
-		target.renderingAPI = 1;
+	target.renderingAPI = comboRenderingAPI->currentData().toInt();
 	target.extraLights = chkLights->isChecked();
 	target.extraBrightmaps = chkBrightmaps->isChecked();
 	target.extraWidescreen = chkWidescreen->isChecked();

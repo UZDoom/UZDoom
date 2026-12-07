@@ -22,6 +22,7 @@
 #include <QMainWindow>
 #include <QPixmap>
 #include <QPointer>
+#include <QSet>
 #include <QStringList>
 #include <atomic>
 #include <functional>
@@ -153,6 +154,8 @@ private:
 	std::vector<Profile> profiles;
 	bool showUpcomingReleaseNotes = false;
 	bool bannerChanged = false;
+	bool languageChanged = false;
+	QSet<QString> languageSyncedInis;
 	QString lastLaunchedIwad;
 	QStringList forwardedStartupArgs;
 	QMenu* bannerMenu = nullptr;
