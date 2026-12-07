@@ -519,19 +519,6 @@ QIcon makeLauncherIcon(const QString& iconKind, const QColor& color, int size)
 		p.drawLine(QPointF(m + w * 0.15, m + h * 0.15), QPointF(m + w * 0.85, m + h * 0.85));
 		p.drawLine(QPointF(m + w * 0.85, m + h * 0.15), QPointF(m + w * 0.15, m + h * 0.85));
 	}
-	else if (iconKind == "kick")
-	{
-		p.drawEllipse(QPointF(cx, m + h * 0.25), w * 0.2, h * 0.2);
-		p.drawLine(QPointF(cx - w * 0.25, m + h * 0.85), QPointF(cx + w * 0.15, m + h * 0.5));
-		p.drawLine(QPointF(cx + w * 0.2, cy), QPointF(m + w, cy));
-		p.drawLine(QPointF(m + w * 0.8, cy - h * 0.15), QPointF(m + w, cy));
-		p.drawLine(QPointF(m + w * 0.8, cy + h * 0.15), QPointF(m + w, cy));
-	}
-	else if (iconKind == "ban")
-	{
-		p.drawEllipse(QRectF(m, m, w, h));
-		p.drawLine(QPointF(m + w * 0.18, m + h * 0.18), QPointF(m + w * 0.82, m + h * 0.82));
-	}
 	p.end();
 
 	QPixmapCache::insert(cacheKey, pm);

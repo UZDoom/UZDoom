@@ -962,9 +962,6 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 			else
 			{
 				prof.isIWAD = checkIsIWADFileWithoutDb(primaryStd);
-				const QFileInfo primaryFi(primaryFile);
-				if (primaryFi.lastModified().isValid())
-					prof.releaseDate = stdStr(primaryFi.lastModified().date().toString(QStringLiteral("dd-MM-yyyy")));
 				enrichFromTxtSidecar(primaryFile, prof, true, true, extractDir);
 			}
 
@@ -1054,10 +1051,6 @@ ImportOutcome importGameFileIntoProfiles(const std::string& filePath, const std:
 				break;
 			}
 		}
-		if (fi.birthTime().isValid())
-			prof.releaseDate = stdStr(fi.birthTime().date().toString(QStringLiteral("dd-MM-yyyy")));
-		else if (fi.lastModified().isValid())
-			prof.releaseDate = stdStr(fi.lastModified().date().toString(QStringLiteral("dd-MM-yyyy")));
 		enrichFromTxtSidecar(fi.absoluteFilePath(), prof, false, !matchedEngineIwadName);
 	}
 
@@ -1194,8 +1187,7 @@ std::vector<DiscoveredIWadCandidate> scanUnregisteredIWADs(
 		{
 			cand.title = !engineName.empty() ? engineName : stdStr(fi.completeBaseName());
 			cand.author = "Unknown";
-			if (fi.lastModified().isValid())
-				cand.releaseDate = stdStr(fi.lastModified().date().toString(QStringLiteral("dd-MM-yyyy")));
+			cand.releaseDate = "Unknown";
 		}
 		discovered.push_back(std::move(cand));
 	};
@@ -1241,7 +1233,7 @@ int commitDiscoveredIWADs(std::vector<Profile>& profiles, const std::vector<Disc
 		Profile prof;
 		prof.title = cand.title;
 		prof.author = cand.author;
-		prof.releaseDate = cand.releaseDate;
+		prof.releaseDate = normalizeReleaseDate(cand.releaseDate);
 		prof.isIWAD = true;
 		prof.iwadPath = cand.absPath;
 		prof.orderIndex = static_cast<int>(profiles.size());

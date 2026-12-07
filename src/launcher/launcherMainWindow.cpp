@@ -125,15 +125,18 @@ namespace
 
 	QDate parseProfileReleaseDate(const std::string& raw)
 	{
-		const QString s = QString::fromStdString(normalizeReleaseDate(raw)).trimmed();
-		if (s.isEmpty() || s.compare("Unknown", Qt::CaseInsensitive) == 0)
-			return {};
-		if (QDate d = QDate::fromString(s, "dd-MM-yyyy"); d.isValid())
+		const QString s = QString::fromStdString(normalizeReleaseDate(raw));
+		if (QDate d = QDate::fromString(s, QStringLiteral("dd-MM-yyyy")); d.isValid())
 			return d;
-		static const QRegularExpression yearRe("\\b(19\\d\\d|20\\d\\d)\\b");
-		const QRegularExpressionMatch m = yearRe.match(s);
-		if (m.hasMatch())
-			return QDate(m.captured(1).toInt(), 1, 1);
+		if (QDate d = QDate::fromString(s, QStringLiteral("MM-yyyy")); d.isValid())
+			return d;
+		bool ok = false;
+		if (s.size() == 4)
+		{
+			const int y = s.toInt(&ok);
+			if (ok)
+				return QDate(y, 1, 1);
+		}
 		return {};
 	}
 
@@ -1201,7 +1204,7 @@ void LauncherMainWindow::updateTableRow(int tableRow, int profileIdx)
 		? LStr("TXT_UNKNOWN", "Unknown")
 		: QString::fromStdString(p.author);
 	table->setItem(tableRow, 3, makeItem(authorText));
-	const QString releaseText = (p.releaseDate.empty() || QString::fromStdString(p.releaseDate).compare("Unknown", Qt::CaseInsensitive) == 0)
+	const QString releaseText = (p.releaseDate.empty() || p.releaseDate == "?" || QString::fromStdString(p.releaseDate).compare("Unknown", Qt::CaseInsensitive) == 0)
 		? LStr("TXT_UNKNOWN", "Unknown")
 		: QString::fromStdString(p.releaseDate);
 	table->setItem(tableRow, 4, makeItem(releaseText, Qt::AlignCenter));

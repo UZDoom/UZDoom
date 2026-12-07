@@ -437,59 +437,94 @@ QString formatPlaytime(uint64_t minutes)
 std::string normalizeReleaseDate(const std::string& raw)
 {
 	QString s = qStr(raw).trimmed();
-	if (s.isEmpty() || s.compare("Unknown", Qt::CaseInsensitive) == 0)
+	if (s.isEmpty() || s == QStringLiteral("?") || s.compare("Unknown", Qt::CaseInsensitive) == 0)
 		return "Unknown";
 
-	QString cleaned = s;
-	cleaned.replace(QRegularExpression("\\b(\\d{1,2})(?:st|nd|rd|th)\\b", QRegularExpression::CaseInsensitiveOption), "\\1");
-	cleaned.replace(QRegularExpression("\\s+"), " ");
+	static const QRegularExpression reParen("\\s*\\([^)]*\\)$");
+	static const QRegularExpression reOrdinal("\\b(\\d{1,2})(?:st|nd|rd|th)\\b", QRegularExpression::CaseInsensitiveOption);
+	static const QRegularExpression reNumSep("\\s*[.\\-/]+\\s*");
+	static const QRegularExpression reTextSep("[.\\-/]+");
 
-	auto fmt = [](const QDate& d) -> std::string
-	{
-		return stdStr(d.toString(QStringLiteral("dd-MM-yyyy")));
-	};
+	s.remove(reParen);
+	s.replace(reOrdinal, QStringLiteral("\\1"));
+	s.remove(QLatin1Char(','));
+	s = s.simplified();
 
-	static const QRegularExpression reYmd("^(\\d{4})[.\\-/]+(\\d{1,2})[.\\-/]+(\\d{1,2})(?:\\s*\\([^)]*\\))?$");
-	if (const auto m = reYmd.match(cleaned); m.hasMatch())
+	const QStringList parts = s.split(reNumSep, Qt::SkipEmptyParts);
+	if (parts.size() >= 1 && parts.size() <= 3)
 	{
-		const QDate d(m.captured(1).toInt(), m.captured(2).toInt(), m.captured(3).toInt());
-		if (d.isValid())
-			return fmt(d);
+		bool allDigits = true;
+		int v[3] = {};
+		for (int i = 0; i < parts.size(); ++i)
+		{
+			bool ok = false;
+			v[i] = parts[i].toInt(&ok);
+			if (!ok || v[i] < 0 || parts[i].startsWith(QLatin1Char('+')))
+			{
+				allDigits = false;
+				break;
+			}
+		}
+		if (allDigits)
+		{
+			if (parts.size() == 3)
+			{
+				int d = v[0], m = v[1], y = v[2];
+				if (parts[0].size() == 4)
+				{
+					y = v[0]; m = v[1]; d = v[2];
+				}
+				else
+				{
+					if (parts[2].size() == 2)
+						y += (y >= 70 ? 1900 : 2000);
+					else if (parts[2].size() != 4)
+						y = 0;
+					if (d <= 12 && m > 12)
+						std::swap(d, m);
+				}
+				if (const QDate date(y, m, d); date.isValid())
+					return stdStr(date.toString(QStringLiteral("dd-MM-yyyy")));
+			}
+			else if (parts.size() == 2)
+			{
+				int y = 0, m = 0;
+				if (parts[0].size() == 4) { y = v[0]; m = v[1]; }
+				else if (parts[1].size() == 4) { m = v[0]; y = v[1]; }
+				if (const QDate date(y, m, 1); date.isValid())
+					return stdStr(date.toString(QStringLiteral("MM-yyyy")));
+			}
+			else if (parts[0].size() == 4 && v[0] >= 1900 && v[0] <= 2099)
+			{
+				return stdStr(parts[0]);
+			}
+		}
 	}
 
-	static const QRegularExpression reDmy("^(\\d{1,2})[.\\-/]+(\\d{1,2})[.\\-/]+(\\d{2}|\\d{4})(?:\\s*\\([^)]*\\))?$");
-	if (const auto m = reDmy.match(cleaned); m.hasMatch())
-	{
-		const int a = m.captured(1).toInt();
-		const int b = m.captured(2).toInt();
-		int y = m.captured(3).toInt();
-		if (m.captured(3).size() == 2)
-			y += (y >= 70 ? 1900 : 2000);
-		QDate d;
-		if (a > 12)
-			d = QDate(y, b, a);
-		else if (b > 12)
-			d = QDate(y, a, b);
-		else
-			d = QDate(y, b, a);
-		if (d.isValid())
-			return fmt(d);
-	}
+	QString textDate = s;
+	textDate.replace(reTextSep, QStringLiteral(" "));
+	textDate = textDate.simplified();
 
 	const QLocale cLoc = QLocale::c();
-	static const char* const kTextFormats[] = {
-		"MMMM d, yyyy", "MMM d, yyyy", "MMMM d yyyy", "MMM d yyyy",
-		"d MMMM yyyy", "d MMM yyyy", "d MMMM, yyyy", "d MMM, yyyy",
-		"d-MMM-yyyy", "d-MMMM-yyyy", "yyyy MMM d", "yyyy MMMM d"
+	static const char* const kFullFormats[] = {
+		"MMMM d yyyy", "MMM d yyyy", "d MMMM yyyy", "d MMM yyyy", "yyyy MMMM d", "yyyy MMM d"
 	};
-	for (const char* pat : kTextFormats)
+	for (const char* pat : kFullFormats)
 	{
-		const QDate d = cLoc.toDate(cleaned, QLatin1String(pat));
-		if (d.isValid())
-			return fmt(d);
+		if (const QDate date = cLoc.toDate(textDate, QLatin1String(pat)); date.isValid())
+			return stdStr(date.toString(QStringLiteral("dd-MM-yyyy")));
 	}
 
-	return stdStr(s);
+	static const char* const kMonthYearFormats[] = {
+		"MMMM yyyy", "MMM yyyy", "yyyy MMMM", "yyyy MMM"
+	};
+	for (const char* pat : kMonthYearFormats)
+	{
+		if (const QDate date = cLoc.toDate(textDate, QLatin1String(pat)); date.isValid())
+			return stdStr(date.toString(QStringLiteral("MM-yyyy")));
+	}
+
+	return "Unknown";
 }
 
 std::string sanitizeFolderName(const std::string& name)

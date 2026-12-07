@@ -223,7 +223,6 @@ void NetStartWindow::ensureRowCount(int limit)
 		return;
 
 	table->setRowCount(limit);
-	const QColor iconColor = palette().color(QPalette::ButtonText);
 	for (int row = oldRows; row < limit; ++row)
 	{
 		table->setItem(row, 0, new QTableWidgetItem(QString::number(row)));
@@ -239,13 +238,13 @@ void NetStartWindow::ensureRowCount(int limit)
 			actLayout->setSpacing(4);
 
 			QToolButton* btnKick = new QToolButton(actionCell);
-			btnKick->setIcon(makeLauncherIcon("kick", iconColor, 14));
+			btnKick->setText(LStr("LAUNCHER_NET_KICK", "Kick"));
 			btnKick->setToolTip(LStr("ACTION_KICK", "Kick Player"));
 			btnKick->setAutoRaise(true);
 			connect(btnKick, &QToolButton::clicked, this, [this, row]() { queueKick(row); });
 
 			QToolButton* btnBan = new QToolButton(actionCell);
-			btnBan->setIcon(makeLauncherIcon("ban", iconColor, 14));
+			btnBan->setText(LStr("LAUNCHER_NET_BAN", "Ban"));
 			btnBan->setToolTip(LStr("ACTION_BAN", "Ban Player"));
 			btnBan->setAutoRaise(true);
 			connect(btnBan, &QToolButton::clicked, this, [this, row]() { queueBan(row); });
