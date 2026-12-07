@@ -24,12 +24,14 @@
 #include "gstrings.h"
 #include "i_specialpaths.h"
 #include "m_argv.h"
+#include "m_misc.h"
 #include "resourcefile.h"
 #include "sc_man.h"
 #include "version.h"
 
 #include <QApplication>
 #include <QDateTime>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -38,9 +40,13 @@
 #include <QImage>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPixmapCache>
+#include <QPushButton>
+#include <QUrl>
+#include <QWidget>
 #include <QtGlobal>
 #include <algorithm>
 #include <cmath>
@@ -239,6 +245,93 @@ bool atomicWriteFile(const QString& destPath, const QByteArray& data)
 		QFile::remove(bakPath);
 	}
 	return true;
+}
+
+QString getGlobalConfigIniPath()
+{
+	QString raw;
+	if (GameConfig != nullptr && GameConfig->GetPathName() && GameConfig->GetPathName()[0])
+		raw = QString::fromUtf8(GameConfig->GetPathName());
+	if (raw.isEmpty())
+		raw = QString::fromUtf8(M_GetConfigPath(false).GetChars());
+	return raw.isEmpty() ? QString() : QFileInfo(raw).absoluteFilePath();
+}
+
+bool ensureGlobalConfigIniExists(QString* outPath)
+{
+	const QString globalPath = getGlobalConfigIniPath();
+	if (outPath)
+		*outPath = globalPath;
+	if (globalPath.isEmpty())
+		return false;
+
+	const QFileInfo fi(globalPath);
+	if (fi.exists() && fi.isFile())
+		return true;
+	if (!QDir().mkpath(fi.absolutePath()))
+		return false;
+	if (GameConfig != nullptr)
+		M_SaveDefaults(nullptr);
+	return QFileInfo(globalPath).isFile();
+}
+
+void openLauncherIniFile(const QString& iniPath, bool isGlobalIni, QWidget* parent)
+{
+	const bool openingGlobal = isGlobalIni || iniPath.trimmed().isEmpty();
+	const QString title = openingGlobal
+		? LStr("LAUNCHER_OPEN_GLOBAL_INI", "Open Global Config File (.INI)")
+		: LStr("LAUNCHER_OPEN_INI", "Open INI");
+	const QString resolved = openingGlobal
+		? getGlobalConfigIniPath()
+		: QFileInfo(iniPath.trimmed()).absoluteFilePath();
+	if (resolved.isEmpty())
+	{
+		QMessageBox::information(parent, title,
+			LStr("LAUNCHER_NO_INI_PATH_MSG", "No INI config file path is configured for this profile yet."));
+		return;
+	}
+
+	const QFileInfo fi(resolved);
+	if (fi.isFile())
+	{
+		QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absoluteFilePath()));
+		return;
+	}
+
+	QMessageBox box(QMessageBox::Information, title,
+		(openingGlobal
+			? LStr("LAUNCHER_GLOBAL_INI_MISSING_MSG", "Global INI file does not exist yet:\n%1\n\nUZDoom creates this file automatically on exit or first launch.")
+			: LStr("LAUNCHER_INI_MISSING_MSG", "INI file does not exist yet:\n%1\n\nUZDoom creates this file automatically on first launch."))
+			.arg(QDir::toNativeSeparators(fi.absoluteFilePath())),
+		QMessageBox::Cancel, parent);
+	QPushButton* btnCreate = box.addButton(
+		openingGlobal
+			? LStr("LAUNCHER_CREATE_DEFAULT_AND_OPEN", "Create Default and Open")
+			: LStr("LAUNCHER_CREATE_AND_OPEN", "Create and Open"),
+		QMessageBox::AcceptRole);
+	QPushButton* btnFolder = box.addButton(LStr("LAUNCHER_OPEN_FOLDER", "Open Folder"), QMessageBox::ActionRole);
+	box.exec();
+
+	if (box.clickedButton() == btnCreate)
+	{
+		bool created = openingGlobal ? ensureGlobalConfigIniExists() : false;
+		if (!openingGlobal && QDir().mkpath(fi.absolutePath()))
+		{
+			QFile f(fi.absoluteFilePath());
+			created = f.open(QIODevice::WriteOnly);
+		}
+		if (created)
+			QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absoluteFilePath()));
+		else
+			QMessageBox::warning(parent, LStr("LAUNCHER_ERROR", "Error"),
+				LStr("LAUNCHER_CREATE_INI_ERR", "Could not create INI file at:\n%1")
+					.arg(QDir::toNativeSeparators(fi.absoluteFilePath())));
+	}
+	else if (box.clickedButton() == btnFolder)
+	{
+		QDir().mkpath(fi.absolutePath());
+		QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absolutePath()));
+	}
 }
 
 QString formatGitBuildDate(const char* rawGitTime)

@@ -91,7 +91,9 @@ private slots:
 	void onRefreshProfiles();
 	void onOpenLauncherFolder();
 	void onOpenExecFolder();
+	void onOpenGlobalIni();
 	void onOpenSelectedProfileFolder();
+	void onOpenSelectedProfileIni();
 	void onToggleSelectedFavorite();
 	void onCloneSelectedProfile();
 	void onExportSelectedProfile();
@@ -179,6 +181,7 @@ private:
 	QAction* actCreateBlank = nullptr;
 	QAction* actOpenLauncherDir = nullptr;
 	QAction* actOpenExecDir = nullptr;
+	QAction* actOpenGlobalIni = nullptr;
 	QAction* actQuit = nullptr;
 	QAction* actHideWhilePlaying = nullptr;
 	QAction* actDontAskAgain = nullptr;

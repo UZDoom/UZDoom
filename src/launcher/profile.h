@@ -138,6 +138,7 @@ std::string normalizeReleaseDate(const std::string& raw);
 std::string sanitizeFolderName(const std::string& name);
 std::string findBestDefaultIWADPath(const std::vector<Profile>& existingProfiles);
 QString expandProfilePathTokens(const QString& rawPath, const QString& profFolder);
+QString resolveProfileIniPath(const QString& rawIni, const QString& profileFilePath, bool* outUsesGlobal = nullptr);
 QString quoteLauncherArg(const QString& arg);
 std::string formatLaunchCommand(const QStringList& args);
 

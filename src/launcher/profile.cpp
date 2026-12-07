@@ -392,6 +392,23 @@ QString expandProfilePathTokens(const QString& rawPath, const QString& profFolde
 	return qStr(fromStoredPath(rawPath, profFolder, false));
 }
 
+QString resolveProfileIniPath(const QString& rawIni, const QString& profileFilePath, bool* outUsesGlobal)
+{
+	const QString globalIni = getGlobalConfigIniPath();
+	const QString trimmed = rawIni.trimmed();
+	if (trimmed.isEmpty())
+	{
+		if (outUsesGlobal)
+			*outUsesGlobal = true;
+		return globalIni;
+	}
+	const QString profDir = profileFilePath.isEmpty() ? QString() : QFileInfo(profileFilePath).absolutePath();
+	const QString resolved = QFileInfo(expandProfilePathTokens(trimmed, profDir)).absoluteFilePath();
+	if (outUsesGlobal)
+		*outUsesGlobal = !globalIni.isEmpty() && normalizePathKey(resolved) == normalizePathKey(globalIni);
+	return resolved;
+}
+
 QString quoteLauncherArg(const QString& arg)
 {
 	if (!arg.isEmpty() && !arg.contains(' ') && !arg.contains('\t') && !arg.contains('"'))

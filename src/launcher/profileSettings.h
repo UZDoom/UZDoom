@@ -103,6 +103,7 @@ private:
 	void syncCompatModeFromFlags();
 	void updateFlagSummary();
 	void updateCommandPreview();
+	void syncGlobalIni(bool toGlobal);
 	QString browsePath(const QString& caption, const QString& filter, const QString& current, bool directory = false);
 
 	Profile& profile;

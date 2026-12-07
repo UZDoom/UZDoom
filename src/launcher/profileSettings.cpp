@@ -44,6 +44,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QMimeData>
@@ -615,6 +616,7 @@ QWidget* ProfileSettingsDialog::buildFilesTab()
 	QFormLayout* pathsForm = new QFormLayout();
 	pathsForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
 	editConfigFile = new QLineEdit(tab);
+	editConfigFile->setPlaceholderText(LStr("LAUNCHER_GLOBAL_INI_PLACEHOLDER", "Leave empty to use Global INI"));
 	connect(editConfigFile, &QLineEdit::textChanged, editConfigFile, [this](const QString& text)
 	{
 		editConfigFile->setToolTip(text.trimmed());
@@ -627,56 +629,32 @@ QWidget* ProfileSettingsDialog::buildFilesTab()
 		const QString p = browsePath(LStr("LAUNCHER_SELECT_CONFIG_TITLE", "Select Config File"), filter, editConfigFile->text());
 		if (!p.isEmpty()) editConfigFile->setText(p);
 	});
-	QPushButton* btnOpenCfg = new QPushButton(LStr("LAUNCHER_OPEN_INI", "Open INI"), tab);
-	connect(btnOpenCfg, &QPushButton::clicked, this, [this]()
+	QPushButton* btnOpenCfg = new QPushButton(LStr("LAUNCHER_INI_MENU", "INI"), tab);
+	QMenu* iniMenu = new QMenu(btnOpenCfg);
+	QAction* actOpenIni = iniMenu->addAction(LStr("LAUNCHER_OPEN_INI", "Open INI"));
+	iniMenu->addSeparator();
+	QAction* actImportIni = iniMenu->addAction(LStr("LAUNCHER_IMPORT_GLOBAL_INI", "Import from Global INI"));
+	QAction* actExportIni = iniMenu->addAction(LStr("LAUNCHER_EXPORT_GLOBAL_INI", "Export to Global INI"));
+	connect(iniMenu, &QMenu::aboutToShow, this, [this, actOpenIni, actImportIni, actExportIni]()
 	{
-		const QString iniPath = editConfigFile->text().trimmed();
-		if (iniPath.isEmpty())
-		{
-			QMessageBox::information(this, LStr("LAUNCHER_OPEN_INI", "Open INI"),
-				LStr("LAUNCHER_NO_INI_PATH_MSG", "No INI config file path is configured for this profile yet."));
-			return;
-		}
-
-		const QString profDir = profile.filePath.empty() ? QString() : QFileInfo(qStr(profile.filePath)).absolutePath();
-		const QFileInfo fi(expandProfilePathTokens(iniPath, profDir));
-		if (fi.exists() && fi.isFile())
-		{
-			QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absoluteFilePath()));
-			return;
-		}
-
-		QMessageBox box(this);
-		box.setIcon(QMessageBox::Information);
-		box.setWindowTitle(LStr("LAUNCHER_OPEN_INI", "Open INI"));
-		box.setText(LStr("LAUNCHER_INI_MISSING_MSG", "INI file does not exist yet:\n%1\n\nUZDoom creates this file automatically on first launch.")
-			.arg(QDir::toNativeSeparators(fi.absoluteFilePath())));
-		QPushButton* btnCreate = box.addButton(LStr("LAUNCHER_CREATE_AND_OPEN", "Create and Open"), QMessageBox::AcceptRole);
-		QPushButton* btnFolder = box.addButton(LStr("LAUNCHER_OPEN_FOLDER", "Open Folder"), QMessageBox::ActionRole);
-		box.addButton(QMessageBox::Cancel);
-		box.exec();
-
-		if (box.clickedButton() == btnCreate)
-		{
-			QDir().mkpath(fi.absolutePath());
-			QFile f(fi.absoluteFilePath());
-			if (f.open(QIODevice::WriteOnly))
-			{
-				f.close();
-				QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absoluteFilePath()));
-			}
-			else
-			{
-				QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"),
-					LStr("LAUNCHER_CREATE_INI_ERR", "Could not create INI file at:\n%1").arg(fi.absoluteFilePath()));
-			}
-		}
-		else if (box.clickedButton() == btnFolder)
-		{
-			QDir().mkpath(fi.absolutePath());
-			QDesktopServices::openUrl(QUrl::fromLocalFile(fi.absolutePath()));
-		}
+		bool usesGlobal = false;
+		resolveProfileIniPath(editConfigFile->text(), qStr(profile.filePath), &usesGlobal);
+		const bool canSync = !usesGlobal && !getGlobalConfigIniPath().isEmpty();
+		actOpenIni->setText(usesGlobal
+			? LStr("LAUNCHER_OPEN_PROFILE_GLOBAL_INI", "Open INI File (Global)")
+			: LStr("LAUNCHER_OPEN_INI", "Open INI"));
+		actImportIni->setEnabled(canSync);
+		actExportIni->setEnabled(canSync);
 	});
+	connect(actOpenIni, &QAction::triggered, this, [this]()
+	{
+		bool usesGlobal = false;
+		const QString resolved = resolveProfileIniPath(editConfigFile->text(), qStr(profile.filePath), &usesGlobal);
+		openLauncherIniFile(resolved, usesGlobal, this);
+	});
+	connect(actImportIni, &QAction::triggered, this, [this]() { syncGlobalIni(false); });
+	connect(actExportIni, &QAction::triggered, this, [this]() { syncGlobalIni(true); });
+	btnOpenCfg->setMenu(iniMenu);
 
 	auto makeOpenDirButton = [&](QLineEdit* dirEdit, const QString& labelName) -> QPushButton*
 	{
@@ -2425,4 +2403,69 @@ void ProfileSettingsDialog::dropEvent(QDropEvent* event)
 	}
 	if (accepted)
 		event->acceptProposedAction();
+}
+
+void ProfileSettingsDialog::syncGlobalIni(bool toGlobal)
+{
+	bool usesGlobal = false;
+	const QString profileIni = resolveProfileIniPath(editConfigFile->text(), qStr(profile.filePath), &usesGlobal);
+	QString globalIni = getGlobalConfigIniPath();
+	if (usesGlobal || profileIni.isEmpty() || globalIni.isEmpty())
+		return;
+
+	const QString title = toGlobal
+		? LStr("LAUNCHER_EXPORT_GLOBAL_INI", "Export to Global INI")
+		: LStr("LAUNCHER_IMPORT_GLOBAL_INI", "Import from Global INI");
+	const QString& src = toGlobal ? profileIni : globalIni;
+	const QString& dst = toGlobal ? globalIni : profileIni;
+
+	if (!QFileInfo(src).isFile())
+	{
+		if (toGlobal)
+		{
+			QMessageBox::information(this, title,
+				LStr("LAUNCHER_EXPORT_PROFILE_MISSING_MSG",
+					"Profile INI file does not exist yet:\n%1\n\nLaunch this profile once or create the INI file before exporting.")
+					.arg(QDir::toNativeSeparators(profileIni)));
+			return;
+		}
+		if (QMessageBox::question(this, title,
+				LStr("LAUNCHER_IMPORT_GLOBAL_MISSING_MSG",
+					"Global INI file does not exist on disk yet:\n%1\n\nGenerate UZDoom's default Global INI first and import it?")
+					.arg(QDir::toNativeSeparators(globalIni)),
+				QMessageBox::Yes | QMessageBox::No, QMessageBox::Yes) != QMessageBox::Yes)
+			return;
+		if (!ensureGlobalConfigIniExists(&globalIni))
+		{
+			QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"),
+				LStr("LAUNCHER_CREATE_INI_ERR", "Could not create INI file at:\n%1")
+					.arg(QDir::toNativeSeparators(globalIni)));
+			return;
+		}
+	}
+
+	if (QFileInfo::exists(dst))
+	{
+		const QString prompt = toGlobal
+			? LStr("LAUNCHER_EXPORT_GLOBAL_OVERWRITE_MSG", "Overwrite the Global INI file with this profile's INI?\n\nFrom:\n%1\n\nTo:\n%2")
+			: LStr("LAUNCHER_IMPORT_GLOBAL_OVERWRITE_MSG", "Overwrite this profile's INI file with the Global INI?\n\nFrom:\n%1\n\nTo:\n%2");
+		if (QMessageBox::question(this, title,
+				prompt.arg(QDir::toNativeSeparators(src), QDir::toNativeSeparators(dst)),
+				QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
+			return;
+	}
+
+	if (!QDir().mkpath(QFileInfo(dst).absolutePath()) || !atomicReplaceFile(src, dst))
+	{
+		const QString err = toGlobal
+			? LStr("LAUNCHER_EXPORT_GLOBAL_INI_ERR", "Failed to copy profile INI to Global INI:\n%1")
+			: LStr("LAUNCHER_IMPORT_GLOBAL_INI_ERR", "Failed to copy Global INI to:\n%1");
+		QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"), err.arg(QDir::toNativeSeparators(dst)));
+		return;
+	}
+
+	const QString okMsg = toGlobal
+		? LStr("LAUNCHER_EXPORT_GLOBAL_INI_OK", "Exported profile INI to Global INI:\n%1")
+		: LStr("LAUNCHER_IMPORT_GLOBAL_INI_OK", "Imported Global INI into:\n%1");
+	QMessageBox::information(this, title, okMsg.arg(QDir::toNativeSeparators(dst)));
 }

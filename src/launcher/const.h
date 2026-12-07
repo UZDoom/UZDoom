@@ -27,6 +27,7 @@
 #include <vector>
 
 class QApplication;
+class QWidget;
 
 inline QString qStr(const std::string& s)
 {
@@ -107,6 +108,9 @@ QString normalizeSlashPath(const QString& path);
 QString normalizePathKey(const QString& path);
 bool atomicReplaceFile(const QString& srcPath, const QString& destPath);
 bool atomicWriteFile(const QString& destPath, const QByteArray& data);
+QString getGlobalConfigIniPath();
+bool ensureGlobalConfigIniExists(QString* outPath = nullptr);
+void openLauncherIniFile(const QString& iniPath, bool isGlobalIni, QWidget* parent = nullptr);
 QString formatGitBuildDate(const char* rawGitTime);
 
 inline QString ensureTrailingColon(QString s)

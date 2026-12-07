@@ -730,6 +730,7 @@ void LauncherMainWindow::rebuildMenus()
 	addMenu->addSeparator();
 	actOpenLauncherDir = addMenu->addAction(QString(), this, &LauncherMainWindow::onOpenLauncherFolder);
 	actOpenExecDir = addMenu->addAction(QString(), this, &LauncherMainWindow::onOpenExecFolder);
+	actOpenGlobalIni = addMenu->addAction(QString(), this, &LauncherMainWindow::onOpenGlobalIni);
 	addMenu->addSeparator();
 	actQuit = addMenu->addAction(QString(), this, &QWidget::close);
 #ifdef Q_OS_WIN
@@ -871,6 +872,8 @@ void LauncherMainWindow::retranslateUi(bool refreshContent)
 	actCreateBlank->setText(LStr("LAUNCHER_MENU_NEW_BLANK", "Create Blank Profile") + QStringLiteral("..."));
 	actOpenLauncherDir->setText(LStr("LAUNCHER_MENU_OPEN_LAUNCHER_DIR", "Open Launcher Data Folder"));
 	actOpenExecDir->setText(LStr("LAUNCHER_MENU_OPEN_APP_DIR", "Open Application Folder"));
+	if (actOpenGlobalIni)
+		actOpenGlobalIni->setText(LStr("LAUNCHER_MENU_OPEN_GLOBAL_INI", "Open Global Config File (.INI)"));
 	actQuit->setText(LStr("PICKER_EXIT", "Exit"));
 
 	langMenu->setTitle(LStr("OPTMNU_LANGUAGE", "Language"));
@@ -1728,10 +1731,13 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 	if (p.recordDemo && !p.selectedLaunchDemoRecord.empty() && !p.demoDirPath.empty())
 		QDir().mkpath(QString::fromStdString(p.demoDirPath));
 
-	const QString iniPath = QString::fromStdString(p.configFilePath).trimmed();
-	const QString langSyncKey = !iniPath.isEmpty() ? normalizePathKey(iniPath) : QStringLiteral("__global_ini__");
+	bool usesGlobalIni = false;
+	const QString resolvedIniPath = resolveProfileIniPath(qStr(p.configFilePath), qStr(p.filePath), &usesGlobalIni);
+	const QString langSyncKey = usesGlobalIni
+		? QStringLiteral("__global_ini__")
+		: normalizePathKey(resolvedIniPath);
 	const bool profileUsesInGameLang = p.wadLanguage.empty() || p.wadLanguage == "default";
-	const bool hasFreshProfileIni = !iniPath.isEmpty() && !QFileInfo::exists(iniPath);
+	const bool hasFreshProfileIni = !usesGlobalIni && !resolvedIniPath.isEmpty() && !QFileInfo::exists(resolvedIniPath);
 	const bool syncLauncherLanguage = profileUsesInGameLang
 		&& ((languageChanged && !languageSyncedInis.contains(langSyncKey))
 			|| (hasFreshProfileIni && !launcherConfig.language.empty()
@@ -2350,6 +2356,11 @@ void LauncherMainWindow::onOpenExecFolder()
 	QDesktopServices::openUrl(QUrl::fromLocalFile(QString::fromStdString(LauncherConst::EXEC_DIR)));
 }
 
+void LauncherMainWindow::onOpenGlobalIni()
+{
+	openLauncherIniFile(QString(), true, this);
+}
+
 void LauncherMainWindow::onOpenSelectedProfileFolder()
 {
 	const int idx = selectedProfileIndex();
@@ -2359,6 +2370,16 @@ void LauncherMainWindow::onOpenSelectedProfileFolder()
 	const QString dir = fi.absolutePath();
 	if (!dir.isEmpty())
 		QDesktopServices::openUrl(QUrl::fromLocalFile(dir));
+}
+
+void LauncherMainWindow::onOpenSelectedProfileIni()
+{
+	const int idx = selectedProfileIndex();
+	if (idx < 0)
+		return;
+	bool usesGlobal = false;
+	const QString resolved = resolveProfileIniPath(qStr(profiles[idx].configFilePath), qStr(profiles[idx].filePath), &usesGlobal);
+	openLauncherIniFile(resolved, usesGlobal, this);
 }
 
 void LauncherMainWindow::onCloneSelectedProfile()
@@ -2520,6 +2541,13 @@ void LauncherMainWindow::onTableContextMenu(const QPoint& pos)
 	QAction* actClone = menu.addAction(LStr("LAUNCHER_CLONE_PROFILE", "Clone Profile") + QStringLiteral("..."), this, &LauncherMainWindow::onCloneSelectedProfile);
 	menu.addAction(LStr("LAUNCHER_EXPORT_PROFILE", "Export Profile") + QStringLiteral("..."), this, &LauncherMainWindow::onExportSelectedProfile);
 	menu.addAction(LStr("LAUNCHER_OPEN_PROFILE_DIR", "Open Profile Folder"), this, &LauncherMainWindow::onOpenSelectedProfileFolder);
+	bool usesGlobalIni = false;
+	resolveProfileIniPath(qStr(profiles[idx].configFilePath), qStr(profiles[idx].filePath), &usesGlobalIni);
+	menu.addAction(
+		usesGlobalIni
+			? LStr("LAUNCHER_OPEN_PROFILE_GLOBAL_INI", "Open INI File (Global)")
+			: LStr("LAUNCHER_OPEN_PROFILE_INI", "Open INI File"),
+		this, &LauncherMainWindow::onOpenSelectedProfileIni);
 	actSettings->setEnabled(idle);
 	actClone->setEnabled(idle);
 
