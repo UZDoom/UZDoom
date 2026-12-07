@@ -49,6 +49,16 @@ struct LauncherThemeDefinition
 	LauncherThemePalette palette;
 };
 
+class QPlainTextEdit;
+
+enum class LogLineSeverity
+{
+	Normal = 0,
+	Warning = 1,
+	Error = 2,
+	Header = 3
+};
+
 std::string normalizeThemeId(const std::string& rawId);
 std::vector<LauncherThemeDefinition> getAllLauncherThemes(bool forceReload = false);
 void invalidateCustomThemesCache();
@@ -57,3 +67,5 @@ bool isAutoLauncherTheme(const std::string& themeId);
 bool isDarkLauncherTheme(const std::string& themeId);
 void applyLauncherTheme(const std::string& themeId);
 const LauncherThemeDefinition& getActiveLauncherTheme();
+LogLineSeverity classifyLogLine(const QString& line);
+void attachLauncherLogHighlighter(QPlainTextEdit* editor);

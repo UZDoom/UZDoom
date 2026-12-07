@@ -15,23 +15,32 @@
 
 #include "netstartwindow.h"
 #include "const.h"
+#include "theme.h"
 
 #include "gstrings.h"
+#include "printf.h"
+#include "v_font.h"
 #include "version.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QEventLoop>
+#include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
+#include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QTableWidget>
+#include <QTextCursor>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <cstring>
 
 #ifdef __APPLE__
 extern void I_CocoaSetQtModalActive(bool active);
@@ -39,6 +48,7 @@ extern void I_CocoaSetQtQuitCallback(void (*cb)());
 #endif
 
 NetStartWindow* NetStartWindow::Instance = nullptr;
+bool NetStartWindow::LastSessionHadError = false;
 
 namespace
 {
@@ -48,6 +58,33 @@ namespace
 	constexpr int kNetStatusWaiting = 2;
 	constexpr int kNetStatusReady = 3;
 	constexpr int kNetPollIntervalMs = 500;
+	constexpr int kNetTimeoutHintTicks = 16; // 8 seconds
+	constexpr size_t kMaxConsoleBufferBytes = 64 * 1024;
+
+	std::string ConsoleBuffer;
+	bool CaptureConsole = true;
+
+	std::string stripDoomColorEscapes(const char* text)
+	{
+		if (!text || !*text)
+			return {};
+		std::string out;
+		out.reserve(std::strlen(text));
+		for (const uint8_t* ptr = reinterpret_cast<const uint8_t*>(text); *ptr != 0;)
+		{
+			if (*ptr == TEXTCOLOR_ESCAPE)
+			{
+				++ptr;
+				V_ParseFontColor(ptr, CR_UNTRANSLATED, CR_YELLOW);
+			}
+			else
+			{
+				out.push_back((*ptr >= 0x1D && *ptr <= 0x1F) ? '-' : static_cast<char>(*ptr));
+				++ptr;
+			}
+		}
+		return out;
+	}
 
 	QString statusTextForCode(int status)
 	{
@@ -63,6 +100,27 @@ namespace
 			return {};
 		}
 	}
+
+#ifdef __APPLE__
+	struct CocoaNetModalGuard
+	{
+		CocoaNetModalGuard()
+		{
+			I_CocoaSetQtModalActive(true);
+			I_CocoaSetQtQuitCallback([]() { NetStartWindow::NetClose(); });
+		}
+		~CocoaNetModalGuard()
+		{
+			I_CocoaSetQtQuitCallback(nullptr);
+			I_CocoaSetQtModalActive(false);
+		}
+	};
+#endif
+}
+
+void NetStartWindow_AppendConsole(const char* text)
+{
+	NetStartWindow::AppendConsoleOutput(text);
 }
 
 NetStartWindow::NetStartWindow(bool host, QWidget* parent)
@@ -79,6 +137,7 @@ NetStartWindow::NetStartWindow(bool host, QWidget* parent)
 	QHBoxLayout* headerRow = new QHBoxLayout();
 	msgLabel = new QLabel(LStr("NETMENU_WAITING", "Waiting for other players..."), this);
 	msgLabel->setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
+	msgLabel->setWordWrap(true);
 	QFont mf = msgLabel->font();
 	mf.setBold(true);
 	msgLabel->setFont(mf);
@@ -114,7 +173,25 @@ NetStartWindow::NetStartWindow(bool host, QWidget* parent)
 
 	mainLayout->addWidget(table, 1);
 
+	consoleView = new QPlainTextEdit(this);
+	consoleView->setReadOnly(true);
+	consoleView->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+	consoleView->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+	consoleView->setMinimumHeight(90);
+	consoleView->setMaximumHeight(130);
+	consoleView->setMaximumBlockCount(1000);
+	attachLauncherLogHighlighter(consoleView);
+	if (!ConsoleBuffer.empty())
+	{
+		consoleView->setPlainText(QString::fromUtf8(ConsoleBuffer.data(), static_cast<int>(ConsoleBuffer.size())));
+		consoleView->moveCursor(QTextCursor::End);
+	}
+	mainLayout->addWidget(consoleView);
+
 	QHBoxLayout* btnLayout = new QHBoxLayout();
+	btnCopyOutput = new QPushButton(LStr("LAUNCHER_NET_COPY_OUTPUT", "Copy Output"), this);
+	connect(btnCopyOutput, &QPushButton::clicked, this, &NetStartWindow::onCopyOutput);
+	btnLayout->addWidget(btnCopyOutput);
 	btnLayout->addStretch();
 	btnAbort = new QPushButton(LStr("ACTION_ABORT", "Abort"), this);
 	connect(btnAbort, &QPushButton::clicked, this, &NetStartWindow::onAbort);
@@ -217,8 +294,22 @@ void NetStartWindow::queueBan(int client)
 		banQueue.push_back(client);
 }
 
+void NetStartWindow::appendConsoleChunk(const QString& text)
+{
+	if (!consoleView || text.isEmpty())
+		return;
+	QScrollBar* sb = consoleView->verticalScrollBar();
+	const bool atBottom = !sb || sb->value() >= sb->maximum() - 4;
+	QTextCursor cursor = consoleView->textCursor();
+	cursor.movePosition(QTextCursor::End);
+	cursor.insertText(text);
+	if (atBottom && sb)
+		sb->setValue(sb->maximum());
+}
+
 void NetStartWindow::NetInit(const char* message, bool host)
 {
+	LastSessionHadError = false;
 	if (Instance && Instance->hosting != host)
 		NetDone();
 
@@ -233,12 +324,25 @@ void NetStartWindow::NetInit(const char* message, bool host)
 		Instance->aborted = false;
 		Instance->exitReason = false;
 		Instance->shouldStart = false;
+		Instance->errorState = false;
+		Instance->hostResponded = false;
+		Instance->waitingTicks = 0;
 		Instance->kickQueue.clear();
 		Instance->banQueue.clear();
 		Instance->kickButtons.clear();
 		Instance->banButtons.clear();
 		Instance->table->setRowCount(0);
+		Instance->table->setVisible(true);
+		if (Instance->consoleView)
+		{
+			Instance->consoleView->setMaximumHeight(130);
+			if (auto* vlayout = qobject_cast<QVBoxLayout*>(Instance->layout()))
+				vlayout->setStretchFactor(Instance->consoleView, 0);
+		}
 		Instance->progressLabel->clear();
+		Instance->msgLabel->setStyleSheet(QString());
+		if (Instance->btnAbort)
+			Instance->btnAbort->setText(LStr("ACTION_ABORT", "Abort"));
 		if (Instance->btnStart)
 			Instance->btnStart->setEnabled(true);
 		if (!Instance->isVisible())
@@ -251,7 +355,7 @@ void NetStartWindow::NetInit(const char* message, bool host)
 
 void NetStartWindow::NetMessage(const char* message)
 {
-	if (Instance && message)
+	if (Instance && message && !Instance->errorState)
 	{
 		Instance->msgLabel->setText(QString::fromUtf8(message));
 		if (!Instance->inCallback)
@@ -259,10 +363,108 @@ void NetStartWindow::NetMessage(const char* message)
 	}
 }
 
+void NetStartWindow::AppendConsoleOutput(const char* text)
+{
+	if (!CaptureConsole)
+		return;
+	const std::string clean = stripDoomColorEscapes(text);
+	if (clean.empty())
+		return;
+
+	ConsoleBuffer.append(clean);
+	if (ConsoleBuffer.size() > kMaxConsoleBufferBytes)
+	{
+		size_t trimPos = ConsoleBuffer.size() - kMaxConsoleBufferBytes;
+		const size_t nl = ConsoleBuffer.find('\n', trimPos);
+		if (nl != std::string::npos && nl + 1 < ConsoleBuffer.size())
+			trimPos = nl + 1;
+		ConsoleBuffer.erase(0, trimPos);
+	}
+
+	if (Instance)
+		Instance->appendConsoleChunk(QString::fromUtf8(clean.data(), static_cast<int>(clean.size())));
+}
+
+void NetStartWindow::StopConsoleCapture()
+{
+	CaptureConsole = false;
+	ConsoleBuffer.clear();
+	ConsoleBuffer.shrink_to_fit();
+}
+
+bool NetStartWindow::NetError(const char* message, bool host)
+{
+	if (!Instance)
+	{
+		ensureLauncherQtApplication();
+		Instance = new NetStartWindow(host);
+	}
+
+	QPointer<NetStartWindow> win(Instance);
+	win->errorState = true;
+	LastSessionHadError = true;
+	win->aborted = false;
+	win->exitReason = false;
+	if (win->timer)
+		win->timer->stop();
+
+	const QString trimmed = message ? QString::fromUtf8(message).trimmed() : QString();
+	if (!trimmed.isEmpty())
+	{
+		const std::string utf8 = trimmed.toStdString();
+		if (ConsoleBuffer.find(utf8) == std::string::npos)
+			AppendConsoleOutput(("NetLobby:: Error: " + utf8 + "\n").c_str());
+	}
+
+	win->msgLabel->setStyleSheet(QStringLiteral("QLabel { color: %1; }")
+		.arg(getActiveLauncherTheme().palette.logErrorFg.name()));
+	win->msgLabel->setText(win->hosting
+		? LStr("LAUNCHER_NET_HOST_FAILED", "Hosting Failed")
+		: LStr("LAUNCHER_NET_JOIN_FAILED", "Connection Failed"));
+
+	if (win->btnStart)
+		win->btnStart->setEnabled(false);
+	for (int row = 0; row < win->table->rowCount(); ++row)
+		win->setRowActionsEnabled(row, false);
+
+	if (win->table->rowCount() == 0)
+	{
+		win->table->setVisible(false);
+		win->consoleView->setMaximumHeight(QWIDGETSIZE_MAX);
+		if (auto* vlayout = qobject_cast<QVBoxLayout*>(win->layout()))
+			vlayout->setStretchFactor(win->consoleView, 1);
+	}
+
+	win->consoleView->moveCursor(QTextCursor::End);
+	if (QScrollBar* sb = win->consoleView->verticalScrollBar())
+		sb->setValue(sb->maximum());
+
+	win->btnAbort->setText(LStr("ACTION_CLOSE", "Close"));
+	win->btnAbort->setDefault(true);
+	win->btnAbort->setFocus();
+
+	if (win->loop)
+		return false; // NetLoop keeps running until user clicks Close.
+
+#ifdef __APPLE__
+	CocoaNetModalGuard cocoaGuard;
+#endif
+	win->exec();
+	NetDone();
+	return true;
+}
+
+bool NetStartWindow::HadError()
+{
+	return LastSessionHadError || (Instance != nullptr && Instance->errorState);
+}
+
 void NetStartWindow::NetConnect(int client, const char* name, unsigned flags, int status)
 {
 	if (!Instance || client < 0)
 		return;
+
+	Instance->hostResponded = true;
 
 	Instance->ensureRowCount(client + 1);
 	QString flagStr;
@@ -283,6 +485,8 @@ void NetStartWindow::NetUpdate(int client, int status)
 {
 	if (!Instance || client < 0)
 		return;
+	if (status != kNetStatusConnecting)
+		Instance->hostResponded = true;
 	Instance->updateRowStatus(client, status);
 	if (!Instance->inCallback)
 		QApplication::processEvents();
@@ -304,6 +508,8 @@ void NetStartWindow::NetProgress(int cur, int limit)
 {
 	if (!Instance)
 		return;
+	if (cur > 0)
+		Instance->hostResponded = true;
 	Instance->ensureRowCount(limit);
 	if (limit > 0)
 		Instance->progressLabel->setText(QString("%1/%2").arg(cur).arg(limit));
@@ -380,19 +586,7 @@ bool NetStartWindow::NetLoop(bool (*timer_callback)(void*), void* userdata)
 	QEventLoop eventLoop;
 	win->loop = &eventLoop;
 #ifdef __APPLE__
-	struct CocoaNetModalGuard
-	{
-		CocoaNetModalGuard()
-		{
-			I_CocoaSetQtModalActive(true);
-			I_CocoaSetQtQuitCallback([]() { NetStartWindow::NetClose(); });
-		}
-		~CocoaNetModalGuard()
-		{
-			I_CocoaSetQtQuitCallback(nullptr);
-			I_CocoaSetQtModalActive(false);
-		}
-	} cocoaGuard;
+	CocoaNetModalGuard cocoaGuard;
 #endif
 	win->timer->start();
 	eventLoop.exec();
@@ -406,7 +600,7 @@ bool NetStartWindow::NetLoop(bool (*timer_callback)(void*), void* userdata)
 		win->callback = nullptr;
 		win->userdata = nullptr;
 		pendingEx = win->callbackException;
-		result = win->exitReason && !win->aborted;
+		result = win->exitReason && !win->aborted && !win->errorState;
 	}
 	if (pendingEx)
 		std::rethrow_exception(pendingEx);
@@ -416,7 +610,15 @@ bool NetStartWindow::NetLoop(bool (*timer_callback)(void*), void* userdata)
 
 void NetStartWindow::reject()
 {
-	onAbort();
+	if (!aborted)
+	{
+		aborted = true;
+		exitReason = false;
+		if (timer)
+			timer->stop();
+		if (loop)
+			loop->quit();
+	}
 	QDialog::reject();
 }
 
@@ -432,9 +634,15 @@ void NetStartWindow::onAbort()
 	exitReason = false;
 	if (timer)
 		timer->stop();
-	hide();
 	if (loop)
+	{
+		hide();
 		loop->quit();
+	}
+	else
+	{
+		QDialog::reject();
+	}
 }
 
 void NetStartWindow::onForceStart()
@@ -444,9 +652,26 @@ void NetStartWindow::onForceStart()
 		btnStart->setEnabled(false);
 }
 
+void NetStartWindow::onCopyOutput()
+{
+	if (!consoleView)
+		return;
+	if (QClipboard* cb = QApplication::clipboard())
+		cb->setText(consoleView->toPlainText());
+	if (btnCopyOutput)
+	{
+		btnCopyOutput->setText(LStr("LAUNCHER_NET_COPIED", "Copied"));
+		QPointer<QPushButton> btn(btnCopyOutput);
+		QTimer::singleShot(1500, this, [btn]() {
+			if (btn)
+				btn->setText(LStr("LAUNCHER_NET_COPY_OUTPUT", "Copy Output"));
+		});
+	}
+}
+
 void NetStartWindow::onTimerTick()
 {
-	if (!callback || inCallback || aborted)
+	if (!callback || inCallback || aborted || errorState)
 		return;
 
 	QPointer<NetStartWindow> self(this);
@@ -464,10 +689,17 @@ void NetStartWindow::onTimerTick()
 		if (self)
 		{
 			self->inCallback = false;
-			self->callbackException = std::current_exception();
 			self->exitReason = false;
 			if (self->timer)
 				self->timer->stop();
+			if (self->errorState)
+			{
+				// Error is already displayed in the window; keep the event loop alive
+				// until the user clicks Close.
+				self->callbackException = {};
+				return;
+			}
+			self->callbackException = std::current_exception();
 			if (self->loop)
 				self->loop->quit();
 		}
@@ -478,6 +710,9 @@ void NetStartWindow::onTimerTick()
 		return;
 
 	self->inCallback = false;
+
+	if (self->errorState)
+		return;
 
 	if (self->aborted)
 	{
@@ -493,6 +728,20 @@ void NetStartWindow::onTimerTick()
 		if (self->loop)
 			self->loop->quit();
 		return;
+	}
+
+	if (!self->hosting && !self->hostResponded)
+	{
+		++self->waitingTicks;
+		if (self->waitingTicks == kNetTimeoutHintTicks || self->waitingTicks == 40)
+		{
+			const int secs = (self->waitingTicks * kNetPollIntervalMs) / 1000;
+			const QString msg = QStringLiteral("NetLobby:: Warning: ") +
+				LStr("LAUNCHER_NET_NO_RESPONSE",
+					"No response from host after %1s. Check the host address, port, firewall, and that the host is waiting.")
+					.arg(secs) + QStringLiteral("\n");
+			AppendConsoleOutput(msg.toUtf8().constData());
+		}
 	}
 
 	if (self->loop && self->timer)

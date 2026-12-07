@@ -135,113 +135,6 @@ namespace
 		};
 		return switches.contains(last) ? last : QString();
 	}
-
-	enum class LogLineSeverity
-	{
-		Normal = 0,
-		Warning = 1,
-		Error = 2,
-		Header = 3
-	};
-
-	LogLineSeverity classifyLogLine(const QString& line)
-	{
-		const QString trimmed = line.trimmed();
-		if (trimmed.isEmpty())
-			return LogLineSeverity::Normal;
-
-		if (trimmed.startsWith(QStringLiteral("Command:"), Qt::CaseSensitive))
-			return LogLineSeverity::Normal;
-
-		if (trimmed.startsWith(QStringLiteral("===")) && trimmed.endsWith(QStringLiteral("===")))
-		{
-			if (trimmed.contains(QStringLiteral("crashed"), Qt::CaseInsensitive)
-				|| trimmed.contains(QStringLiteral("failed to start"), Qt::CaseInsensitive)
-				|| (trimmed.contains(QStringLiteral("Process exited (code "), Qt::CaseInsensitive)
-					&& !trimmed.contains(QStringLiteral("(code 0)"), Qt::CaseInsensitive)))
-				return LogLineSeverity::Error;
-			return LogLineSeverity::Header;
-		}
-
-		static const QRegularExpression reError(
-			QStringLiteral("\\bscript error\\b|\\bfatal(?:\\s+error)?\\b|\\bexecution could not continue\\b"
-				"|\\bvm execution aborted\\b|\\baccessed null\\b|\\baddress zero\\b|\\bdivision by zero\\b"
-				"|\\barray access out of bounds\\b|\\bsyntax error\\b|^\\s*(?:error|err)\\s*[:!]|:\\s*error\\s*:"
-				"|\\b[1-9]\\d*\\s+errors?\\b|\\binit failed\\b|\\bfailed to (?:load|open|init|compile|parse)\\b"
-				"|\\bcould not (?:open|load|find|create|init)\\b|\\bunable to (?:open|load|find|init)\\b"),
-			QRegularExpression::CaseInsensitiveOption);
-		if (reError.match(trimmed).hasMatch())
-			return LogLineSeverity::Error;
-
-		static const QRegularExpression reWarning(
-			QStringLiteral("\\bscript warning\\b|^\\s*(?:warning|warn)\\s*[:!]|:\\s*warning\\b|\\bwarning\\s*:"
-				"|\\b[1-9]\\d*\\s+warnings?\\b|\\bdeprecated\\b"
-				"|\\bunknown (?:class|actor|texture|flat|sound|lump|property|flag|cvar|command)\\b"
-				"|\\bmissing (?:texture|patch|sprite|lump|file|sound)\\b|\\bnot found\\b"),
-			QRegularExpression::CaseInsensitiveOption);
-		if (reWarning.match(trimmed).hasMatch())
-			return LogLineSeverity::Warning;
-
-		return LogLineSeverity::Normal;
-	}
-
-	class LogSyntaxHighlighter final : public QSyntaxHighlighter
-	{
-	public:
-		explicit LogSyntaxHighlighter(QPlainTextEdit* editor)
-			: QSyntaxHighlighter(editor->document())
-		{
-			updateFormats();
-		}
-
-		void updateFormats()
-		{
-			const LauncherThemeDefinition& theme = getActiveLauncherTheme();
-			const LauncherThemePalette& pal = theme.palette;
-
-			errorFmt = QTextCharFormat();
-			errorFmt.setFontWeight(QFont::Bold);
-			errorFmt.setForeground(pal.logErrorFg);
-			if (pal.logErrorBg.isValid() && pal.logErrorBg.alpha() > 0)
-				errorFmt.setBackground(pal.logErrorBg);
-
-			warningFmt = QTextCharFormat();
-			if (theme.isHighContrast)
-				warningFmt.setFontWeight(QFont::Bold);
-			warningFmt.setForeground(pal.logWarningFg);
-			if (pal.logWarningBg.isValid() && pal.logWarningBg.alpha() > 0)
-				warningFmt.setBackground(pal.logWarningBg);
-
-			headerFmt = QTextCharFormat();
-			headerFmt.setFontWeight(QFont::Bold);
-			headerFmt.setForeground(pal.logHeaderFg);
-		}
-
-	protected:
-		void highlightBlock(const QString& text) override
-		{
-			switch (classifyLogLine(text))
-			{
-			case LogLineSeverity::Error:
-				setFormat(0, text.size(), errorFmt);
-				break;
-			case LogLineSeverity::Warning:
-				setFormat(0, text.size(), warningFmt);
-				break;
-			case LogLineSeverity::Header:
-				setFormat(0, text.size(), headerFmt);
-				break;
-			case LogLineSeverity::Normal:
-			default:
-				break;
-			}
-		}
-
-	private:
-		QTextCharFormat errorFmt;
-		QTextCharFormat warningFmt;
-		QTextCharFormat headerFmt;
-	};
 }
 
 ProfileSettingsDialog::ProfileSettingsDialog(
@@ -1087,7 +980,7 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 	editLogView->setReadOnly(true);
 	editLogView->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
 	editLogView->setPlaceholderText(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."));
-	new LogSyntaxHighlighter(editLogView);
+	attachLauncherLogHighlighter(editLogView);
 	vbox->addWidget(editLogView, 1);
 
 	QHBoxLayout* btnRow = new QHBoxLayout();

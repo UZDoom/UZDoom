@@ -28,10 +28,13 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPalette>
+#include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QStyle>
 #include <QStyleFactory>
 #include <QStyleHints>
+#include <QSyntaxHighlighter>
+#include <QTextCharFormat>
 #include <QtGlobal>
 #include <algorithm>
 #include <cmath>
@@ -614,4 +617,101 @@ const LauncherThemeDefinition& getActiveLauncherTheme()
 		g_hasActiveTheme = true;
 	}
 	return g_activeTheme;
+}
+
+LogLineSeverity classifyLogLine(const QString& line)
+{
+	const QString trimmed = line.trimmed();
+	if (trimmed.isEmpty() || trimmed.startsWith(QStringLiteral("Command:"), Qt::CaseSensitive))
+		return LogLineSeverity::Normal;
+
+	if (trimmed.startsWith(QStringLiteral("===")) && trimmed.endsWith(QStringLiteral("===")))
+	{
+		if (trimmed.contains(QStringLiteral("crashed"), Qt::CaseInsensitive)
+			|| trimmed.contains(QStringLiteral("failed to start"), Qt::CaseInsensitive)
+			|| (trimmed.contains(QStringLiteral("Process exited (code "), Qt::CaseInsensitive)
+				&& !trimmed.contains(QStringLiteral("(code 0)"), Qt::CaseInsensitive)))
+			return LogLineSeverity::Error;
+		return LogLineSeverity::Header;
+	}
+
+	static const QRegularExpression reError(
+		QStringLiteral("^NetLobby::\\s*Error:|\\bscript error\\b|\\bfatal(?:\\s+error)?\\b"
+			"|\\bexecution could not continue\\b|\\bvm execution aborted\\b|\\baccessed null\\b"
+			"|\\baddress zero\\b|\\bdivision by zero\\b|\\barray access out of bounds\\b|\\bsyntax error\\b"
+			"|^\\s*(?:error|err)\\s*[:!]|:\\s*error\\s*:|\\b[1-9]\\d*\\s+errors?\\b|\\binit failed\\b"
+			"|\\bfailed to (?:load|open|init|compile|parse)\\b"
+			"|\\bcould(?:n't| not) (?:open|load|find|create|init|bind|resolve)\\b"
+			"|\\bunable to (?:open|load|find|init)\\b"),
+		QRegularExpression::CaseInsensitiveOption);
+	if (reError.match(trimmed).hasMatch())
+		return LogLineSeverity::Error;
+
+	static const QRegularExpression reWarning(
+		QStringLiteral("^NetLobby::\\s*(?:Warning:|Rejected\\b)|\\bscript warning\\b"
+			"|^\\s*(?:warning|warn)\\s*[:!]|:\\s*warning\\b|\\bwarning\\s*:|\\b[1-9]\\d*\\s+warnings?\\b"
+			"|\\bdeprecated\\b|\\bunknown (?:class|actor|texture|flat|sound|lump|property|flag|cvar|command)\\b"
+			"|\\bmissing (?:texture|patch|sprite|lump|file|sound)\\b|\\bnot found\\b"),
+		QRegularExpression::CaseInsensitiveOption);
+	return reWarning.match(trimmed).hasMatch() ? LogLineSeverity::Warning : LogLineSeverity::Normal;
+}
+
+void attachLauncherLogHighlighter(QPlainTextEdit* editor)
+{
+	if (!editor)
+		return;
+
+	class LauncherLogHighlighter final : public QSyntaxHighlighter
+	{
+	public:
+		explicit LauncherLogHighlighter(QPlainTextEdit* ed) : QSyntaxHighlighter(ed->document())
+		{
+			const LauncherThemeDefinition& theme = getActiveLauncherTheme();
+			const LauncherThemePalette& pal = theme.palette;
+
+			errorFmt.setFontWeight(QFont::Bold);
+			errorFmt.setForeground(pal.logErrorFg);
+			if (pal.logErrorBg.isValid() && pal.logErrorBg.alpha() > 0)
+				errorFmt.setBackground(pal.logErrorBg);
+
+			if (theme.isHighContrast)
+				warningFmt.setFontWeight(QFont::Bold);
+			warningFmt.setForeground(pal.logWarningFg);
+			if (pal.logWarningBg.isValid() && pal.logWarningBg.alpha() > 0)
+				warningFmt.setBackground(pal.logWarningBg);
+
+			headerFmt.setFontWeight(QFont::Bold);
+			headerFmt.setForeground(pal.logHeaderFg);
+		}
+
+	protected:
+		void highlightBlock(const QString& text) override
+		{
+			const QString trimmed = text.trimmed();
+			const LogLineSeverity sev = classifyLogLine(text);
+			if (sev == LogLineSeverity::Error)
+			{
+				setFormat(0, text.size(), errorFmt);
+				setCurrentBlockState(trimmed.startsWith(QStringLiteral("NetLobby:: Error:"), Qt::CaseInsensitive) ? 1 : 0);
+				return;
+			}
+			if (previousBlockState() == 1 && !trimmed.isEmpty()
+				&& !trimmed.startsWith(QStringLiteral("NetLobby::"), Qt::CaseInsensitive))
+			{
+				setFormat(0, text.size(), errorFmt);
+				setCurrentBlockState(1);
+				return;
+			}
+			setCurrentBlockState(0);
+			if (sev == LogLineSeverity::Warning)
+				setFormat(0, text.size(), warningFmt);
+			else if (sev == LogLineSeverity::Header)
+				setFormat(0, text.size(), headerFmt);
+		}
+
+	private:
+		QTextCharFormat errorFmt, warningFmt, headerFmt;
+	};
+
+	new LauncherLogHighlighter(editor);
 }

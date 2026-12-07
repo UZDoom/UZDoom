@@ -23,6 +23,7 @@
 
 class QEventLoop;
 class QLabel;
+class QPlainTextEdit;
 class QPushButton;
 class QTableWidget;
 class QTimer;
@@ -34,6 +35,10 @@ class NetStartWindow : public QDialog
 public:
 	static void NetInit(const char* message, bool host);
 	static void NetMessage(const char* message);
+	static bool NetError(const char* message, bool host = false);
+	static void AppendConsoleOutput(const char* text);
+	static void StopConsoleCapture();
+	static bool HadError();
 	static void NetConnect(int client, const char* name, unsigned flags, int status);
 	static void NetUpdate(int client, int status);
 	static void NetDisconnect(int client);
@@ -54,6 +59,7 @@ protected:
 private slots:
 	void onAbort();
 	void onForceStart();
+	void onCopyOutput();
 	void onTimerTick();
 
 private:
@@ -65,14 +71,19 @@ private:
 	void updateRowStatus(int client, int status);
 	void queueKick(int client);
 	void queueBan(int client);
+	void appendConsoleChunk(const QString& text);
 
 	static NetStartWindow* Instance;
+	static bool LastSessionHadError;
 
 	bool hosting = false;
 	bool shouldStart = false;
 	bool exitReason = false;
 	bool aborted = false;
+	bool errorState = false;
+	bool hostResponded = false;
 	bool inCallback = false;
+	int waitingTicks = 0;
 
 	bool (*callback)(void*) = nullptr;
 	void* userdata = nullptr;
@@ -86,6 +97,8 @@ private:
 	QLabel* msgLabel = nullptr;
 	QLabel* progressLabel = nullptr;
 	QTableWidget* table = nullptr;
+	QPlainTextEdit* consoleView = nullptr;
+	QPushButton* btnCopyOutput = nullptr;
 	QPushButton* btnAbort = nullptr;
 	QPushButton* btnStart = nullptr;
 	QTimer* timer = nullptr;

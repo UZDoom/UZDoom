@@ -180,6 +180,10 @@ static FConnection	Connected[MAXPLAYERS] = {};
 static uint8_t		TransmitBuffer[MaxTransmitSize] = {};
 static TArray<sockaddr_in> BannedConnections = {};
 static bool bGameStarted = false;
+static bool IsHostingSession = false;
+static bool LoggedConnReset = false;
+
+static void I_NetError(const char* fmt, ...);
 
 CUSTOM_CVAR(String, net_password, "", CVAR_IGNORE)
 {
@@ -200,12 +204,35 @@ void Net_ReadUserInfo(int client, TArrayView<uint8_t>& stream);
 void Net_ReadGameInfo(TArrayView<uint8_t>& stream);
 void Net_SetGameInfo(TArrayView<uint8_t>& stream);
 
+static bool ParsePort(const char* s, u_short& out)
+{
+	if (!s || *s < '0' || *s > '9') return false;
+	char* end = nullptr;
+	unsigned long v = strtoul(s, &end, 10);
+	if (*end != '\0' || v == 0 || v > 65535) return false;
+	out = static_cast<u_short>(v);
+	return true;
+}
+
+static bool IsValidIPv4(const char* s)
+{
+	unsigned a, b, c, d;
+	char extra;
+	return s && sscanf(s, "%u.%u.%u.%u%c", &a, &b, &c, &d, &extra) == 4
+		&& a <= 255 && b <= 255 && c <= 255 && d <= 255;
+}
+
+static FString FormatSockAddr(const sockaddr_in& addr)
+{
+	const uint32_t ip = ntohl(addr.sin_addr.s_addr);
+	return FStringf("%u.%u.%u.%u:%u", (ip >> 24) & 0xFFu, (ip >> 16) & 0xFFu, (ip >> 8) & 0xFFu, ip & 0xFFu, ntohs(addr.sin_port));
+}
+
 static SOCKET CreateUDPSocket()
 {
 	SOCKET s = socket(PF_INET, SOCK_DGRAM, IPPROTO_UDP);
 	if (s == INVALID_SOCKET)
-		I_FatalError("Couldn't create socket: %s", neterror());
-
+		I_NetError("Couldn't create UDP socket: %s", neterror());
 	return s;
 }
 
@@ -216,35 +243,38 @@ static void BindToLocalPort(SOCKET s, u_short port)
 	address.sin_addr.s_addr = INADDR_ANY;
 	address.sin_port = htons(port);
 
-	int v = bind(s, (sockaddr *)&address, sizeof(address));
-	if (v == SOCKET_ERROR)
-		I_FatalError("Couldn't bind to port: %s", neterror());
+	if (bind(s, (sockaddr *)&address, sizeof(address)) == SOCKET_ERROR)
+	{
+		if (port != 0)
+			I_NetError("Couldn't bind to UDP port %u (%s).\nAnother instance or application may already be using this port.", unsigned(port), neterror());
+		else
+			I_NetError("Couldn't bind local UDP port (%s).", neterror());
+	}
 }
 
-static void BuildAddress(sockaddr_in& address, const char* addrName)
+static void BuildAddress(sockaddr_in& address, const char* addrName, FString* outDisplayTarget = nullptr)
 {
-	FString target = {};
+	if (!addrName || !*addrName)
+		I_NetError("You need to specify the host machine's address.");
+
+	const char* firstColon = strchr(addrName, ':');
+	if (addrName[0] == '[' || (firstColon && strchr(firstColon + 1, ':')))
+		I_NetError("IPv6 address '%s' is not yet supported for multiplayer.\nPlease use an IPv4 address or hostname.", addrName);
+
+	FString target = firstColon ? FString(addrName, firstColon - addrName) : FString(addrName);
 	u_short port = GamePort;
-	const char* portName = strchr(addrName, ':');
-	if (portName != nullptr)
+	if (firstColon)
 	{
-		target = FString(addrName, portName - addrName);
-		u_short portConversion = atoi(portName + 1);
-		if (!portConversion)
-			Printf("Malformed port: %s (using %d)\n", portName + 1, GamePort);
-		else
-			port = portConversion;
-	}
-	else
-	{
-		target = addrName;
+		if (target.IsEmpty())
+			I_NetError("Missing host address before port in '%s'.", addrName);
+		if (!ParsePort(firstColon + 1, port))
+			I_NetError("Invalid port '%s' in host address '%s'.\nPort must be a number between 1 and 65535.", firstColon + 1, addrName);
 	}
 
 	bool isNamed = false;
-	for (size_t curChar = 0u; curChar < target.Len(); ++curChar)
+	for (size_t i = 0; i < target.Len(); ++i)
 	{
-		char c = target[curChar];
-		if ((c < '0' || c > '9') && c != '.')
+		if ((target[i] < '0' || target[i] > '9') && target[i] != '.')
 		{
 			isNamed = true;
 			break;
@@ -255,16 +285,21 @@ static void BuildAddress(sockaddr_in& address, const char* addrName)
 	address.sin_port = htons(port);
 	if (!isNamed)
 	{
-		address.sin_addr.s_addr = inet_addr(target.GetChars());
+		const unsigned long parsed = IsValidIPv4(target.GetChars()) ? inet_addr(target.GetChars()) : INADDR_NONE;
+		if (parsed == INADDR_NONE)
+			I_NetError("Invalid IPv4 address '%s'.", target.GetChars());
+		address.sin_addr.s_addr = parsed;
 	}
 	else
 	{
 		hostent* hostEntry = gethostbyname(target.GetChars());
-		if (hostEntry == nullptr)
-			I_FatalError("gethostbyname: Couldn't find %s\n%s", target.GetChars(), neterror());
-
+		if (!hostEntry)
+			I_NetError("Could not resolve host '%s' (%s).\nCheck the address and your network connection.", target.GetChars(), neterror());
 		address.sin_addr.s_addr = *(int*)hostEntry->h_addr_list[0];
 	}
+
+	if (outDisplayTarget)
+		*outDisplayTarget = FStringf("%s:%u", target.GetChars(), unsigned(port));
 }
 
 int netInitCount = 0;
@@ -378,11 +413,25 @@ static void I_NetLog(const char* text, ...)
 #endif
 }
 
-// Gracefully closes the net window so that any error messaging can be properly displayed.
-static void I_NetError(const char* error)
+// Surface lobby/startup errors inside NetStartWindow; once gameplay has started, fall back to fatal error.
+static void I_NetError(const char* fmt, ...)
 {
-	NetStartWindow::NetClose();
-	I_FatalError("%s", error);
+	FString str;
+	va_list ap;
+	va_start(ap, fmt);
+	str.VFormat(fmt ? fmt : "Unknown error", ap);
+	va_end(ap);
+
+	Printf(TEXTCOLOR_RED "NetLobby:: Error: %s\n", str.GetChars());
+	if (bGameStarted)
+	{
+		NetStartWindow::NetClose();
+		I_FatalError("%s", str.GetChars());
+	}
+
+	if (NetStartWindow::NetError(str.GetChars(), IsHostingSession))
+		CloseNetwork();
+	throw CExitEvent(0);
 }
 
 static void I_NetInit(const char* msg, bool host)
@@ -545,6 +594,11 @@ static void GetPacket(sockaddr_in* const from = nullptr)
 		{
 			if (consoleplayer == -1)
 			{
+				if (!LoggedConnReset)
+				{
+					LoggedConnReset = true;
+					Printf("NetLobby:: Warning: Host port appears unreachable (connection refused); still retrying...\n");
+				}
 				client = -1;
 				msgSize = 0;
 			}
@@ -848,23 +902,34 @@ static bool Host_CheckForConnections(void* connected)
 
 			if (banned < BannedConnections.Size())
 			{
+				Printf("NetLobby:: Rejected %s: banned.\n", FormatSockAddr(from).GetChars());
 				RejectConnection(from, PRE_BANNED);
 			}
 			else if ((error = Net_VerifyEngine(engineInfo, passwordOffset)).Error != FVerificationError::VE_NONE
 					&& (error.Error == FVerificationError::VE_ENGINE || !SkipFileVerification))
 			{
+				static constexpr const char* kVerifyReasons[] = {
+					"file verification failed", "engine version mismatch",
+					"extra/unknown files loaded", "missing required files", "mismatched file load order"
+				};
+				const unsigned idx = static_cast<unsigned>(error.Error);
+				Printf("NetLobby:: Rejected %s: %s.\n", FormatSockAddr(from).GetChars(),
+					idx < countof(kVerifyReasons) ? kVerifyReasons[idx] : kVerifyReasons[0]);
 				SendVerificationError(from, error);
 			}
 			else if (*connectedPlayers >= MaxClients)
 			{
+				Printf("NetLobby:: Rejected %s: lobby is full.\n", FormatSockAddr(from).GetChars());
 				RejectConnection(from, PRE_FULL);
 			}
 			else if (forceStarting)
 			{
+				Printf("NetLobby:: Rejected %s: game is already starting.\n", FormatSockAddr(from).GetChars());
 				RejectConnection(from, PRE_IN_PROGRESS);
 			}
 			else if (hasPassword && strcmp(net_password, (const char*)&NetBuffer[2u + passwordOffset]))
 			{
+				Printf("NetLobby:: Rejected %s: invalid password.\n", FormatSockAddr(from).GetChars());
 				RejectConnection(from, PRE_WRONG_PASSWORD);
 			}
 			else
@@ -1013,13 +1078,14 @@ static void SendAbort()
 
 static bool HostGame(int arg)
 {
+	IsHostingSession = true;
 	if (arg >= Args->NumArgs() || !(MaxClients = atoi(Args->GetArg(arg))))
 	{	// No player count specified, assume 2
 		MaxClients = 2u;
 	}
 
 	if ((unsigned)MaxClients > MAXPLAYERS)
-		I_FatalError("Cannot host a game with %u players. The limit is currently %lu", MaxClients, MAXPLAYERS);
+		I_NetError("Cannot host a game with %u players. The limit is currently %lu.", MaxClients, MAXPLAYERS);
 
 	GenerateGameID();
 	NetworkClients += 0;
@@ -1035,7 +1101,8 @@ static bool HostGame(int arg)
 	}
 
 	StartNetwork(false);
-	I_NetInit("Waiting for other players...", true);
+	const FString hostMsg = FStringf("Waiting for other players on port %u...", static_cast<unsigned>(GamePort));
+	I_NetInit(hostMsg.GetChars(), true);
 	I_NetUpdatePlayers(1, MaxClients);
 	I_NetClientConnected(0u, 16u);
 
@@ -1046,8 +1113,10 @@ static bool HostGame(int arg)
 	SkipFileVerification = Args->CheckParm(FArg_noverification);
 	if (!I_NetLoop(Host_CheckForConnections, (void*)&connectedPlayers))
 	{
-		SendAbort();
+		if (!NetStartWindow::HadError())
+			SendAbort();
 		I_NetDone();
+		CloseNetwork();
 		throw CExitEvent(0);
 	}
 
@@ -1192,7 +1261,7 @@ static bool Guest_ContactHost(void* unused)
 		}
 		else if (NetBuffer[1] == PRE_VERIFICATION_ERROR)
 		{
-			I_NetError(ReadVerificationError(TArrayView{ &NetBuffer[2], (unsigned)(NetBufferLength - 2u) }).GetChars());
+			I_NetError("%s", ReadVerificationError(TArrayView{ &NetBuffer[2], (unsigned)(NetBufferLength - 2u) }).GetChars());
 		}
 		else if (NetBuffer[1] == PRE_KICKED)
 		{
@@ -1329,27 +1398,33 @@ static bool Guest_ContactHost(void* unused)
 
 static bool JoinGame(int arg)
 {
+	IsHostingSession = false;
+	LoggedConnReset = false;
 	if (arg >= Args->NumArgs()
 		|| Args->GetArg(arg)[0] == '-' || Args->GetArg(arg)[0] == '+')
 	{
-		I_FatalError("You need to specify the host machine's address");
+		I_NetError("You need to specify the host machine's address.");
 	}
 
 	consoleplayer = -1;
 	StartNetwork(true);
 
 	// Host is always client 0.
-	BuildAddress(Connected[0].Address, Args->GetArg(arg));
+	FString displayTarget;
+	BuildAddress(Connected[0].Address, Args->GetArg(arg), &displayTarget);
 	Connected[0].Status = CSTAT_CONNECTING;
 
-	I_NetInit("Contacting host...", false);
+	const FString joinMsg = FStringf("Contacting host %s...", displayTarget.GetChars());
+	I_NetInit(joinMsg.GetChars(), false);
 	I_NetUpdatePlayers(0u, MaxClients);
 	I_NetClientUpdated(0);
 
 	if (!I_NetLoop(Guest_ContactHost, nullptr))
 	{
-		SendAbort();
+		if (!NetStartWindow::HadError())
+			SendAbort();
 		I_NetDone();
+		CloseNetwork();
 		throw CExitEvent(0);
 	}
 
@@ -1378,8 +1453,21 @@ bool I_InitNetwork()
 	v = Args->CheckValue(FArg_port);
 	if (v != nullptr)
 	{
-		GamePort = atoi(v);
-		Printf("Using alternate port %d\n", GamePort);
+		u_short parsedPort = 0;
+		if (!ParsePort(v, parsedPort))
+		{
+			const bool hasHost = Args->CheckParm(FArg_host) != 0;
+			if (hasHost || Args->CheckParm(FArg_join))
+			{
+				IsHostingSession = hasHost;
+				I_NetError("Invalid port '%s'.\nPort must be a number between 1 and 65535.", v);
+			}
+		}
+		else
+		{
+			GamePort = parsedPort;
+			Printf("Using alternate port %d\n", GamePort);
+		}
 	}
 
 	net_password = Args->CheckValue(FArg_password);
@@ -1408,6 +1496,7 @@ bool I_InitNetwork()
 		Net_SetupUserInfo();
 	}
 
+	NetStartWindow::StopConsoleCapture();
 	bGameStarted = true;
 	return true;
 }
