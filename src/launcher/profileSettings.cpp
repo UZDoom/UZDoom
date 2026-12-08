@@ -17,7 +17,7 @@
 #include "const.h"
 #include "flageditor.h"
 #include "loader.h"
-#include "theme.h"
+#include "custom/theme.h"
 
 #include "doomdef.h"
 #include "findfile.h"

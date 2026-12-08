@@ -32,7 +32,7 @@
 #include "m_misc.h"
 #include "resourcefile.h"
 #include "serializer_rapidjson.h"
-#include "theme.h"
+#include "custom/theme.h"
 #include "version.h"
 #include "versioninfo.h"
 #include "zstring.h"

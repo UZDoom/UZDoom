@@ -19,7 +19,7 @@
 #include "launcherMainWindow.h"
 #include "loader.h"
 #include "profile.h"
-#include "theme.h"
+#include "custom/theme.h"
 
 #ifdef HAS_UPDATER
 #include "curl_loader.h"

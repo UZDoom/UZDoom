@@ -14,7 +14,7 @@
 */
 
 #include "flageditor.h"
-#include "theme.h"
+#include "custom/theme.h"
 
 #include <QCheckBox>
 #include <QComboBox>

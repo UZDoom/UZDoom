@@ -18,7 +18,8 @@
 #include "const.h"
 #include "loader.h"
 #include "profileSettings.h"
-#include "theme.h"
+#include "custom/banner.h"
+#include "custom/theme.h"
 
 #ifdef HAS_UPDATER
 #include "curl_loader.h"
@@ -26,7 +27,6 @@
 #endif
 
 #include "gstrings.h"
-#include "printf.h"
 #include "version.h"
 #include "versioninfo.h"
 
@@ -34,6 +34,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QColorDialog>
 #include <QComboBox>
 #include <QCoreApplication>
 #include <QDate>
@@ -49,7 +50,6 @@
 #include <QFrame>
 #include <QGuiApplication>
 #include <QHeaderView>
-#include <QImageReader>
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QKeySequence>
@@ -60,8 +60,6 @@
 #include <QMessageBox>
 #include <QMetaObject>
 #include <QMimeData>
-#include <QPaintEvent>
-#include <QPainter>
 #include <QPalette>
 #include <QProcess>
 #include <QPushButton>
@@ -79,7 +77,6 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <algorithm>
-#include <chrono>
 
 namespace
 {
@@ -147,318 +144,6 @@ namespace
 			return {};
 		return QDateTime::fromString(s, "yyyy-MM-dd HH:mm");
 	}
-
-	struct StripeDef
-	{
-		int weight;
-		const char* hex;
-	};
-
-	struct FlagDef
-	{
-		const char* id;
-		const char* label;
-		std::initializer_list<StripeDef> stripes;
-	};
-
-	const FlagDef kPrideFlags[] = {
-		{ "aceflux",      "Aceflux",      { {1, "#C62253"}, {1, "#C12678"}, {1, "#C0279A"}, {1, "#A928AC"}, {1, "#8C26AE"} } },
-		{ "agender",      "Agender",      { {1, "#000000"}, {1, "#BCC4C7"}, {1, "#FFFFFF"}, {1, "#B7F684"}, {1, "#FFFFFF"}, {1, "#BCC4C7"}, {1, "#000000"} } },
-		{ "aroace",       "Aroace",       { {1, "#E28C00"}, {1, "#ECCD00"}, {1, "#FFFFFF"}, {1, "#62AEDC"}, {1, "#203856"} } },
-		{ "aroflux",      "Aroflux",      { {1, "#E7516A"}, {1, "#D86D65"}, {1, "#B7A55D"}, {1, "#A3C95A"}, {1, "#92E454"} } },
-		{ "aromantic",    "Aromantic",    { {1, "#3DA542"}, {1, "#A7D379"}, {1, "#FFFFFF"}, {1, "#A9A9A9"}, {1, "#000000"} } },
-		{ "asexual",      "Asexual",      { {1, "#000000"}, {1, "#A3A3A3"}, {1, "#FFFFFF"}, {1, "#800080"} } },
-		{ "bear",         "Bear",         { {1, "#613704"}, {1, "#D46300"}, {1, "#FDDC62"}, {1, "#FDE5B7"}, {1, "#FFFFFF"}, {1, "#545454"}, {1, "#000000"} } },
-		{ "bisexual",     "Bisexual",     { {2, "#D60270"}, {1, "#9B4F96"}, {2, "#0038A8"} } },
-		{ "demisexual",   "Demisexual",   { {5, "#FFFFFF"}, {1, "#6E0070"}, {1, "#000000"}, {1, "#6E0070"}, {5, "#D2D2D2"} } },
-		{ "diversity",    "Diversity",    { {1, "#CD66FF"}, {1, "#FF6599"}, {1, "#FF0000"}, {1, "#FF9900"}, {1, "#FFFF01"}, {1, "#009A00"}, {1, "#0099CB"}, {1, "#330099"}, {1, "#990099"} } },
-		{ "gay",          "Gay",          { {1, "#078D70"}, {1, "#26CEAA"}, {1, "#98E8C1"}, {1, "#FFFFFF"}, {1, "#7BADE2"}, {1, "#5049CC"}, {1, "#3D1A78"} } },
-		{ "genderfluid",  "Genderfluid",  { {1, "#FF76A4"}, {1, "#FFFFFF"}, {1, "#C011D7"}, {1, "#000000"}, {1, "#2F3CBE"} } },
-		{ "genderqueer",  "Genderqueer",  { {1, "#B57EDC"}, {1, "#FFFFFF"}, {1, "#4A8123"} } },
-		{ "intersex",     "Intersex",     { {5, "#FFD800"}, {1, "#7902AA"}, {5, "#FFD800"} } },
-		{ "lesbian",      "Lesbian",      { {1, "#D52D00"}, {1, "#EF7627"}, {1, "#FF9A56"}, {1, "#FFFFFF"}, {1, "#D162A4"}, {1, "#B55690"}, {1, "#A30262"} } },
-		{ "nonbinary",    "Non-binary",   { {1, "#FCF434"}, {1, "#FFFFFF"}, {1, "#9C59D1"}, {1, "#2C2C2C"} } },
-		{ "omnisexual",   "Omnisexual",   { {1, "#FE9ACE"}, {1, "#FF53BF"}, {1, "#200044"}, {1, "#6760FE"}, {1, "#8EA6FF"} } },
-		{ "pansexual",    "Pansexual",    { {1, "#FF218C"}, {1, "#FFD800"}, {1, "#21B1FF"} } },
-		{ "philadelphia", "Philadelphia", { {1, "#000000"}, {1, "#784F17"}, {1, "#D12229"}, {1, "#F68A1E"}, {1, "#FDE01A"}, {1, "#007940"}, {1, "#24408E"}, {1, "#732982"} } },
-		{ "polysexual",   "Polysexual",   { {1, "#F714BA"}, {1, "#01D66A"}, {1, "#1594F6"} } },
-		{ "queer",        "Queer",        { {1, "#000000"}, {1, "#99D9EA"}, {1, "#00A2E8"}, {1, "#B5E61D"}, {1, "#FFFFFF"}, {1, "#FFC90E"}, {1, "#FD6666"}, {1, "#FFAEC9"}, {1, "#000000"} } },
-		{ "rainbow",      "Rainbow",      { {1, "#E40303"}, {1, "#FF8C00"}, {1, "#FFED00"}, {1, "#008026"}, {1, "#004CFF"}, {1, "#732982"} } },
-		{ "transgender",  "Transgender",  { {1, "#5BCEFA"}, {1, "#F5A9B8"}, {1, "#FFFFFF"}, {1, "#F5A9B8"}, {1, "#5BCEFA"} } },
-	};
-
-	std::vector<QColor> resolvePrideFlagColors(const std::string& rawId)
-	{
-		const QString id = QString::fromStdString(rawId).trimmed().toLower();
-		if (id.isEmpty())
-			return {};
-
-		const size_t flagCount = std::size(kPrideFlags);
-		size_t chosen = flagCount;
-		if (id == "random" || id == "list")
-		{
-			const auto nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
-				std::chrono::system_clock::now().time_since_epoch()).count();
-			chosen = static_cast<size_t>(nowMs) % flagCount;
-			if (id == "list")
-			{
-				QString avail = QStringLiteral("Available flag colors: random");
-				for (const auto& f : kPrideFlags)
-					avail += QStringLiteral(", ") + QLatin1String(f.id);
-				avail += QStringLiteral("\nSelecting: ") + QLatin1String(kPrideFlags[chosen].id);
-				Printf("%s\nOpen an issue on our github if your flag is missing\n", avail.toUtf8().constData());
-			}
-		}
-		else
-		{
-			for (size_t i = 0; i < flagCount; ++i)
-			{
-				if (id == QLatin1String(kPrideFlags[i].id))
-				{
-					chosen = i;
-					break;
-				}
-			}
-		}
-
-		std::vector<QColor> colors;
-		if (chosen < flagCount)
-		{
-			for (const auto& s : kPrideFlags[chosen].stripes)
-			{
-				const QColor c(QLatin1String(s.hex));
-				for (int k = 0; k < s.weight; ++k)
-					colors.push_back(c);
-			}
-			return colors;
-		}
-
-		const QStringList parts = id.split(',', Qt::KeepEmptyParts);
-		for (const QString& part : parts)
-		{
-			bool ok = false;
-			if (part.size() != 6)
-			{
-				colors.clear();
-				break;
-			}
-			const uint32_t val = part.toUInt(&ok, 16);
-			if (!ok || val > 0xFFFFFFu)
-			{
-				colors.clear();
-				break;
-			}
-			colors.emplace_back((val >> 16) & 0xFF, (val >> 8) & 0xFF, val & 0xFF);
-		}
-		if (colors.empty())
-			Printf("Unknown flag '%s'\n", id.toUtf8().constData());
-		return colors;
-	}
-
-	std::pair<QPixmap, QPixmap> loadEngineBannerPixmaps()
-	{
-		const auto entries = readBaseWadEntries({"ui/banner-light.png", "ui/banner-dark.png"});
-		QPixmap lightPm, darkPm;
-		if (auto it = entries.find("ui/banner-light.png"); it != entries.end() && !it->second.isEmpty())
-			lightPm.loadFromData(reinterpret_cast<const uchar*>(it->second.constData()), static_cast<uint>(it->second.size()));
-		if (auto it = entries.find("ui/banner-dark.png"); it != entries.end() && !it->second.isEmpty())
-			darkPm.loadFromData(reinterpret_cast<const uchar*>(it->second.constData()), static_cast<uint>(it->second.size()));
-		return {std::move(lightPm), std::move(darkPm)};
-	}
-
-	QPixmap loadCustomBannerPixmap(const QString& path)
-	{
-		if (path.isEmpty() || !QFileInfo::exists(path))
-			return {};
-		QImageReader reader(path);
-		reader.setAutoTransform(true);
-		const QImage img = reader.read();
-		return img.isNull() ? QPixmap() : QPixmap::fromImage(img);
-	}
-
-	QString buildBannerImageFilter()
-	{
-		QStringList patterns;
-		for (const QByteArray& fmt : QImageReader::supportedImageFormats())
-		{
-			const QString ext = QString::fromLatin1(fmt).trimmed().toLower();
-			if (!ext.isEmpty())
-				patterns << (QStringLiteral("*.") + ext);
-		}
-		if (patterns.isEmpty())
-		{
-			patterns = {
-				QStringLiteral("*.png"), QStringLiteral("*.jpg"), QStringLiteral("*.jpeg"),
-				QStringLiteral("*.webp"), QStringLiteral("*.bmp"), QStringLiteral("*.gif"),
-				QStringLiteral("*.svg"), QStringLiteral("*.tif"), QStringLiteral("*.tiff"),
-				QStringLiteral("*.ico"), QStringLiteral("*.avif"), QStringLiteral("*.tga")
-			};
-		}
-		patterns.removeDuplicates();
-		return QString("%1 (%2);;%3 (*.*)")
-			.arg(LStr("LAUNCHER_FILTER_IMAGES", "Image Files"),
-				patterns.join(' '),
-				LStr("FILEPICKER_ANY", "All Files"));
-	}
-
-	bool copyBannerToLauncherDir(const QString& sourcePath, QString& outDestPath)
-	{
-		const QFileInfo srcInfo(sourcePath);
-		QString ext = srcInfo.suffix().toLower();
-		if (ext.isEmpty())
-			ext = QString::fromLatin1(QImageReader(sourcePath).format()).toLower();
-		if (ext.isEmpty())
-			ext = QStringLiteral("png");
-
-		const QDir destDir(QString::fromStdString(LauncherConst::ROOT_DIR));
-		destDir.mkpath(QStringLiteral("."));
-		const QString destPath = QDir::cleanPath(destDir.filePath(QStringLiteral("banner.") + ext));
-		const QString srcKey = normalizePathKey(srcInfo.absoluteFilePath());
-		const QString destKey = normalizePathKey(QFileInfo(destPath).absoluteFilePath());
-
-		if (srcKey != destKey && !atomicReplaceFile(sourcePath, destPath))
-			return false;
-
-		QSet<QString> imageExts = {
-			QStringLiteral("png"), QStringLiteral("jpg"), QStringLiteral("jpeg"),
-			QStringLiteral("webp"), QStringLiteral("bmp"), QStringLiteral("gif"),
-			QStringLiteral("svg"), QStringLiteral("tif"), QStringLiteral("tiff"),
-			QStringLiteral("ico"), QStringLiteral("avif"), QStringLiteral("tga")
-		};
-		for (const QByteArray& fmt : QImageReader::supportedImageFormats())
-			imageExts.insert(QString::fromLatin1(fmt).trimmed().toLower());
-
-		const QFileInfoList existing = destDir.entryInfoList({QStringLiteral("banner.*")}, QDir::Files);
-		for (const QFileInfo& fi : existing)
-		{
-			const QString otherPath = QDir::cleanPath(fi.absoluteFilePath());
-			if (normalizePathKey(otherPath) == destKey)
-				continue;
-			if (imageExts.contains(fi.suffix().toLower()))
-			{
-				QFile::setPermissions(otherPath, QFile::permissions(otherPath) | QFileDevice::WriteOwner | QFileDevice::WriteUser);
-				QFile::remove(otherPath);
-			}
-		}
-
-		outDestPath = destPath;
-		return true;
-	}
-
-	class PrideBannerWidget final : public QWidget
-	{
-		std::vector<QColor> colors;
-		float mix = 0.0f;
-		bool showPlainLogo = false;
-		QPixmap customImage;
-		QPixmap cachedScaledCustom;
-		QSize cachedTargetPhys;
-		qreal cachedDpr = 0.0;
-		QPixmap logoLight;
-		QPixmap logoDark;
-
-	public:
-		PrideBannerWidget(std::vector<QColor> stripeColors, float mixVal, bool plainLogo = false, QWidget* parent = nullptr)
-			: QWidget(parent)
-			, colors(std::move(stripeColors))
-			, mix(mixVal)
-			, showPlainLogo(plainLogo)
-		{
-			auto banners = loadEngineBannerPixmaps();
-			logoLight = std::move(banners.first);
-			logoDark = std::move(banners.second);
-			setFixedHeight(104);
-			setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-		}
-
-		QSize sizeHint() const override { return QSize(240, 104); }
-		QSize minimumSizeHint() const override { return QSize(0, 104); }
-
-		void setBanner(std::vector<QColor> stripeColors, bool plainLogo = false, QPixmap customBanner = {})
-		{
-			colors = std::move(stripeColors);
-			showPlainLogo = plainLogo;
-			customImage = std::move(customBanner);
-			cachedScaledCustom = QPixmap();
-			cachedTargetPhys = QSize();
-			cachedDpr = 0.0;
-			const bool shouldShow = showPlainLogo || !colors.empty() || !customImage.isNull();
-			if (isHidden() == shouldShow)
-				setVisible(shouldShow);
-			updateGeometry();
-			update();
-		}
-
-	protected:
-		void paintEvent(QPaintEvent*) override
-		{
-			QPainter p(this);
-			const int W = width();
-			const int H = height();
-			if (W <= 0 || H <= 0)
-				return;
-
-			if (!customImage.isNull())
-			{
-				const qreal dpr = std::max<qreal>(1.0, devicePixelRatioF());
-				const QSize targetPhys(std::max(1, qRound(W * dpr)), std::max(1, qRound(H * dpr)));
-				if (cachedScaledCustom.isNull() || cachedTargetPhys != targetPhys || cachedDpr != dpr)
-				{
-					QPixmap scaled = customImage.scaled(targetPhys, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
-					const int sx = std::max(0, (scaled.width() - targetPhys.width()) / 2);
-					const int sy = std::max(0, (scaled.height() - targetPhys.height()) / 2);
-					cachedScaledCustom = scaled.copy(sx, sy, targetPhys.width(), targetPhys.height());
-					cachedScaledCustom.setDevicePixelRatio(dpr);
-					cachedTargetPhys = targetPhys;
-					cachedDpr = dpr;
-				}
-				p.drawPixmap(0, 0, cachedScaledCustom);
-				return;
-			}
-
-			if (!showPlainLogo && colors.empty())
-				return;
-
-			const bool positiveMix = (mix > 0.0f);
-			const float m = std::clamp(std::abs(mix), 0.0f, 1.0f);
-			const QColor bg = palette().color(QPalette::Window);
-			const QColor base = positiveMix ? QColor(255, 255, 255) : bg;
-			const bool useLightLogo = (!colors.empty() && positiveMix) || bg.lightness() > 127;
-			const QPixmap& logo = useLightLogo ? logoLight : logoDark;
-
-			const int logoW = !logo.isNull()
-				? std::min(W, static_cast<int>(std::round(static_cast<double>(logo.width()) * H / std::max(1, logo.height()))))
-				: 0;
-			const int logoX = (W - logoW) / 2;
-
-			if (!colors.empty())
-			{
-				const double stripeH = static_cast<double>(H) / static_cast<double>(colors.size());
-				for (size_t i = 0; i < colors.size(); ++i)
-				{
-					const int y0 = static_cast<int>(std::floor(stripeH * static_cast<double>(i)));
-					const int y1 = static_cast<int>(std::ceil(stripeH * static_cast<double>(i + 1)));
-					const QColor& c = colors[i];
-					p.fillRect(0, y0, W, std::max(1, y1 - y0), c);
-
-					if (logoW > 0)
-					{
-						const QColor mixed(
-							static_cast<int>(std::round(base.red() * (1.0f - m) + c.red() * m)),
-							static_cast<int>(std::round(base.green() * (1.0f - m) + c.green() * m)),
-							static_cast<int>(std::round(base.blue() * (1.0f - m) + c.blue() * m)));
-						p.fillRect(logoX, y0, logoW, std::max(1, y1 - y0), mixed);
-					}
-				}
-			}
-
-			if (!logo.isNull() && logoW > 0)
-			{
-				p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-				p.drawPixmap(QRect(logoX, 0, logoW, H), logo);
-			}
-		}
-	};
 }
 
 LauncherMainWindow::LauncherMainWindow(
@@ -564,7 +249,7 @@ void LauncherMainWindow::buildUi()
 	rootLayout->setContentsMargins(10, 8, 10, 8);
 	rootLayout->setSpacing(8);
 
-	prideBannerWidget = new PrideBannerWidget({}, prideBannerMix, false, central);
+	prideBannerWidget = new LauncherBannerWidget(prideBannerMix, central);
 	rootLayout->addWidget(prideBannerWidget);
 
 	QHBoxLayout* centerRow = new QHBoxLayout();
@@ -773,25 +458,40 @@ void LauncherMainWindow::rebuildMenus()
 	bannerGroup->setExclusive(true);
 	connect(bannerGroup, &QActionGroup::triggered, this, &LauncherMainWindow::onBannerTriggered);
 
-	auto addBannerOption = [&](const QString& label, const QString& id)
+	auto addBannerOption = [&](QMenu* menu, const QString& label, const QString& id)
 	{
-		QAction* act = bannerMenu->addAction(label);
+		QAction* act = menu->addAction(label);
 		act->setCheckable(true);
 		act->setData(id);
 		bannerGroup->addAction(act);
 		return act;
 	};
 
-	addBannerOption(LStr("OPTVAL_NONE", "None"), QString());
-	addBannerOption(LStr("OPTVAL_DEFAULT", "Default"), QStringLiteral("default"));
-	addBannerOption(LStr("OPTVAL_RANDOM", "Random"), QStringLiteral("random"));
+	addBannerOption(bannerMenu, LStr("OPTVAL_NONE", "None"), QString());
+	addBannerOption(bannerMenu, LStr("OPTVAL_DEFAULT", "Default"), QStringLiteral("default"));
+	addBannerOption(bannerMenu, LStr("OPTVAL_RANDOM", "Random"), QStringLiteral("random"));
 	bannerMenu->addSeparator();
 
-	for (const auto& f : kPrideFlags)
-		addBannerOption(QLatin1String(f.label), QLatin1String(f.id));
+	bannerUnicolorMenu = bannerMenu->addMenu(QString());
+	for (const auto& c : getBuiltInUnicolorBanners())
+		addBannerOption(bannerUnicolorMenu, QLatin1String(c.label), QLatin1String(c.id));
+	bannerUnicolorMenu->addSeparator();
+	addBannerOption(
+		bannerUnicolorMenu,
+		LStr("LAUNCHER_BANNER_CUSTOM_COLOR", "Custom Color") + QStringLiteral("..."),
+		QStringLiteral("__custom_color__"));
+
+	bannerPrideMenu = bannerMenu->addMenu(QString());
+	for (const auto& f : getBuiltInPrideFlags())
+		addBannerOption(bannerPrideMenu, QLatin1String(f.label), QLatin1String(f.id));
+
+	bannerGradientMenu = bannerMenu->addMenu(QString());
+	for (const auto& g : getBuiltInGradientBanners())
+		addBannerOption(bannerGradientMenu, QLatin1String(g.label), QLatin1String(g.id));
 
 	bannerMenu->addSeparator();
 	QAction* actCustomBanner = addBannerOption(
+		bannerMenu,
 		LStr("LAUNCHER_BANNER_CUSTOM_IMAGE", "Custom Banner Image") + QStringLiteral("..."),
 		QStringLiteral("__custom__"));
 	actCustomBanner->setToolTip(
@@ -893,6 +593,12 @@ void LauncherMainWindow::retranslateUi(bool refreshContent)
 	if (bannerMenu && bannerGroup)
 	{
 		bannerMenu->setTitle(LStr("LAUNCHER_BANNER", "Banner"));
+		if (bannerUnicolorMenu)
+			bannerUnicolorMenu->setTitle(LStr("LAUNCHER_BANNER_UNICOLOR", "Unicolor"));
+		if (bannerPrideMenu)
+			bannerPrideMenu->setTitle(LStr("LAUNCHER_BANNER_PRIDE", "Pride"));
+		if (bannerGradientMenu)
+			bannerGradientMenu->setTitle(LStr("LAUNCHER_BANNER_GRADIENT", "Gradient"));
 		for (QAction* act : bannerGroup->actions())
 		{
 			const QString id = act->data().toString();
@@ -902,6 +608,8 @@ void LauncherMainWindow::retranslateUi(bool refreshContent)
 				act->setText(LStr("OPTVAL_DEFAULT", "Default"));
 			else if (id == QStringLiteral("random"))
 				act->setText(LStr("OPTVAL_RANDOM", "Random"));
+			else if (id == QStringLiteral("__custom_color__"))
+				act->setText(LStr("LAUNCHER_BANNER_CUSTOM_COLOR", "Custom Color") + QStringLiteral("..."));
 			else if (id == QStringLiteral("__custom__"))
 			{
 				act->setText(LStr("LAUNCHER_BANNER_CUSTOM_IMAGE", "Custom Banner Image") + QStringLiteral("..."));
@@ -2635,7 +2343,7 @@ void LauncherMainWindow::rebuildThemeMenu()
 void LauncherMainWindow::refreshThemeVisuals()
 {
 	if (prideBannerWidget)
-		prideBannerWidget->update();
+		prideBannerWidget->invalidateCache();
 #ifdef HAS_UPDATER
 	if (updater)
 		updater->refreshTheme();
@@ -2653,39 +2361,14 @@ void LauncherMainWindow::onThemeTriggered(QAction* action)
 	refreshThemeVisuals();
 }
 
-void LauncherMainWindow::applyBannerSelection(const std::string& rawId, QPixmap preloadedCustom)
+void LauncherMainWindow::applyBannerSelection(const std::string& rawId, QImage preloadedCustom)
 {
 	const std::string idCopy = rawId;
 	prideBannerColors = idCopy;
 	if (!prideBannerWidget)
 		return;
 
-	auto* banner = static_cast<PrideBannerWidget*>(prideBannerWidget);
-	const QString raw = QString::fromStdString(idCopy).trimmed();
-	const QString lower = raw.toLower();
-
-	if (lower.isEmpty())
-	{
-		banner->setBanner({}, false);
-	}
-	else if (lower == QStringLiteral("default"))
-	{
-		banner->setBanner({}, true);
-	}
-	else if (lower.startsWith(QStringLiteral("file:")))
-	{
-		const QString path = raw.mid(5).trimmed();
-		banner->setBanner({}, false, !preloadedCustom.isNull() ? std::move(preloadedCustom) : loadCustomBannerPixmap(path));
-	}
-	else if (QFileInfo::exists(raw))
-	{
-		banner->setBanner({}, false, !preloadedCustom.isNull() ? std::move(preloadedCustom) : loadCustomBannerPixmap(raw));
-	}
-	else
-	{
-		std::vector<QColor> stripeColors = resolvePrideFlagColors(idCopy);
-		banner->setBanner(std::move(stripeColors), false);
-	}
+	prideBannerWidget->applySelection(idCopy, std::move(preloadedCustom));
 }
 
 void LauncherMainWindow::syncBannerMenuState()
@@ -2697,6 +2380,7 @@ void LauncherMainWindow::syncBannerMenuState()
 	const QString cur = raw.toLower();
 	const QString lookup = (cur == QStringLiteral("list")) ? QStringLiteral("random") : cur;
 	QAction* matched = nullptr;
+	QAction* customColorAct = nullptr;
 	QAction* customAct = nullptr;
 
 	for (QAction* act : bannerGroup->actions())
@@ -2704,16 +2388,21 @@ void LauncherMainWindow::syncBannerMenuState()
 		const QString data = act->data().toString();
 		if (data == QStringLiteral("__custom__"))
 			customAct = act;
+		else if (data == QStringLiteral("__custom_color__"))
+			customColorAct = act;
 		else if (data == lookup)
 			matched = act;
 	}
 
-	const bool isCustomImagePath = cur.startsWith(QStringLiteral("file:")) || (!raw.isEmpty() && QFileInfo::exists(raw));
 	if (matched)
 	{
 		matched->setChecked(true);
 	}
-	else if (isCustomImagePath && customAct)
+	else if (customColorAct && cur.startsWith(QStringLiteral("color:")))
+	{
+		customColorAct->setChecked(true);
+	}
+	else if (customAct && (cur.startsWith(QStringLiteral("file:")) || (!raw.isEmpty() && QFileInfo::exists(raw))))
 	{
 		customAct->setChecked(true);
 	}
@@ -2731,6 +2420,30 @@ void LauncherMainWindow::onBannerTriggered(QAction* action)
 		return;
 
 	const QString id = action->data().toString();
+	if (id == QStringLiteral("__custom_color__"))
+	{
+		QColor initial = parseBannerColorId(prideBannerColors);
+		if (!initial.isValid())
+			initial = QColor(QStringLiteral("#9E1B1B"));
+
+		const QColor picked = QColorDialog::getColor(
+			initial,
+			this,
+			LStr("LAUNCHER_BANNER_CUSTOM_COLOR_TITLE", "Select Banner Color"));
+		if (!picked.isValid())
+		{
+			syncBannerMenuState();
+			return;
+		}
+
+		const std::string nextId = (QStringLiteral("color:") + picked.name(QColor::HexRgb).toLower()).toStdString();
+		applyBannerSelection(nextId);
+		launcherConfig.banner = nextId;
+		bannerChanged = true;
+		saveLauncherConfig(launcherConfig);
+		return;
+	}
+
 	if (id == QStringLiteral("__custom__"))
 	{
 		QString startDir = QDir::homePath();
@@ -2754,7 +2467,7 @@ void LauncherMainWindow::onBannerTriggered(QAction* action)
 		}
 
 		const QString cleanPath = QDir::cleanPath(picked);
-		QPixmap loadedCustom = loadCustomBannerPixmap(cleanPath);
+		QImage loadedCustom = loadCustomBannerImage(cleanPath);
 		if (loadedCustom.isNull())
 		{
 			QMessageBox::warning(

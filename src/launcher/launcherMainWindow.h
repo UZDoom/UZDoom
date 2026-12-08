@@ -19,6 +19,7 @@
 #include "profile.h"
 
 #include <QElapsedTimer>
+#include <QImage>
 #include <QMainWindow>
 #include <QPixmap>
 #include <QPointer>
@@ -44,6 +45,7 @@ class QSplitter;
 class QTableWidget;
 class QTextEdit;
 class QThread;
+class LauncherBannerWidget;
 class LauncherUpdater;
 
 class LauncherMainWindow : public QMainWindow
@@ -68,7 +70,7 @@ public:
 	void setShowReleaseNotes(bool show);
 	void startStartupIWadDetection();
 	void startStartupUpdateCheck();
-	void applyBannerSelection(const std::string& rawId, QPixmap preloadedCustom = {});
+	void applyBannerSelection(const std::string& rawId, QImage preloadedCustom = {});
 	void syncBannerMenuState();
 	void onBannerTriggered(QAction* action);
 
@@ -161,10 +163,13 @@ private:
 	QString lastLaunchedIwad;
 	QStringList forwardedStartupArgs;
 	QMenu* bannerMenu = nullptr;
+	QMenu* bannerUnicolorMenu = nullptr;
+	QMenu* bannerPrideMenu = nullptr;
+	QMenu* bannerGradientMenu = nullptr;
 	QActionGroup* bannerGroup = nullptr;
 	std::string prideBannerColors;
 	float prideBannerMix = 0.0f;
-	QWidget* prideBannerWidget = nullptr;
+	LauncherBannerWidget* prideBannerWidget = nullptr;
 
 	QComboBox* filterCategoryCombo = nullptr;
 	QLineEdit* searchEdit = nullptr;

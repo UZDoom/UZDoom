@@ -15,7 +15,7 @@
 
 #include "netstartwindow.h"
 #include "const.h"
-#include "theme.h"
+#include "custom/theme.h"
 
 #include "gstrings.h"
 #include "printf.h"

@@ -14,7 +14,7 @@
 */
 
 #include "const.h"
-#include "theme.h"
+#include "custom/theme.h"
 
 #include "d_main.h"
 #include "doomdef.h"

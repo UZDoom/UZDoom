@@ -14,7 +14,7 @@
 */
 
 #include "theme.h"
-#include "const.h"
+#include "../const.h"
 
 #include "i_specialpaths.h"
 #include "system_theme.h"

@@ -15,7 +15,7 @@
 
 #include "errorwindow.h"
 #include "const.h"
-#include "theme.h"
+#include "custom/theme.h"
 
 #include "gstrings.h"
 #include "m_misc.h"

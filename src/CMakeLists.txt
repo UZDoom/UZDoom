@@ -582,6 +582,7 @@ file( GLOB HEADER_FILES
 
 	utility/*.h
 	launcher/*.h
+	launcher/custom/*.h
 	scripting/*.h
 	scripting/backend/*.h
 	scripting/decorate/*.h
@@ -1270,7 +1271,8 @@ set( LAUNCHER_SOURCES
 	launcher/profile.cpp
 	launcher/profileSettings.cpp
 	launcher/starter.cpp
-	launcher/theme.cpp
+	launcher/custom/banner.cpp
+	launcher/custom/theme.cpp
 	${UPDATER_SOURCES}
 )
 list( APPEND GAME_SOURCES ${LAUNCHER_SOURCES} )
@@ -1667,6 +1669,7 @@ source_group("Utility\\Smackerdec\\Headers" REGULAR_EXPRESSION "^${CMAKE_CURRENT
 source_group("Utility\\Smackerdec\\Sources" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/libsmackerdec/src/.+")
 source_group("Statusbar" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/g_statusbar/.+")
 source_group("Launcher" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/launcher/.+")
+source_group("Launcher\\Custom" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/launcher/custom/.+")
 source_group("Versioning" FILES version.h win32/zdoom.rc)
 source_group("Xlat" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/xlat/.+" FILES ${CMAKE_CURRENT_BINARY_DIR}/xlat_parser.c ${CMAKE_CURRENT_BINARY_DIR}/xlat_parser.h)
 source_group("Source Files" FILES ${CMAKE_CURRENT_BINARY_DIR}/sc_man_scanner.h common/engine/sc_man_scanner.re)
