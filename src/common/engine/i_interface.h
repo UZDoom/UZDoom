@@ -90,6 +90,7 @@ struct FStartupSelectionInfo
 	bool PrideFromCmdLine = false;
 	bool UpdatePrideColors = false;
 	bool UpdateDefaultIWAD = false;
+	bool UpdateLanguage = false;
 	bool RememberSize = true;
 	float prideMix = 0;
 	unsigned LauncherWidth = 0;

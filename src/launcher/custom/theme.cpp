@@ -525,6 +525,19 @@ namespace
 		 .arg(css(accHover), css(pickReadableText(accHover)), hc ? (QStringLiteral("border-color:") + css(c.accent) + QLatin1Char(';')) : QString())
 		 .arg(css(priDisBg), css(priDisFg), hc ? (QStringLiteral("border-color:") + css(c.textDisabled) + QLatin1Char(';')) : QString());
 
+		const QColor dngBg = hc ? QColor(200, 0, 0) : QColor(0xc9, 0x2a, 0x2a);
+		const QColor dngHov = hc ? QColor(255, 255, 255) : shiftL(dngBg, 14);
+		const QColor dngPrs = hc ? QColor(255, 255, 255) : shiftL(dngBg, -14);
+		qss += QString(
+			"QPushButton[launcherRole=\"danger\"]{background-color:%1;color:%2;%3border-radius:4px;font-weight:bold;}"
+			"QPushButton[launcherRole=\"danger\"]:hover{background-color:%4;color:%5;%6}"
+			"QPushButton[launcherRole=\"danger\"]:pressed{background-color:%7;color:%8;%6}"
+			"QPushButton[launcherRole=\"danger\"]:disabled{background-color:%9;color:%10;%11}"
+		).arg(css(dngBg), css(pickReadableText(dngBg)), hc ? (QStringLiteral("border:2px solid ") + css(c.border) + QLatin1Char(';')) : QString())
+		 .arg(css(dngHov), css(pickReadableText(dngHov)), hc ? (QStringLiteral("border-color:") + css(c.accent) + QLatin1Char(';')) : QString())
+		 .arg(css(dngPrs), css(pickReadableText(dngPrs)))
+		 .arg(css(priDisBg), css(priDisFg), hc ? (QStringLiteral("border-color:") + css(c.textDisabled) + QLatin1Char(';')) : QString());
+
 		qss += QString(
 			"#launcherUpdateBanner{background-color:%1;border:1px solid %2;border-radius:4px;}"
 			"#launcherUpdateBanner QToolButton{background-color:transparent;border:none;border-right:1px solid %2;border-top-left-radius:3px;border-bottom-left-radius:3px;}"

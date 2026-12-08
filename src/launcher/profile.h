@@ -127,6 +127,7 @@ struct LauncherConfig
 	bool maximized = false;
 	bool dontAskAgain = false;
 	int lastSelectedRow = 0;
+	std::string lastSelectedProfile;
 	int sortColumn = -1;
 	bool sortDescending = false;
 	int splitterTopSize = 0;

@@ -46,19 +46,35 @@ public:
 	{
 		Cancelled = 0,
 		Saved = 1,
-		Cloned = 2,
-		Deleted = 3
+		SavedAndPlay = 2,
+		Cloned = 3,
+		Deleted = 4
+	};
+
+	enum class Tab
+	{
+		General = 0,
+		Launch = 1,
+		Files = 2,
+		Engine = 3,
+		Advanced = 4,
+		Logs = 5
 	};
 
 	explicit ProfileSettingsDialog(
 		Profile& targetProfile,
 		const std::vector<Profile>& profilesList,
 		const std::string& launcherLanguage = {},
-		QWidget* parent = nullptr);
+		QWidget* parent = nullptr,
+		bool readOnly = false,
+		Tab initialTab = Tab::General,
+		const QString& initialLogPath = {});
 
 	ActionResult actionResult() const { return action; }
 	bool originalWasSaved() const { return savedOriginalOnClone; }
 	const Profile& clonedProfile() const { return cloned; }
+	bool isReadOnly() const { return readOnlyMode; }
+	void showLogsTab(const QString& preferredLogPath = {});
 
 public slots:
 	void reject() override;
@@ -69,6 +85,7 @@ protected:
 
 private slots:
 	void onSaveAndReturn();
+	void onSaveAndPlay();
 	void onCloneProfile();
 	void onExportProfile();
 	void onDeleteProfile();
@@ -88,12 +105,14 @@ private:
 	void loadFromProfile();
 	void writeToProfile(Profile& target) const;
 	void saveToProfile();
+	bool saveProfileChanges();
+	void applyReadOnlyState();
 	bool hasUnsavedChanges() const;
 	void populateQuickIwadCombo();
 	void syncQuickIwadFromPath(const QString& path);
 	QString profileLogsDirPath() const;
 	QString selectedLogFilePath() const;
-	void refreshLogView();
+	void refreshLogView(const QString& preferredLogPath = {});
 	void loadSelectedLogFile();
 	void applyLogFilter();
 	void rebuildModList(const std::vector<std::string>& mods, int selectRow = -1);
@@ -111,6 +130,7 @@ private:
 	const std::vector<Profile>& allProfiles;
 	std::string currentLauncherLanguage;
 	ActionResult action = ActionResult::Cancelled;
+	bool readOnlyMode = false;
 	bool savedOriginalOnClone = false;
 	bool loading = false;
 	bool logsLoaded = false;

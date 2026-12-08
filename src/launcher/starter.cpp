@@ -238,7 +238,11 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 		const LauncherConfig& finalCfg = mainWin.config();
 		info.notifyNewRelease = finalCfg.showReleaseNotes;
 		info.DefaultQueryIWAD = !finalCfg.dontAskAgain;
-		info.DefaultLanguage = finalCfg.language.c_str();
+		if (mainWin.languageWasChanged())
+		{
+			info.DefaultLanguage = finalCfg.language.c_str();
+			info.UpdateLanguage = true;
+		}
 		info.DefaultPreferredTheme = themeNameToEngineThemeId(finalCfg.theme);
 
 		if (mainWin.bannerWasChanged())

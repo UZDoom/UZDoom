@@ -497,6 +497,11 @@ jobs:
           --desktop-file="${pfx}/share/applications/org.zdoom.UZDoom.desktop" \
           --library "$(library libopenal.so.)" \
           --library "$SDL_PREFIX/lib/libSDL3.so.0" \
+          --exclude-library="libglib-2.0.so.*" \
+          --exclude-library="libgobject-2.0.so.*" \
+          --exclude-library="libgio-2.0.so.*" \
+          --exclude-library="libgmodule-2.0.so.*" \
+          --exclude-library="libgthread-2.0.so.*" \
           "${deploy_plugin_args[@]}" \
           --icon-file="${pfx}/share/icons/hicolor/scalable/apps/org.zdoom.UZDoom.svg"
 

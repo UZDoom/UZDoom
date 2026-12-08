@@ -296,6 +296,18 @@ endif()
 
 add_subdirectory("common/thirdparty/freetype-2.13.3")
 add_subdirectory("common/thirdparty/harfbuzz-7.3.0")
+if( UNIX AND NOT APPLE )
+	set_target_properties( freetype PROPERTIES
+		C_VISIBILITY_PRESET hidden
+		VISIBILITY_INLINES_HIDDEN ON )
+	target_compile_definitions( freetype PUBLIC FT_HIDE_EXPORTS )
+
+	set_target_properties( harfbuzz PROPERTIES
+		C_VISIBILITY_PRESET hidden
+		CXX_VISIBILITY_PRESET hidden
+		VISIBILITY_INLINES_HIDDEN ON )
+	target_compile_definitions( harfbuzz PUBLIC HB_HIDE_EXPORTS )
+endif()
 add_subdirectory("utility/trex")
 list( APPEND PROJECT_LIBRARIES "trex" )
 list( APPEND PROJECT_LIBRARIES "zmusic" )
@@ -1406,6 +1418,10 @@ set_target_properties( zdoom PROPERTIES
 
 if(NOT MINGW AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	set_target_properties(zdoom PROPERTIES LINK_FLAGS "-z nostart-stop-gc")
+endif()
+
+if( UNIX AND NOT APPLE AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "SunOS" )
+	target_link_options( zdoom PRIVATE "-Wl,--exclude-libs,ALL" )
 endif()
 
 if( MSVC )

@@ -904,6 +904,8 @@ LauncherConfig loadLauncherConfig()
 		cfg.maximized = obj["maximized"].toBool(false);
 	if (obj.contains("dontAskAgain"))
 		cfg.dontAskAgain = obj["dontAskAgain"].toBool(false);
+	if (obj.contains("lastSelectedProfile"))
+		cfg.lastSelectedProfile = fromStoredPath(obj["lastSelectedProfile"].toString(), {});
 	if (obj.contains("lastSelectedRow"))
 		cfg.lastSelectedRow = obj["lastSelectedRow"].toInt(0);
 	if (obj.contains("sortColumn"))
@@ -932,6 +934,7 @@ void saveLauncherConfig(const LauncherConfig& cfg)
 	obj["showReleaseNotes"] = cfg.showReleaseNotes;
 	obj["maximized"] = cfg.maximized;
 	obj["dontAskAgain"] = cfg.dontAskAgain;
+	obj["lastSelectedProfile"] = toStoredPath(cfg.lastSelectedProfile, {});
 	obj["lastSelectedRow"] = cfg.lastSelectedRow;
 	obj["sortColumn"] = cfg.sortColumn;
 	obj["sortDescending"] = cfg.sortDescending;

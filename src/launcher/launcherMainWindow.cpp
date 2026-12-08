@@ -69,6 +69,7 @@
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QStatusBar>
+#include <QStyle>
 #include <QStyleHints>
 #include <QTableWidget>
 #include <QTextEdit>
@@ -185,9 +186,7 @@ LauncherMainWindow::LauncherMainWindow(
 	}
 #endif
 
-	const int initialRow = profiles.empty()
-		? -1
-		: std::clamp(launcherConfig.lastSelectedRow, 0, static_cast<int>(profiles.size()) - 1);
+	const int initialRow = resolveLastSelectedProfileIndex();
 	refreshTable(initialRow);
 }
 
@@ -282,7 +281,7 @@ void LauncherMainWindow::buildUi()
 	connect(table, &QTableWidget::cellClicked, this, &LauncherMainWindow::onTableCellClicked);
 	connect(table, &QTableWidget::itemSelectionChanged, this, &LauncherMainWindow::onSelectionChanged);
 	connect(table, &QTableWidget::itemDoubleClicked, this, [this](QTableWidgetItem* item) {
-		if (item && item->column() == 0)
+		if (gameProcess || (item && item->column() == 0))
 			return;
 		onPlayClicked();
 	});
@@ -585,7 +584,7 @@ void LauncherMainWindow::retranslateUi(bool refreshContent)
 	if (actDontAskAgain)
 	{
 		actDontAskAgain->setText(LStr("LAUNCHER_BYPASS_LAUNCHER", "Bypass Launcher"));
-		actDontAskAgain->setToolTip(LStr("LAUNCHER_DONTASK_TIP", "Skip the launcher on startup and launch directly. Hold Shift or pass -showlauncher to open the launcher again."));
+		actDontAskAgain->setToolTip(LStr("LAUNCHER_DONTASK_TIP", "Skip the launcher on startup and launch the last used IWAD directly. Hold Shift or pass -showlauncher to open the launcher again."));
 	}
 
 	rebuildThemeMenu();
@@ -663,13 +662,12 @@ void LauncherMainWindow::retranslateUi(bool refreshContent)
 	}
 	syncSortIndicator();
 
-	btnPlay->setText(LStr("PICKER_PLAY", "Play Game"));
 	btnJoin->setText(LStr("PICKER_PLAYJOIN", "Join Game"));
 	btnHost->setText(LStr("PICKER_PLAYHOST", "Host Game"));
-	btnSettings->setText(LStr("LAUNCHER_PROFILE_SETTINGS", "Profile Settings") + QStringLiteral("..."));
 	btnMoveUp->setText(LStr("LAUNCHER_MOVE_UP", "Move Up"));
 	btnMoveDown->setText(LStr("LAUNCHER_MOVE_DOWN", "Move Down"));
 	btnRefresh->setText(LStr("LAUNCHER_MENU_REFRESH", "Refresh Profiles"));
+	updatePlayButtonState();
 	updateStatusRunLabel();
 
 	if (refreshContent)
@@ -934,6 +932,46 @@ int LauncherMainWindow::selectedProfileIndex() const
 	return profileIndexForTableRow(row);
 }
 
+int LauncherMainWindow::findProfileIndexByPath(const std::string& profilePath) const
+{
+	if (profilePath.empty())
+		return -1;
+	const QString key = normalizePathKey(QString::fromStdString(profilePath));
+	for (int i = 0; i < static_cast<int>(profiles.size()); ++i)
+	{
+		if (!profiles[i].filePath.empty()
+			&& normalizePathKey(QString::fromStdString(profiles[i].filePath)) == key)
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+int LauncherMainWindow::resolveLastSelectedProfileIndex() const
+{
+	if (profiles.empty())
+		return -1;
+	const int byPath = findProfileIndexByPath(launcherConfig.lastSelectedProfile);
+	if (byPath >= 0)
+		return byPath;
+	return std::clamp(launcherConfig.lastSelectedRow, 0, static_cast<int>(profiles.size()) - 1);
+}
+
+void LauncherMainWindow::rememberSelectedProfile(int profileIdx)
+{
+	if (profileIdx >= 0 && profileIdx < static_cast<int>(profiles.size()))
+	{
+		launcherConfig.lastSelectedRow = profileIdx;
+		launcherConfig.lastSelectedProfile = profiles[profileIdx].filePath;
+	}
+	else
+	{
+		launcherConfig.lastSelectedRow = -1;
+		launcherConfig.lastSelectedProfile.clear();
+	}
+}
+
 void LauncherMainWindow::selectProfileIndex(int profileIdx, bool updateLastSelected)
 {
 	if (table->rowCount() <= 0)
@@ -971,7 +1009,7 @@ void LauncherMainWindow::selectProfileIndex(int profileIdx, bool updateLastSelec
 	{
 		const int selIdx = selectedProfileIndex();
 		if (selIdx >= 0)
-			launcherConfig.lastSelectedRow = selIdx;
+			rememberSelectedProfile(selIdx);
 	}
 	updateDetailsPane();
 	updateButtonStates();
@@ -1123,6 +1161,34 @@ void LauncherMainWindow::updateDetailsPane()
 		descView->setPlainText(LStr("LAUNCHER_NO_DESCRIPTION", "No description provided for this profile."));
 }
 
+void LauncherMainWindow::updatePlayButtonState()
+{
+	const bool isRunning = (gameProcess != nullptr);
+	if (btnPlay)
+	{
+		btnPlay->setText(isRunning
+			? LStr("LAUNCHER_STOP_GAME", "Stop Game")
+			: LStr("PICKER_PLAY", "Play Game"));
+		const char* desiredRole = isRunning ? "danger" : "primary";
+		if (btnPlay->property("launcherRole").toString() != QLatin1String(desiredRole))
+		{
+			btnPlay->setProperty("launcherRole", desiredRole);
+			if (QStyle* st = btnPlay->style())
+			{
+				st->unpolish(btnPlay);
+				st->polish(btnPlay);
+			}
+			btnPlay->update();
+		}
+	}
+	if (btnSettings)
+	{
+		btnSettings->setText(isRunning
+			? (LStr("LAUNCHER_VIEW_PROFILE", "View Profile") + QStringLiteral("..."))
+			: (LStr("LAUNCHER_PROFILE_SETTINGS", "Profile Settings") + QStringLiteral("...")));
+	}
+}
+
 void LauncherMainWindow::updateButtonStates()
 {
 	const bool isRunning = (gameProcess != nullptr);
@@ -1137,12 +1203,13 @@ void LauncherMainWindow::updateButtonStates()
 	else if (isFiltered)
 		moveTip = LStr("LAUNCHER_MOVE_DISABLED_FILTERED", "Clear the active search or category filter to reorder profiles manually.");
 
+	updatePlayButtonState();
 	addMenu->menuAction()->setEnabled(!isRunning);
 	prefMenu->menuAction()->setEnabled(!isRunning);
-	btnPlay->setEnabled(!isRunning && hasSel);
+	btnPlay->setEnabled(isRunning ? !stoppedByUser : hasSel);
 	btnJoin->setEnabled(!isRunning && hasSel);
 	btnHost->setEnabled(!isRunning && hasSel);
-	btnSettings->setEnabled(!isRunning && hasSel);
+	btnSettings->setEnabled(hasSel);
 	btnMoveUp->setEnabled(canMoveSelectedBy(-1));
 	btnMoveDown->setEnabled(canMoveSelectedBy(1));
 	btnMoveUp->setToolTip(moveTip);
@@ -1159,7 +1226,11 @@ void LauncherMainWindow::updateStatusRunLabel()
 	if (!statusRunLabel)
 		return;
 	if (gameProcess != nullptr)
-		statusRunLabel->setText(LStr("LAUNCHER_RUNNING", "Running:") + QStringLiteral(" ") + runningProfileTitle);
+	{
+		statusRunLabel->setText((stoppedByUser
+			? LStr("LAUNCHER_STOPPING", "Stopping:")
+			: LStr("LAUNCHER_RUNNING", "Running:")) + QStringLiteral(" ") + runningProfileTitle);
+	}
 	else if (scanningIWads)
 		statusRunLabel->setText(LStr("LAUNCHER_SCANNING_IWADS", "Scanning for IWADs..."));
 	else if (!forwardedStartupArgs.isEmpty())
@@ -1179,7 +1250,7 @@ void LauncherMainWindow::onSelectionChanged()
 {
 	const int idx = selectedProfileIndex();
 	if (idx >= 0)
-		launcherConfig.lastSelectedRow = idx;
+		rememberSelectedProfile(idx);
 	updateDetailsPane();
 	updateButtonStates();
 }
@@ -1188,7 +1259,7 @@ void LauncherMainWindow::onFilterTextChanged(const QString&)
 {
 	applyFilter();
 	if (selectedProfileIndex() < 0 && !profiles.empty())
-		selectProfileIndex(std::clamp(launcherConfig.lastSelectedRow, 0, static_cast<int>(profiles.size()) - 1), false);
+		selectProfileIndex(resolveLastSelectedProfileIndex(), false);
 	else
 	{
 		updateDetailsPane();
@@ -1275,7 +1346,7 @@ void LauncherMainWindow::moveSelectedProfile(int delta)
 
 	std::swap(profiles[idxA], profiles[idxB]);
 	persistProfileOrdering(profiles);
-	launcherConfig.lastSelectedRow = idxB;
+	rememberSelectedProfile(idxB);
 	refreshTable(idxB);
 }
 
@@ -1291,7 +1362,40 @@ void LauncherMainWindow::onMoveDownClicked()
 
 void LauncherMainWindow::onPlayClicked()
 {
+	if (gameProcess != nullptr)
+	{
+		onStopGameClicked();
+		return;
+	}
 	launchProfile(LaunchTargetMode::Single);
+}
+
+void LauncherMainWindow::onStopGameClicked()
+{
+	if (!gameProcess || gameProcess->state() == QProcess::NotRunning || stoppedByUser)
+		return;
+
+	const auto ans = QMessageBox::question(
+		this,
+		LStr("LAUNCHER_STOP_GAME", "Stop Game"),
+		LStr("LAUNCHER_STOP_GAME_MSG", "Stop the running session of '%1'?").arg(runningProfileTitle),
+		QMessageBox::Yes | QMessageBox::No,
+		QMessageBox::No);
+	if (ans != QMessageBox::Yes)
+		return;
+	if (!gameProcess || gameProcess->state() == QProcess::NotRunning)
+		return;
+
+	stoppedByUser = true;
+	updateButtonStates();
+	updateStatusRunLabel();
+
+	QPointer<QProcess> proc(gameProcess);
+	proc->terminate();
+	QTimer::singleShot(3000, this, [proc]() {
+		if (proc && proc->state() != QProcess::NotRunning)
+			proc->kill();
+	});
 }
 
 void LauncherMainWindow::onJoinClicked()
@@ -1469,6 +1573,7 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 
 	lastLaunchedIwad = QString::fromStdString(p.iwadPath);
 	runningProfileIndex = idx;
+	stoppedByUser = false;
 	gameProcess = new QProcess(this);
 	gameProcess->setWorkingDirectory(QFileInfo(QCoreApplication::applicationFilePath()).absolutePath());
 
@@ -1521,9 +1626,21 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 
 	connect(gameProcess, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
 		[this](int exitCode, QProcess::ExitStatus exitStatus) {
-			appendLaunchLogFooter(exitStatus == QProcess::CrashExit
-				? QString("=== Process crashed (exit code %1) ===").arg(exitCode)
-				: QString("=== Process exited (code %1) ===").arg(exitCode));
+			const int finishedProfileIdx = runningProfileIndex;
+			const QString finishedLogPath = activeLogFilePath;
+			const bool userStopped = stoppedByUser;
+			stoppedByUser = false;
+
+			if (userStopped)
+			{
+				appendLaunchLogFooter(QStringLiteral("=== Process stopped by user ==="));
+			}
+			else
+			{
+				appendLaunchLogFooter(exitStatus == QProcess::CrashExit
+					? QString("=== Process crashed (exit code %1) ===").arg(exitCode)
+					: QString("=== Process exited (code %1) ===").arg(exitCode));
+			}
 
 			if (wasHiddenForLaunch)
 			{
@@ -1538,7 +1655,8 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 				QApplication::setQuitOnLastWindowClosed(true);
 			}
 
-			const bool exitedNormally = (exitStatus == QProcess::NormalExit && exitCode == 0);
+			const bool abnormalExit = !userStopped && (exitStatus != QProcess::NormalExit || exitCode != 0);
+			const bool exitedNormally = userStopped || !abnormalExit;
 			recordRunningSessionPlaytime(true, exitedNormally);
 
 			if (gameProcess)
@@ -1548,6 +1666,31 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 			}
 			runningProfileIndex = -1;
 			setRunningState(false);
+
+			if (abnormalExit && finishedProfileIdx >= 0 && finishedProfileIdx < static_cast<int>(profiles.size()))
+			{
+				if (activeSettingsDialog && activeSettingsProfileIndex != finishedProfileIdx)
+				{
+					if (!activeSettingsDialog->isReadOnly())
+						return;
+					activeSettingsDialog->reject();
+				}
+				QTimer::singleShot(0, this, [this, finishedProfileIdx, finishedLogPath]() {
+					if (gameProcess != nullptr || finishedProfileIdx < 0 || finishedProfileIdx >= static_cast<int>(profiles.size()))
+						return;
+					if (activeSettingsDialog)
+					{
+						if (activeSettingsProfileIndex == finishedProfileIdx)
+						{
+							activeSettingsDialog->showLogsTab(finishedLogPath);
+							activeSettingsDialog->raise();
+							activeSettingsDialog->activateWindow();
+						}
+						return;
+					}
+					openSettingsForIndex(finishedProfileIdx, static_cast<int>(ProfileSettingsDialog::Tab::Logs), finishedLogPath);
+				});
+			}
 		});
 
 	playTimer.restart();
@@ -1597,6 +1740,7 @@ void LauncherMainWindow::cleanupFailedLaunch(bool showErrorDialog)
 
 	QProcess* proc = gameProcess;
 	gameProcess = nullptr;
+	stoppedByUser = false;
 	proc->disconnect(this);
 	proc->deleteLater();
 	runningProfileIndex = -1;
@@ -1612,29 +1756,47 @@ void LauncherMainWindow::cleanupFailedLaunch(bool showErrorDialog)
 	}
 }
 
-void LauncherMainWindow::openSettingsForIndex(int profileIdx)
+void LauncherMainWindow::openSettingsForIndex(int profileIdx, int initialTab, const QString& initialLogPath)
 {
-	if (gameProcess || profileIdx < 0 || profileIdx >= static_cast<int>(profiles.size()))
+	if (profileIdx < 0 || profileIdx >= static_cast<int>(profiles.size()))
 		return;
 
+	const bool viewOnly = (gameProcess != nullptr);
 	const int curVisualRow = tableRowForProfileIndex(profileIdx);
 	Profile workingCopy = profiles[profileIdx];
 	ProfileSettingsDialog dlg(
 		workingCopy,
 		profiles,
 		launcherConfig.language,
-		this);
+		this,
+		viewOnly,
+		static_cast<ProfileSettingsDialog::Tab>(initialTab),
+		initialLogPath);
+	activeSettingsDialog = &dlg;
+	activeSettingsProfileIndex = profileIdx;
 	dlg.exec();
+	activeSettingsDialog = nullptr;
+	activeSettingsProfileIndex = -1;
+
+	if (viewOnly)
+		return;
 
 	switch (dlg.actionResult())
 	{
 	case ProfileSettingsDialog::ActionResult::Saved:
+	case ProfileSettingsDialog::ActionResult::SavedAndPlay:
+	{
+		const bool playAfterSave = (dlg.actionResult() == ProfileSettingsDialog::ActionResult::SavedAndPlay);
 		profiles[profileIdx] = std::move(workingCopy);
 		cachedCoverPath.clear();
 		refreshTable(profileIdx);
+		if (playAfterSave)
+			launchProfile(LaunchTargetMode::Single);
 		break;
+	}
 
 	case ProfileSettingsDialog::ActionResult::Cloned:
+	{
 		if (dlg.originalWasSaved())
 		{
 			profiles[profileIdx] = std::move(workingCopy);
@@ -1642,9 +1804,11 @@ void LauncherMainWindow::openSettingsForIndex(int profileIdx)
 		}
 		profiles.push_back(dlg.clonedProfile());
 		persistProfileOrdering(profiles);
-		launcherConfig.lastSelectedRow = static_cast<int>(profiles.size()) - 1;
-		refreshTable(launcherConfig.lastSelectedRow);
+		const int clonedIdx = static_cast<int>(profiles.size()) - 1;
+		rememberSelectedProfile(clonedIdx);
+		refreshTable(clonedIdx);
 		break;
+	}
 
 	case ProfileSettingsDialog::ActionResult::Deleted:
 	{
@@ -1677,7 +1841,7 @@ void LauncherMainWindow::openSettingsForIndex(int profileIdx)
 		persistProfileOrdering(profiles);
 		if (nextIdx < 0 && !profiles.empty())
 			nextIdx = std::min(profileIdx, static_cast<int>(profiles.size()) - 1);
-		launcherConfig.lastSelectedRow = nextIdx;
+		rememberSelectedProfile(nextIdx);
 		refreshTable(nextIdx);
 		break;
 	}
@@ -1733,12 +1897,16 @@ void LauncherMainWindow::onCreateBlankProfile()
 	ProfileSettingsDialog dlg(draft, profiles, launcherConfig.language, this);
 	dlg.exec();
 
-	if (dlg.actionResult() == ProfileSettingsDialog::ActionResult::Saved)
+	if (dlg.actionResult() == ProfileSettingsDialog::ActionResult::Saved
+		|| dlg.actionResult() == ProfileSettingsDialog::ActionResult::SavedAndPlay)
 	{
+		const bool playAfterSave = (dlg.actionResult() == ProfileSettingsDialog::ActionResult::SavedAndPlay);
 		profiles.push_back(std::move(draft));
 		const int newIdx = static_cast<int>(profiles.size()) - 1;
-		launcherConfig.lastSelectedRow = newIdx;
+		rememberSelectedProfile(newIdx);
 		refreshTable(newIdx);
+		if (playAfterSave)
+			launchProfile(LaunchTargetMode::Single);
 	}
 }
 
@@ -1895,7 +2063,7 @@ void LauncherMainWindow::handleImportedFiles(const QStringList& localPaths)
 
 	if (lastCreatedIdx >= 0)
 	{
-		launcherConfig.lastSelectedRow = lastCreatedIdx;
+		rememberSelectedProfile(lastCreatedIdx);
 		refreshTable(lastCreatedIdx);
 	}
 
@@ -2029,29 +2197,17 @@ void LauncherMainWindow::onRefreshProfiles()
 	cachedCoverPath.clear();
 
 	const int prevIdx = selectedProfileIndex();
-	const QString prevPathKey = (prevIdx >= 0 && !profiles[prevIdx].filePath.empty())
-		? normalizePathKey(QString::fromStdString(profiles[prevIdx].filePath))
-		: QString();
+	const std::string prevPath = (prevIdx >= 0 && !profiles[prevIdx].filePath.empty())
+		? profiles[prevIdx].filePath
+		: launcherConfig.lastSelectedProfile;
 	profiles = loadAllProfiles();
-	int nextSelectIdx = prevIdx;
-	if (!prevPathKey.isEmpty())
+	int nextSelectIdx = findProfileIndexByPath(prevPath);
+	if (nextSelectIdx < 0)
 	{
-		int matched = -1;
-		for (int i = 0; i < static_cast<int>(profiles.size()); ++i)
-		{
-			if (!profiles[i].filePath.empty()
-				&& normalizePathKey(QString::fromStdString(profiles[i].filePath)) == prevPathKey)
-			{
-				matched = i;
-				break;
-			}
-		}
-		if (matched >= 0)
-			nextSelectIdx = matched;
-		else if (!profiles.empty())
+		if (prevIdx >= 0 && !profiles.empty())
 			nextSelectIdx = std::clamp(prevIdx, 0, static_cast<int>(profiles.size()) - 1);
 		else
-			nextSelectIdx = -1;
+			nextSelectIdx = resolveLastSelectedProfileIndex();
 	}
 	refreshTable(nextSelectIdx);
 	startIWadAutoDetect();
@@ -2123,8 +2279,9 @@ void LauncherMainWindow::onCloneSelectedProfile()
 	}
 	profiles.push_back(std::move(cloned));
 	persistProfileOrdering(profiles);
-	launcherConfig.lastSelectedRow = static_cast<int>(profiles.size()) - 1;
-	refreshTable(launcherConfig.lastSelectedRow);
+	const int clonedIdx = static_cast<int>(profiles.size()) - 1;
+	rememberSelectedProfile(clonedIdx);
+	refreshTable(clonedIdx);
 }
 
 void LauncherMainWindow::onExportSelectedProfile()
@@ -2216,7 +2373,7 @@ void LauncherMainWindow::onDeleteSelectedProfile()
 	persistProfileOrdering(profiles);
 	if (nextIdx < 0 && !profiles.empty())
 		nextIdx = std::min(idx, static_cast<int>(profiles.size()) - 1);
-	launcherConfig.lastSelectedRow = nextIdx;
+	rememberSelectedProfile(nextIdx);
 	refreshTable(nextIdx);
 }
 
@@ -2234,7 +2391,7 @@ void LauncherMainWindow::onTableContextMenu(const QPoint& pos)
 	const bool idle = (gameProcess == nullptr);
 
 	QMenu menu(this);
-	QAction* actPlay = menu.addAction(btnPlay->text(), this, &LauncherMainWindow::onPlayClicked);
+	QAction* actPlay = menu.addAction(LStr("PICKER_PLAY", "Play Game"), this, &LauncherMainWindow::onPlayClicked);
 	QAction* actJoin = menu.addAction(btnJoin->text(), this, &LauncherMainWindow::onJoinClicked);
 	QAction* actHost = menu.addAction(btnHost->text(), this, &LauncherMainWindow::onHostClicked);
 	actPlay->setEnabled(idle);
@@ -2259,7 +2416,7 @@ void LauncherMainWindow::onTableContextMenu(const QPoint& pos)
 			? LStr("LAUNCHER_OPEN_PROFILE_GLOBAL_INI", "Open INI File (Global)")
 			: LStr("LAUNCHER_OPEN_PROFILE_INI", "Open INI File"),
 		this, &LauncherMainWindow::onOpenSelectedProfileIni);
-	actSettings->setEnabled(idle);
+	actSettings->setEnabled(true);
 	actClone->setEnabled(idle);
 
 	menu.addSeparator();

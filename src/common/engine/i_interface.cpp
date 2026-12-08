@@ -275,7 +275,8 @@ void FStartupSelectionInfo::SaveLauncherPrefs()
 #endif
 
 	queryiwad = DefaultQueryIWAD;
-	language = DefaultLanguage.GetChars();
+	if (UpdateLanguage)
+		language = DefaultLanguage.GetChars();
 	ui_preferred_theme = DefaultPreferredTheme;
 	if (UpdatePrideColors)
 		ui_colors = (prideColors != NAME_None) ? prideColors.GetChars() : "";

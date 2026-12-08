@@ -47,6 +47,7 @@ class QTextEdit;
 class QThread;
 class LauncherBannerWidget;
 class LauncherUpdater;
+class ProfileSettingsDialog;
 
 class LauncherMainWindow : public QMainWindow
 {
@@ -65,6 +66,7 @@ public:
 
 	const LauncherConfig& config() const { return launcherConfig; }
 	bool bannerWasChanged() const { return bannerChanged; }
+	bool languageWasChanged() const { return languageChanged && !languageSyncedInis.contains(QStringLiteral("__global_ini__")); }
 	const QString& lastLaunchedIwadPath() const { return lastLaunchedIwad; }
 	std::function<void(QWidget*)> makeUpdateCheckCallback();
 	void setShowReleaseNotes(bool show);
@@ -82,6 +84,7 @@ protected:
 
 private slots:
 	void onPlayClicked();
+	void onStopGameClicked();
 	void onJoinClicked();
 	void onHostClicked();
 	void onProfileSettingsClicked();
@@ -131,6 +134,7 @@ private:
 	void updateTableRow(int tableRow, int profileIdx);
 	void updateDetailsPane();
 	void updateCoverPixmapScale();
+	void updatePlayButtonState();
 	void updateButtonStates();
 	void applyFilter();
 	void syncSortIndicator();
@@ -140,10 +144,13 @@ private:
 	bool canMoveSelectedBy(int delta) const;
 
 	int selectedProfileIndex() const;
+	int findProfileIndexByPath(const std::string& profilePath) const;
+	int resolveLastSelectedProfileIndex() const;
+	void rememberSelectedProfile(int profileIdx);
 	void selectProfileIndex(int profileIdx, bool updateLastSelected = true);
 	void moveSelectedProfile(int delta);
 	void handleImportedFiles(const QStringList& localPaths);
-	void openSettingsForIndex(int profileIdx);
+	void openSettingsForIndex(int profileIdx, int initialTab = 0, const QString& initialLogPath = {});
 	void launchProfile(LaunchTargetMode mode);
 	void cleanupFailedLaunch(bool showErrorDialog);
 	void recordRunningSessionPlaytime(bool updateUi = true, bool exitedNormally = true);
@@ -222,10 +229,13 @@ private:
 
 	QProcess* gameProcess = nullptr;
 	int runningProfileIndex = -1;
+	bool stoppedByUser = false;
 	QString activeLogFilePath;
 	QElapsedTimer playTimer;
 	bool wasHiddenForLaunch = false;
 	bool wasMaximizedBeforeHide = false;
+	QPointer<ProfileSettingsDialog> activeSettingsDialog;
+	int activeSettingsProfileIndex = -1;
 
 	QPointer<QThread> detectThread;
 	std::shared_ptr<std::atomic<bool>> detectCancel;

@@ -22,6 +22,7 @@
 #include "doomdef.h"
 #include "findfile.h"
 
+#include <QAbstractButton>
 #include <QApplication>
 #include <QButtonGroup>
 #include <QCheckBox>
@@ -54,6 +55,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QRegularExpression>
+#include <QScrollBar>
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSyntaxHighlighter>
@@ -142,14 +144,23 @@ ProfileSettingsDialog::ProfileSettingsDialog(
 	Profile& targetProfile,
 	const std::vector<Profile>& profilesList,
 	const std::string& launcherLanguage,
-	QWidget* parent)
+	QWidget* parent,
+	bool readOnly,
+	Tab initialTab,
+	const QString& initialLogPath)
 	: QDialog(parent)
 	, profile(targetProfile)
 	, allProfiles(profilesList)
 	, currentLauncherLanguage(launcherLanguage)
+	, readOnlyMode(readOnly)
 {
-	setWindowTitle(LStr("LAUNCHER_PROFILE_SETTINGS", "Profile Settings"));
-	setAcceptDrops(true);
+	setWindowTitle(readOnlyMode
+		? QString("%1 — %2 (%3)").arg(
+			LStr("LAUNCHER_PROFILE_SETTINGS", "Profile Settings"),
+			qStr(profile.title),
+			LStr("LAUNCHER_VIEW_ONLY", "View Only"))
+		: LStr("LAUNCHER_PROFILE_SETTINGS", "Profile Settings"));
+	setAcceptDrops(!readOnlyMode);
 	setMinimumSize(820, 680);
 	resize(900, 760);
 
@@ -177,43 +188,82 @@ ProfileSettingsDialog::ProfileSettingsDialog(
 	mainLayout->addWidget(tabs, 1);
 
 	QHBoxLayout* bottomBar = new QHBoxLayout();
+	const bool isSavedProfile = !profile.filePath.empty();
+	std::vector<QPushButton*> bottomButtons;
 
-	QPushButton* btnClone = new QPushButton(LStr("LAUNCHER_CLONE_PROFILE", "Clone Profile") + QStringLiteral("..."), this);
-	connect(btnClone, &QPushButton::clicked, this, &ProfileSettingsDialog::onCloneProfile);
-	bottomBar->addWidget(btnClone);
+	if (!readOnlyMode)
+	{
+		QPushButton* btnClone = new QPushButton(LStr("LAUNCHER_CLONE_PROFILE", "Clone Profile") + QStringLiteral("..."), this);
+		connect(btnClone, &QPushButton::clicked, this, &ProfileSettingsDialog::onCloneProfile);
+		btnClone->setEnabled(isSavedProfile);
+		bottomBar->addWidget(btnClone);
+		bottomButtons.push_back(btnClone);
+	}
 
 	QPushButton* btnExport = new QPushButton(LStr("LAUNCHER_EXPORT_PROFILE", "Export Profile") + QStringLiteral("..."), this);
 	connect(btnExport, &QPushButton::clicked, this, &ProfileSettingsDialog::onExportProfile);
-	bottomBar->addWidget(btnExport);
-
-	QPushButton* btnDelete = new QPushButton(LStr("LAUNCHER_DELETE_PROFILE", "Delete Profile") + QStringLiteral("..."), this);
-	connect(btnDelete, &QPushButton::clicked, this, &ProfileSettingsDialog::onDeleteProfile);
-	bottomBar->addWidget(btnDelete);
-
-	const bool isSavedProfile = !profile.filePath.empty();
-	btnClone->setEnabled(isSavedProfile);
 	btnExport->setEnabled(isSavedProfile);
-	btnDelete->setEnabled(isSavedProfile);
+	bottomBar->addWidget(btnExport);
+	bottomButtons.push_back(btnExport);
+
+	if (!readOnlyMode)
+	{
+		QPushButton* btnDelete = new QPushButton(LStr("LAUNCHER_DELETE_PROFILE", "Delete Profile") + QStringLiteral("..."), this);
+		connect(btnDelete, &QPushButton::clicked, this, &ProfileSettingsDialog::onDeleteProfile);
+		btnDelete->setEnabled(isSavedProfile);
+		bottomBar->addWidget(btnDelete);
+		bottomButtons.push_back(btnDelete);
+	}
 
 	bottomBar->addStretch();
 
-	QPushButton* btnCancel = new QPushButton(LStr("OPTVAL_CANCEL", "Cancel"), this);
-	connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
-	bottomBar->addWidget(btnCancel);
+	if (readOnlyMode)
+	{
+		QPushButton* btnClose = new QPushButton(LStr("ACTION_CLOSE", "Close"), this);
+		btnClose->setDefault(true);
+		btnClose->setMinimumWidth(110);
+		connect(btnClose, &QPushButton::clicked, this, &QDialog::reject);
+		bottomBar->addWidget(btnClose);
+		bottomButtons.push_back(btnClose);
+	}
+	else
+	{
+		QPushButton* btnCancel = new QPushButton(LStr("OPTVAL_CANCEL", "Cancel"), this);
+		connect(btnCancel, &QPushButton::clicked, this, &QDialog::reject);
+		bottomBar->addWidget(btnCancel);
+		bottomButtons.push_back(btnCancel);
 
-	QPushButton* btnSave = new QPushButton(LStr("LAUNCHER_SAVE", "Save"), this);
-	btnSave->setDefault(true);
-	btnSave->setMinimumWidth(110);
-	connect(btnSave, &QPushButton::clicked, this, &ProfileSettingsDialog::onSaveAndReturn);
-	bottomBar->addWidget(btnSave);
+		QPushButton* btnSave = new QPushButton(LStr("LAUNCHER_SAVE", "Save"), this);
+		btnSave->setDefault(true);
+		btnSave->setMinimumWidth(100);
+		connect(btnSave, &QPushButton::clicked, this, &ProfileSettingsDialog::onSaveAndReturn);
+		bottomBar->addWidget(btnSave);
+		bottomButtons.push_back(btnSave);
 
-	const int bottomBtnHeight = std::max(btnClone->sizeHint().height(), btnExport->sizeHint().height());
-	for (QPushButton* b : {btnClone, btnExport, btnDelete, btnCancel, btnSave})
+		QPushButton* btnSaveAndPlay = new QPushButton(LStr("LAUNCHER_SAVE_AND_PLAY", "Save and Play"), this);
+		btnSaveAndPlay->setProperty("launcherRole", "primary");
+		btnSaveAndPlay->setMinimumWidth(125);
+		connect(btnSaveAndPlay, &QPushButton::clicked, this, &ProfileSettingsDialog::onSaveAndPlay);
+		bottomBar->addWidget(btnSaveAndPlay);
+		bottomButtons.push_back(btnSaveAndPlay);
+	}
+
+	int bottomBtnHeight = 0;
+	for (QPushButton* b : bottomButtons)
+		bottomBtnHeight = std::max(bottomBtnHeight, b->sizeHint().height());
+	for (QPushButton* b : bottomButtons)
 		b->setFixedHeight(bottomBtnHeight);
 
 	mainLayout->addLayout(bottomBar);
 
 	loadFromProfile();
+	if (readOnlyMode)
+		applyReadOnlyState();
+
+	if (initialTab == Tab::Logs)
+		showLogsTab(initialLogPath);
+	else if (initialTab != Tab::General)
+		tabs->setCurrentIndex(static_cast<int>(initialTab));
 }
 
 QWidget* ProfileSettingsDialog::buildGeneralTab()
@@ -630,6 +680,7 @@ QWidget* ProfileSettingsDialog::buildFilesTab()
 		if (!p.isEmpty()) editConfigFile->setText(p);
 	});
 	QPushButton* btnOpenCfg = new QPushButton(LStr("LAUNCHER_INI_MENU", "INI"), tab);
+	btnOpenCfg->setProperty("viewOnlyAllowed", true);
 	QMenu* iniMenu = new QMenu(btnOpenCfg);
 	QAction* actOpenIni = iniMenu->addAction(LStr("LAUNCHER_OPEN_INI", "Open INI"));
 	iniMenu->addSeparator();
@@ -639,7 +690,7 @@ QWidget* ProfileSettingsDialog::buildFilesTab()
 	{
 		bool usesGlobal = false;
 		resolveProfileIniPath(editConfigFile->text(), qStr(profile.filePath), &usesGlobal);
-		const bool canSync = !usesGlobal && !getGlobalConfigIniPath().isEmpty();
+		const bool canSync = !readOnlyMode && !usesGlobal && !getGlobalConfigIniPath().isEmpty();
 		actOpenIni->setText(usesGlobal
 			? LStr("LAUNCHER_OPEN_PROFILE_GLOBAL_INI", "Open INI File (Global)")
 			: LStr("LAUNCHER_OPEN_INI", "Open INI"));
@@ -663,6 +714,7 @@ QWidget* ProfileSettingsDialog::buildFilesTab()
 			dirEdit->setToolTip(text.trimmed());
 		});
 		QPushButton* btnOpen = new QPushButton(LStr("LAUNCHER_OPEN", "Open"), tab);
+		btnOpen->setProperty("viewOnlyAllowed", true);
 		connect(btnOpen, &QPushButton::clicked, this, [this, dirEdit, labelName]()
 		{
 			const QString dirPath = dirEdit->text().trimmed();
@@ -900,6 +952,7 @@ QWidget* ProfileSettingsDialog::buildAdvancedTab()
 	QHBoxLayout* cmdTopRow = new QHBoxLayout();
 	cmdTopRow->addWidget(new QLabel(LStr("LAUNCHER_PREVIEW_MODE", "Mode:"), grpCmd));
 	comboPreviewMode = new QComboBox(grpCmd);
+	comboPreviewMode->setProperty("viewOnlyAllowed", true);
 	comboPreviewMode->addItem(LStr("PICKER_PLAY", "Play Game"), static_cast<int>(LaunchTargetMode::Single));
 	comboPreviewMode->addItem(LStr("PICKER_PLAYHOST", "Host Game"), static_cast<int>(LaunchTargetMode::Host));
 	comboPreviewMode->addItem(LStr("PICKER_PLAYJOIN", "Join Game"), static_cast<int>(LaunchTargetMode::Join));
@@ -920,6 +973,7 @@ QWidget* ProfileSettingsDialog::buildAdvancedTab()
 	});
 
 	btnCopyCommand = new QPushButton(LStr("ACTION_COPYTOCLIPBOARD", "Copy to Clipboard"), grpCmd);
+	btnCopyCommand->setProperty("viewOnlyAllowed", true);
 	connect(btnCopyCommand, &QPushButton::clicked, this, [this]()
 	{
 		updateCommandPreview();
@@ -979,7 +1033,7 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 
 	QHBoxLayout* btnRow = new QHBoxLayout();
 	QPushButton* btnRefreshLog = new QPushButton(LStr("LAUNCHER_REFRESH", "Refresh"), tab);
-	connect(btnRefreshLog, &QPushButton::clicked, this, &ProfileSettingsDialog::refreshLogView);
+	connect(btnRefreshLog, &QPushButton::clicked, this, [this]() { refreshLogView(); });
 	btnRow->addWidget(btnRefreshLog);
 
 	copyLogTimer = new QTimer(this);
@@ -1177,12 +1231,29 @@ QString ProfileSettingsDialog::selectedLogFilePath() const
 	return comboLogFiles->currentData().toString();
 }
 
-void ProfileSettingsDialog::refreshLogView()
+void ProfileSettingsDialog::showLogsTab(const QString& preferredLogPath)
+{
+	if (!tabs)
+		return;
+	{
+		const QSignalBlocker blocker(tabs);
+		tabs->setCurrentIndex(static_cast<int>(Tab::Logs));
+	}
+	refreshLogView(preferredLogPath);
+	if (editLogView)
+	{
+		if (QScrollBar* sb = editLogView->verticalScrollBar())
+			sb->setValue(sb->maximum());
+	}
+	logsLoaded = true;
+}
+
+void ProfileSettingsDialog::refreshLogView(const QString& preferredLogPath)
 {
 	if (!comboLogFiles || !editLogView)
 		return;
 
-	const QString prevSelected = selectedLogFilePath();
+	const QString prevSelected = preferredLogPath.isEmpty() ? selectedLogFilePath() : QFileInfo(preferredLogPath).absoluteFilePath();
 	QFileInfoList logFiles;
 
 	const QString logsDirPath = profileLogsDirPath();
@@ -1255,7 +1326,7 @@ void ProfileSettingsDialog::refreshLogView()
 	}
 
 	if (btnClearAllLogs)
-		btnClearAllLogs->setEnabled(!logFiles.isEmpty());
+		btnClearAllLogs->setEnabled(!readOnlyMode && !logFiles.isEmpty());
 
 	loadSelectedLogFile();
 }
@@ -1351,7 +1422,7 @@ void ProfileSettingsDialog::loadSelectedLogFile()
 	if (chkLogProblemsOnly) chkLogProblemsOnly->setEnabled(hasText);
 	if (btnCopyLog) btnCopyLog->setEnabled(hasText);
 	if (btnOpenLogFile) btnOpenLogFile->setEnabled(true);
-	if (btnDeleteLog) btnDeleteLog->setEnabled(true);
+	if (btnDeleteLog) btnDeleteLog->setEnabled(!readOnlyMode);
 
 	applyLogFilter();
 }
@@ -1667,7 +1738,7 @@ bool ProfileSettingsDialog::hasUnsavedChanges() const
 
 void ProfileSettingsDialog::reject()
 {
-	if (action == ActionResult::Cancelled && hasUnsavedChanges())
+	if (!readOnlyMode && action == ActionResult::Cancelled && hasUnsavedChanges())
 	{
 		QMessageBox box(this);
 		box.setIcon(QMessageBox::Question);
@@ -1715,6 +1786,8 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 
 		QCheckBox* chkEnabled = new QCheckBox(rowWidget);
 		chkEnabled->setChecked(isEnabled);
+		if (readOnlyMode)
+			chkEnabled->setEnabled(false);
 
 		QLabel* lbl = new QLabel(displayText, rowWidget);
 		lbl->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
@@ -1745,9 +1818,11 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 		btnDel->setToolTip(LStr("LAUNCHER_REMOVE_MOD", "Remove Mod"));
 		btnDel->setToolButtonStyle(Qt::ToolButtonIconOnly);
 		btnDel->setAutoRaise(true);
+		if (readOnlyMode)
+			btnDel->setEnabled(false);
 		connect(btnDel, &QToolButton::clicked, this, [this, row, modKey]()
 		{
-			if (row < 0 || row >= static_cast<int>(modPaths.size()))
+			if (readOnlyMode || row < 0 || row >= static_cast<int>(modPaths.size()))
 				return;
 			disabledModKeys.remove(modKey);
 			pendingModCopies.remove(modKey);
@@ -1762,11 +1837,11 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 		QToolButton* btnUp = new QToolButton(rowWidget);
 		btnUp->setIcon(upIcon);
 		btnUp->setToolTip(LStr("LAUNCHER_MOVE_UP", "Move Up"));
-		btnUp->setEnabled(row > 0);
+		btnUp->setEnabled(!readOnlyMode && row > 0);
 		btnUp->setAutoRaise(true);
 		connect(btnUp, &QToolButton::clicked, this, [this, row]()
 		{
-			if (row > 0 && row < static_cast<int>(modPaths.size()))
+			if (!readOnlyMode && row > 0 && row < static_cast<int>(modPaths.size()))
 			{
 				std::swap(modPaths[row], modPaths[row - 1]);
 				QMetaObject::invokeMethod(this, [this, row]() {
@@ -1779,11 +1854,11 @@ void ProfileSettingsDialog::rebuildModList(const std::vector<std::string>& mods,
 		QToolButton* btnDown = new QToolButton(rowWidget);
 		btnDown->setIcon(downIcon);
 		btnDown->setToolTip(LStr("LAUNCHER_MOVE_DOWN", "Move Down"));
-		btnDown->setEnabled(row + 1 < static_cast<int>(modPaths.size()));
+		btnDown->setEnabled(!readOnlyMode && row + 1 < static_cast<int>(modPaths.size()));
 		btnDown->setAutoRaise(true);
 		connect(btnDown, &QToolButton::clicked, this, [this, row]()
 		{
-			if (row >= 0 && row + 1 < static_cast<int>(modPaths.size()))
+			if (!readOnlyMode && row >= 0 && row + 1 < static_cast<int>(modPaths.size()))
 			{
 				std::swap(modPaths[row], modPaths[row + 1]);
 				QMetaObject::invokeMethod(this, [this, row]() {
@@ -1817,15 +1892,17 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 		finalPath = filePath;
 
 	const bool copyToProfile = chkCopyModsToProfile ? chkCopyModsToProfile->isChecked() : true;
-	if (copyToProfile && !profile.filePath.empty())
+	if (copyToProfile)
 	{
-		const QDir modsDir(QFileInfo(qStr(profile.filePath)).absolutePath() + "/mods");
-		const QString dest = modsDir.filePath(QFileInfo(filePath).fileName());
-		const QString srcAbs = QFileInfo(filePath).absoluteFilePath();
-		const QString destAbs = QFileInfo(dest).absoluteFilePath();
+		const bool hasProfileDir = !profile.filePath.empty();
+		const QString srcAbs = finalPath;
+		const QString fileName = QFileInfo(srcAbs).fileName();
+		const QString destAbs = hasProfileDir
+			? QFileInfo(QDir(QFileInfo(qStr(profile.filePath)).absolutePath() + "/mods").filePath(fileName)).absoluteFilePath()
+			: fileName;
 		const QString srcKey = normalizePathKey(srcAbs);
 		const QString destKey = normalizePathKey(destAbs);
-		if (srcKey != destKey)
+		if (!fileName.isEmpty() && (!hasProfileDir || srcKey != destKey))
 		{
 			QString queuedSrcKey;
 			QString queuedSrcPath;
@@ -1857,7 +1934,7 @@ void ProfileSettingsDialog::appendModPath(const QString& filePath)
 				}
 			};
 
-			const bool existsOnDisk = QFile::exists(dest);
+			const bool existsOnDisk = hasProfileDir && QFile::exists(destAbs);
 			const bool hasConflict = existsOnDisk || !queuedSrcKey.isEmpty();
 			if (!hasConflict)
 			{
@@ -2193,26 +2270,62 @@ void ProfileSettingsDialog::onAddModFiles()
 		appendModPath(f);
 }
 
-void ProfileSettingsDialog::onSaveAndReturn()
+void ProfileSettingsDialog::applyReadOnlyState()
 {
+	for (int i = 0; i < static_cast<int>(Tab::Logs); ++i)
+	{
+		QWidget* page = tabs->widget(i);
+		if (!page)
+			continue;
+		for (QLineEdit* edit : page->findChildren<QLineEdit*>())
+			edit->setReadOnly(true);
+		for (QPlainTextEdit* plain : page->findChildren<QPlainTextEdit*>())
+			plain->setReadOnly(true);
+		for (QComboBox* combo : page->findChildren<QComboBox*>())
+		{
+			if (!combo->property("viewOnlyAllowed").toBool())
+				combo->setEnabled(false);
+		}
+		for (QSpinBox* spin : page->findChildren<QSpinBox*>())
+			spin->setEnabled(false);
+		for (QAbstractButton* btn : page->findChildren<QAbstractButton*>())
+		{
+			if (!btn->property("viewOnlyAllowed").toBool())
+				btn->setEnabled(false);
+		}
+	}
+	if (btnDeleteLog) btnDeleteLog->setEnabled(false);
+	if (btnClearAllLogs) btnClearAllLogs->setEnabled(false);
+}
+
+bool ProfileSettingsDialog::saveProfileChanges()
+{
+	if (readOnlyMode)
+		return false;
+
 	Profile candidate = profile;
 	writeToProfile(candidate);
 
-	if (candidate.filePath.empty())
+	const bool createdNewDir = candidate.filePath.empty();
+	if (createdNewDir)
 		createDefaultDirectoryStructure(candidate);
 
 	const QString profFolder = QFileInfo(qStr(candidate.filePath)).absolutePath();
 	if (candidate.copyModsToProfile && !pendingModCopies.isEmpty())
 	{
-		if (!commitPendingModCopies(candidate, profFolder, true))
-			return;
+		if (!commitPendingModCopies(candidate, profFolder, !createdNewDir))
+		{
+			if (createdNewDir && !profFolder.isEmpty())
+				QDir(profFolder).removeRecursively();
+			return false;
+		}
 	}
 	else if (!candidate.copyModsToProfile)
 	{
 		pendingModCopies.clear();
 	}
 
-	copyExternalCoverIntoFolder(candidate, profFolder, true);
+	copyExternalCoverIntoFolder(candidate, profFolder, !createdNewDir);
 	if (candidate.coverImagePath.empty() || !QFileInfo::exists(qStr(candidate.coverImagePath)))
 	{
 		candidate.coverChecked = false;
@@ -2220,11 +2333,28 @@ void ProfileSettingsDialog::onSaveAndReturn()
 	}
 	if (!saveProfileToDisk(candidate))
 	{
+		if (createdNewDir && !profFolder.isEmpty())
+			QDir(profFolder).removeRecursively();
 		QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"), LStr("LAUNCHER_SAVE_FAILED_MSG", "Failed to save profile to disk."));
-		return;
+		return false;
 	}
 	profile = std::move(candidate);
+	return true;
+}
+
+void ProfileSettingsDialog::onSaveAndReturn()
+{
+	if (!saveProfileChanges())
+		return;
 	action = ActionResult::Saved;
+	accept();
+}
+
+void ProfileSettingsDialog::onSaveAndPlay()
+{
+	if (!saveProfileChanges())
+		return;
+	action = ActionResult::SavedAndPlay;
 	accept();
 }
 
@@ -2359,7 +2489,7 @@ void ProfileSettingsDialog::onDeleteProfile()
 
 void ProfileSettingsDialog::dragEnterEvent(QDragEnterEvent* event)
 {
-	if (!event->mimeData() || !event->mimeData()->hasUrls())
+	if (readOnlyMode || !event->mimeData() || !event->mimeData()->hasUrls())
 		return;
 	const int curTab = tabs ? tabs->currentIndex() : -1;
 	const bool onGeneralTab = (curTab == 0);
@@ -2379,7 +2509,7 @@ void ProfileSettingsDialog::dragEnterEvent(QDragEnterEvent* event)
 
 void ProfileSettingsDialog::dropEvent(QDropEvent* event)
 {
-	if (!event->mimeData() || !event->mimeData()->hasUrls())
+	if (readOnlyMode || !event->mimeData() || !event->mimeData()->hasUrls())
 		return;
 	const int curTab = tabs ? tabs->currentIndex() : -1;
 	const bool onGeneralTab = (curTab == 0);
