@@ -207,12 +207,9 @@ else()
 	add_link_options(-pthread)
 endif()
 
-if(MSVC)
+if(MSVC AND NOT CMAKE_GENERATOR MATCHES "Ninja" AND NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	# Use all cores for compilation
 	set(CMAKE_CXX_FLAGS "/MP ${CMAKE_CXX_FLAGS}")
-
-	# Ignore warnings in third party code
-	#set_source_files_properties(${ZVULKAN_SOURCES} PROPERTIES COMPILE_FLAGS "/wd4244 /wd4267 /wd4005 /wd4018 -D_CRT_SECURE_NO_WARNINGS")
 endif()
 
 add_library(zvulkan STATIC ${ZVULKAN_SOURCES} ${ZVULKAN_INCLUDES} ${VULKAN_INCLUDES})
