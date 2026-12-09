@@ -23,10 +23,3 @@ PROPERTIES
 
 use_fast_math(timidity)
 require_stricmp(timidity PRIVATE)
-
-if(COMPILER_IS_GNUC_COMPATIBLE)
-	target_compile_options(timidity
-	PRIVATE
-		"-Wno-unused-function" "-Wno-unused-variable"
-	)
-endif()
