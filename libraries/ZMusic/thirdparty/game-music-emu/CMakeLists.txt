@@ -8,22 +8,6 @@ include (CheckCXXCompilerFlag)
 # When version is changed, also change the one in gme/gme.h to match
 set(GME_VERSION 0.6.2 CACHE INTERNAL "libgme Version")
 
-if(COMPILER_IS_GNUCXX_COMPATIBLE)
-    add_compile_options(-Wall -Wextra)
-    if(NOT PROFILE)
-        add_compile_options(-fomit-frame-pointer)
-    endif()
-    check_cxx_compiler_flag(-Wno-array-bounds HAVE_NO_ARRAY_BOUNDS)
-    if(HAVE_NO_ARRAY_BOUNDS)
-        add_compile_options(-Wno-array-bounds)
-    endif()
-endif()
-
-#[ZMusic] Disable most of bogus and annoying MSVC warnings
-if(MSVC)
-    add_compile_options(/wd4101 /wd4800 /wd4702 /wd4706 /wd4805 /wd4310 /wd4244 /wd4456 /wd4459 /wd4146 /wd4127 /wd4458 /wd4267 /wd4804)
-endif()
-
 # Default emulators to build (all of them! ;)
 # [ZMusic] No options, enable all of them by default.
 
@@ -79,9 +63,8 @@ endif()
 set(ENABLE_UBSAN  OFF)
 
 # Check for GCC/Clang "visibility" support.
-if (COMPILER_IS_GNUCXX_COMPATIBLE)
+if (COMPILER_ID STREQUAL "GNU")
 
-    set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -W -Wextra")
     set (CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11")
 
     # Assume we have visibility support on any compiler that supports C++11 

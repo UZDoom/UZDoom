@@ -1,3 +1,10 @@
+if ( WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
+	# clang on windows is stupid
+	# https://github.com/llvm/llvm-project/issues/102982
+	set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-reserved-identifier -Wreserved-macro-identifier")
+	set( CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-reserved-identifier -Wreserved-macro-identifier")
+endif()
+
 add_subdirectory(miniz)
 # GME is not currently released in a way that's conducive to using as a system
 # library. Nevertheless at least one person tried, and so the ability to use a
