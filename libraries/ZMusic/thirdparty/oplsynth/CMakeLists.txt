@@ -22,10 +22,3 @@ PROPERTIES
 use_fast_math(oplsynth)
 require_stricmp(oplsynth PRIVATE)
 require_strnicmp(oplsynth PRIVATE)
-
-if(COMPILER_IS_GNUC_COMPATIBLE)
-	target_compile_options(oplsynth
-	PRIVATE
-		"-Wall" "-Wextra" "-Wno-unused-parameter" "-fomit-frame-pointer" 
-	)
-endif()
