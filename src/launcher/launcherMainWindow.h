@@ -230,6 +230,7 @@ private:
 	QProcess* gameProcess = nullptr;
 	int runningProfileIndex = -1;
 	bool stoppedByUser = false;
+	QString activeSessionDirPath;
 	QString activeLogFilePath;
 	QElapsedTimer playTimer;
 	bool wasHiddenForLaunch = false;

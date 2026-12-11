@@ -21,14 +21,28 @@
 #include <vector>
 
 class QPlainTextEdit;
+class QTabWidget;
 
 class ErrorWindow : public QDialog
 {
 	Q_OBJECT
 public:
-	static bool ExecModal(const std::string& text, const std::string& log, std::vector<uint8_t> minidump = {});
+	static bool ExecModal(
+		const std::string& text,
+		const std::string& log,
+		std::vector<uint8_t> minidump = {},
+		const std::string& crashReport = {},
+		const std::string& localInfo = {});
 
-	explicit ErrorWindow(const std::string& text, const std::string& log, std::vector<uint8_t> minidumpData, QWidget* parent = nullptr);
+	static void ExecFromReportDir(const QString& reportDir);
+
+	explicit ErrorWindow(
+		const std::string& text,
+		const std::string& log,
+		std::vector<uint8_t> minidumpData,
+		const std::string& crashReport = {},
+		const std::string& localInfo = {},
+		QWidget* parent = nullptr);
 
 private slots:
 	void onCopyToClipboard();
@@ -38,6 +52,9 @@ private slots:
 private:
 	std::vector<uint8_t> minidump;
 	std::string cleanReportText;
+	std::string crashReportText;
+	std::string localInfoText;
 	bool restart = false;
+	QTabWidget* reportTabs = nullptr;
 	QPlainTextEdit* logView = nullptr;
 };

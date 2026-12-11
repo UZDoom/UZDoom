@@ -59,6 +59,7 @@
 #include <QSignalBlocker>
 #include <QSpinBox>
 #include <QSyntaxHighlighter>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QTextCharFormat>
 #include <QTimer>
@@ -66,9 +67,71 @@
 #include <QUrl>
 #include <QVBoxLayout>
 #include <algorithm>
+#include <miniz.h>
 
 namespace
 {
+	QString formatSessionBytes(qint64 sz)
+	{
+		if (sz < 1024) return QString("%1 B").arg(sz);
+		if (sz < 1024 * 1024) return QString("%1 KB").arg((sz + 1023) / 1024);
+		return QString("%1 MB").arg(QString::number(static_cast<double>(sz) / (1024.0 * 1024.0), 'f', 1));
+	}
+
+	bool isCrashArtifact(const QFileInfo& fi)
+	{
+		const QString suf = fi.suffix().toLower();
+		return fi.fileName().compare(QStringLiteral("report.txt"), Qt::CaseInsensitive) == 0
+			|| suf == QStringLiteral("mdmp") || suf == QStringLiteral("dmp");
+	}
+
+	void removeSessionPath(const QString& path)
+	{
+		const QFileInfo fi(path);
+		if (path.isEmpty() || !fi.exists()) return;
+		if (fi.isDir()) QDir(path).removeRecursively();
+		else QFile::remove(path);
+	}
+
+	struct SessionFileMeta { int priority; QString label; bool isReport; };
+	SessionFileMeta describeSessionFile(const QFileInfo& fi)
+	{
+		const QString fn = fi.fileName().toLower();
+		const QString suf = fi.suffix().toLower();
+		if (fn == QStringLiteral("game.log")) return {0, LStr("LAUNCHER_LOG_TAB_GAME", "Game Log"), false};
+		if (fn == QStringLiteral("report.txt")) return {1, LStr("LAUNCHER_LOG_TAB_STACKTRACE", "Stacktrace"), true};
+		if (fn == QStringLiteral("local.txt")) return {2, LStr("LAUNCHER_LOG_TAB_LOCAL", "Local Info"), false};
+		if (suf == QStringLiteral("mdmp") || suf == QStringLiteral("dmp")) return {3, LStr("LAUNCHER_LOG_TAB_MINIDUMP", "Minidump"), false};
+		return {suf == QStringLiteral("log") ? 0 : 4, fi.fileName(), false};
+	}
+
+	QString formatBinaryPreview(QFile& f)
+	{
+		const qint64 total = f.size();
+		const QByteArray sample = f.read(std::min<qint64>(total, 4096));
+		if (sample.isEmpty())
+			return LStr("LAUNCHER_LOG_BINARY_EMPTY", "(Empty binary file)");
+
+		QString out = QString("Hex preview (first %1 of %2 bytes):\n").arg(sample.size()).arg(total);
+		for (int off = 0; off < sample.size(); off += 16)
+		{
+			QString hex, ascii;
+			for (int j = 0; j < 16; ++j)
+			{
+				if (off + j < sample.size())
+				{
+					const unsigned char b = static_cast<unsigned char>(sample[off + j]);
+					hex += QString("%1 ").arg(b, 2, 16, QLatin1Char('0'));
+					ascii += (b >= 32 && b <= 126) ? QChar(b) : QLatin1Char('.');
+				}
+				else { hex += QStringLiteral("   "); ascii += QLatin1Char(' '); }
+				if (j == 7) hex += QLatin1Char(' ');
+			}
+			out += QString("%1  %2 |%3|\n").arg(off, 8, 16, QLatin1Char('0')).arg(hex, ascii);
+		}
+		return out;
+	}
+
 	QWidget* createPathBrowseRow(QLineEdit* edit, QPushButton* btn, QWidget* parent, QPushButton* extraBtn = nullptr)
 	{
 		QWidget* w = new QWidget(parent);
@@ -1002,13 +1065,13 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 	QVBoxLayout* vbox = new QVBoxLayout(tab);
 
 	QHBoxLayout* topRow = new QHBoxLayout();
-	topRow->addWidget(new QLabel(LStr("LAUNCHER_LOG_SESSION", "Session Log:"), tab));
+	topRow->addWidget(new QLabel(LStr("LAUNCHER_LOG_SESSION", "Session:"), tab));
 	comboLogFiles = new QComboBox(tab);
 	comboLogFiles->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 	comboLogFiles->setMinimumContentsLength(24);
 	connect(comboLogFiles, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int)
 	{
-		loadSelectedLogFile();
+		populateSessionFileTabs(false);
 	});
 	topRow->addWidget(comboLogFiles, 1);
 
@@ -1024,12 +1087,29 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 	topRow->addWidget(editLogFilter);
 	vbox->addLayout(topRow);
 
+	QVBoxLayout* viewerLayout = new QVBoxLayout();
+	viewerLayout->setContentsMargins(0, 0, 0, 0);
+	viewerLayout->setSpacing(0);
+
+	logFileTabs = new QTabBar(tab);
+	logFileTabs->setExpanding(false);
+	logFileTabs->setDrawBase(false);
+	logFileTabs->setUsesScrollButtons(true);
+	logFileTabs->setVisible(false);
+	connect(logFileTabs, &QTabBar::currentChanged, this, [this](int)
+	{
+		loadSelectedLogFile();
+	});
+	viewerLayout->addWidget(logFileTabs);
+
 	editLogView = new QPlainTextEdit(tab);
 	editLogView->setReadOnly(true);
 	editLogView->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
 	editLogView->setPlaceholderText(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."));
 	attachLauncherLogHighlighter(editLogView);
-	vbox->addWidget(editLogView, 1);
+	viewerLayout->addWidget(editLogView, 1);
+
+	vbox->addLayout(viewerLayout, 1);
 
 	QHBoxLayout* btnRow = new QHBoxLayout();
 	QPushButton* btnRefreshLog = new QPushButton(LStr("LAUNCHER_REFRESH", "Refresh"), tab);
@@ -1054,18 +1134,20 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 	});
 	btnRow->addWidget(btnCopyLog);
 
-	btnOpenLogFile = new QPushButton(LStr("LAUNCHER_OPEN_LOG_FILE", "Open Log File"), tab);
-	connect(btnOpenLogFile, &QPushButton::clicked, this, [this]()
-	{
-		const QString path = selectedLogFilePath();
-		if (!path.isEmpty() && QFileInfo::exists(path))
-			QDesktopServices::openUrl(QUrl::fromLocalFile(path));
-	});
-	btnRow->addWidget(btnOpenLogFile);
+	btnSaveSessionReport = new QPushButton(LStr("LAUNCHER_EXPORT_SESSION_ZIP", "Export ZIP..."), tab);
+	connect(btnSaveSessionReport, &QPushButton::clicked, this, &ProfileSettingsDialog::onSaveSessionReport);
+	btnRow->addWidget(btnSaveSessionReport);
 
-	btnOpenLogsDir = new QPushButton(LStr("LAUNCHER_OPEN_LOGS_DIR", "Open Logs Folder"), tab);
+	btnOpenLogsDir = new QPushButton(LStr("LAUNCHER_OPEN_LOGS_DIR", "Open Session Folder"), tab);
 	connect(btnOpenLogsDir, &QPushButton::clicked, this, [this]()
 	{
+		const QString sessionPath = selectedSessionPath();
+		const QFileInfo sfi(sessionPath);
+		if (!sessionPath.isEmpty() && sfi.exists() && sfi.isDir())
+		{
+			QDesktopServices::openUrl(QUrl::fromLocalFile(sessionPath));
+			return;
+		}
 		const QString dir = profileLogsDirPath();
 		if (!dir.isEmpty())
 		{
@@ -1077,12 +1159,10 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 
 	btnRow->addStretch();
 
-	btnDeleteLog = new QPushButton(LStr("LAUNCHER_DELETE_LOG", "Delete Log"), tab);
+	btnDeleteLog = new QPushButton(LStr("LAUNCHER_DELETE_SESSION", "Delete Session"), tab);
 	connect(btnDeleteLog, &QPushButton::clicked, this, [this]()
 	{
-		const QString path = selectedLogFilePath();
-		if (!path.isEmpty() && QFileInfo::exists(path))
-			QFile::remove(path);
+		removeSessionPath(selectedSessionPath());
 		refreshLogView();
 	});
 	btnRow->addWidget(btnDeleteLog);
@@ -1092,20 +1172,12 @@ QWidget* ProfileSettingsDialog::buildLogsTab()
 	{
 		if (!comboLogFiles || comboLogFiles->count() == 0)
 			return;
-		const auto ans = QMessageBox::question(
-			this,
-			LStr("LAUNCHER_CLEAR_ALL_LOGS", "Clear All Logs"),
-			LStr("LAUNCHER_CLEAR_ALL_LOGS_MSG", "Delete all recorded launch logs for this profile?"),
-			QMessageBox::Yes | QMessageBox::No,
-			QMessageBox::No);
-		if (ans != QMessageBox::Yes)
+		if (QMessageBox::question(this, LStr("LAUNCHER_CLEAR_ALL_LOGS", "Clear All Logs"),
+			LStr("LAUNCHER_CLEAR_ALL_LOGS_MSG", "Delete all recorded launch sessions for this profile?"),
+			QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes)
 			return;
 		for (int i = 0; i < comboLogFiles->count(); ++i)
-		{
-			const QString p = comboLogFiles->itemData(i).toString();
-			if (!p.isEmpty() && QFileInfo::exists(p))
-				QFile::remove(p);
-		}
+			removeSessionPath(comboLogFiles->itemData(i).toString());
 		refreshLogView();
 	});
 	btnRow->addWidget(btnClearAllLogs);
@@ -1224,11 +1296,25 @@ QString ProfileSettingsDialog::profileLogsDirPath() const
 	return QDir(QFileInfo(qStr(profile.filePath)).absolutePath()).filePath(QStringLiteral("logs"));
 }
 
-QString ProfileSettingsDialog::selectedLogFilePath() const
+QString ProfileSettingsDialog::selectedSessionPath() const
 {
 	if (!comboLogFiles || comboLogFiles->currentIndex() < 0)
 		return {};
 	return comboLogFiles->currentData().toString();
+}
+
+QString ProfileSettingsDialog::selectedLogFilePath() const
+{
+	if (logFileTabs && logFileTabs->currentIndex() >= 0)
+	{
+		const QString tabPath = logFileTabs->tabData(logFileTabs->currentIndex()).toString();
+		if (!tabPath.isEmpty())
+			return tabPath;
+	}
+	const QString sessionPath = selectedSessionPath();
+	if (!sessionPath.isEmpty() && QFileInfo(sessionPath).isFile())
+		return sessionPath;
+	return {};
 }
 
 void ProfileSettingsDialog::showLogsTab(const QString& preferredLogPath)
@@ -1239,94 +1325,198 @@ void ProfileSettingsDialog::showLogsTab(const QString& preferredLogPath)
 		const QSignalBlocker blocker(tabs);
 		tabs->setCurrentIndex(static_cast<int>(Tab::Logs));
 	}
-	refreshLogView(preferredLogPath);
+	refreshLogView(preferredLogPath, true);
 	if (editLogView)
 	{
 		if (QScrollBar* sb = editLogView->verticalScrollBar())
-			sb->setValue(sb->maximum());
+		{
+			const QString activeFile = QFileInfo(selectedLogFilePath()).fileName().toLower();
+			const bool scrollTop = currentLogIsBinary
+				|| activeFile == QStringLiteral("report.txt")
+				|| activeFile == QStringLiteral("local.txt");
+			sb->setValue(scrollTop ? 0 : sb->maximum());
+		}
 	}
 	logsLoaded = true;
 }
 
-void ProfileSettingsDialog::refreshLogView(const QString& preferredLogPath)
+void ProfileSettingsDialog::refreshLogView(const QString& preferredSessionPath, bool preferCrashTab)
 {
 	if (!comboLogFiles || !editLogView)
 		return;
 
-	const QString prevSelected = preferredLogPath.isEmpty() ? selectedLogFilePath() : QFileInfo(preferredLogPath).absoluteFilePath();
-	QFileInfoList logFiles;
+	const QString prevSelected = preferredSessionPath.isEmpty()
+		? selectedSessionPath()
+		: QFileInfo(preferredSessionPath).absoluteFilePath();
 
+	struct SessionEntry
+	{
+		QFileInfo info;
+		int sessionNum = -1;
+		QDateTime timestamp;
+		qint64 totalSize = 0;
+		bool hasCrash = false;
+	};
+
+	static const QRegularExpression reSessionDir(
+		QStringLiteral("^session_(\\d+)_(\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2})"),
+		QRegularExpression::CaseInsensitiveOption);
+
+	auto makeEntry = [](const QFileInfo& fi) -> SessionEntry
+	{
+		SessionEntry e{fi};
+		if (fi.isDir())
+		{
+			if (const auto m = reSessionDir.match(fi.fileName()); m.hasMatch())
+			{
+				e.sessionNum = m.captured(1).toInt();
+				e.timestamp = QDateTime::fromString(m.captured(2), QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
+			}
+			for (const QFileInfo& cf : QDir(fi.absoluteFilePath()).entryInfoList(QDir::Files))
+			{
+				e.totalSize += cf.size();
+				if (isCrashArtifact(cf))
+					e.hasCrash = true;
+			}
+		}
+		else
+		{
+			e.totalSize = fi.size();
+			e.timestamp = QDateTime::fromString(fi.completeBaseName().left(19), QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
+		}
+		if (!e.timestamp.isValid())
+			e.timestamp = fi.lastModified();
+		return e;
+	};
+
+	std::vector<SessionEntry> sessions;
 	const QString logsDirPath = profileLogsDirPath();
 	if (!logsDirPath.isEmpty() && QFileInfo::exists(logsDirPath))
 	{
-		QDir logsDir(logsDirPath);
-		logFiles = logsDir.entryInfoList({QStringLiteral("*.log")}, QDir::Files);
+		for (const QFileInfo& fi : QDir(logsDirPath).entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot))
+		{
+			if ((fi.isDir() && !QDir(fi.absoluteFilePath()).entryInfoList(QDir::Files).isEmpty())
+				|| (fi.isFile() && fi.suffix().compare(QStringLiteral("log"), Qt::CaseInsensitive) == 0))
+			{
+				sessions.push_back(makeEntry(fi));
+			}
+		}
 	}
-
 	if (!profile.filePath.empty())
 	{
 		const QFileInfo legacyLog(QDir(QFileInfo(qStr(profile.filePath)).absolutePath()).filePath(QStringLiteral("last_launch.log")));
-		if (legacyLog.exists() && legacyLog.isFile())
-			logFiles.append(legacyLog);
+		if (legacyLog.isFile())
+			sessions.push_back(makeEntry(legacyLog));
 	}
 
-	std::sort(logFiles.begin(), logFiles.end(), [](const QFileInfo& a, const QFileInfo& b)
+	std::sort(sessions.begin(), sessions.end(), [](const SessionEntry& a, const SessionEntry& b)
 	{
-		const QDateTime ma = a.lastModified();
-		const QDateTime mb = b.lastModified();
-		if (ma.isValid() && mb.isValid() && ma != mb)
-			return ma > mb;
-		return a.fileName().compare(b.fileName(), Qt::CaseInsensitive) > 0;
+		if (a.timestamp.isValid() && b.timestamp.isValid() && a.timestamp != b.timestamp) return a.timestamp > b.timestamp;
+		if (a.sessionNum != b.sessionNum) return a.sessionNum > b.sessionNum;
+		return a.info.fileName().compare(b.info.fileName(), Qt::CaseInsensitive) > 0;
 	});
 
-	const bool hasDirTarget = !logsDirPath.isEmpty();
-	if (btnOpenLogsDir)
-		btnOpenLogsDir->setEnabled(hasDirTarget);
-
+	if (btnOpenLogsDir) btnOpenLogsDir->setEnabled(!logsDirPath.isEmpty());
 	{
 		const QSignalBlocker blocker(comboLogFiles);
 		comboLogFiles->clear();
-		if (logFiles.isEmpty())
+		if (sessions.empty())
 		{
-			comboLogFiles->addItem(LStr("LAUNCHER_LOG_NONE", "(No launch logs recorded yet)"), QString());
+			comboLogFiles->addItem(LStr("LAUNCHER_LOG_NONE", "(No launch sessions recorded yet)"), QString());
 			comboLogFiles->setEnabled(false);
 		}
 		else
 		{
 			comboLogFiles->setEnabled(true);
 			int restoreIdx = 0;
-			for (int i = 0; i < logFiles.size(); ++i)
+			const QString prevParent = prevSelected.isEmpty() ? QString() : QFileInfo(prevSelected).absolutePath();
+			for (int i = 0; i < static_cast<int>(sessions.size()); ++i)
 			{
-				const QFileInfo& fi = logFiles[i];
-				const QString absPath = fi.absoluteFilePath();
-				QString timeLabel;
-				const QDateTime parsedFromName = QDateTime::fromString(fi.completeBaseName().left(19), QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
-				if (parsedFromName.isValid())
-					timeLabel = parsedFromName.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
-				else if (fi.lastModified().isValid())
-					timeLabel = fi.lastModified().toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
-				else
-					timeLabel = fi.fileName();
-
-				const qint64 sz = fi.size();
-				const QString sizeStr = sz < 1024
-					? QString("%1 B").arg(sz)
-					: QString("%1 KB").arg((sz + 1023) / 1024);
-				const QString label = (i == 0)
-					? QString("%1 — %2 (%3)").arg(LStr("LAUNCHER_LOG_LATEST", "Latest"), timeLabel, sizeStr)
-					: QString("%1 (%2)").arg(timeLabel, sizeStr);
+				const SessionEntry& s = sessions[static_cast<size_t>(i)];
+				const QString absPath = s.info.absoluteFilePath();
+				const QString timeLabel = s.timestamp.isValid()
+					? s.timestamp.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss"))
+					: s.info.fileName();
+				QString label = QString("%1 (%2)").arg(timeLabel, formatSessionBytes(s.totalSize));
+				if (s.hasCrash)
+					label += QString(" [%1]").arg(LStr("LAUNCHER_LOG_CRASH_TAG", "Crash"));
+				if (i == 0)
+					label += QString(" [%1]").arg(LStr("LAUNCHER_LOG_LATEST", "Latest"));
 
 				comboLogFiles->addItem(label, absPath);
 				comboLogFiles->setItemData(i, QDir::toNativeSeparators(absPath), Qt::ToolTipRole);
-				if (!prevSelected.isEmpty() && absPath.compare(prevSelected, launcherPathCaseSensitivity()) == 0)
+				if (!prevSelected.isEmpty() && (absPath.compare(prevSelected, launcherPathCaseSensitivity()) == 0
+					|| (s.info.isDir() && absPath.compare(prevParent, launcherPathCaseSensitivity()) == 0)))
+				{
 					restoreIdx = i;
+				}
 			}
 			comboLogFiles->setCurrentIndex(restoreIdx);
 		}
 	}
 
-	if (btnClearAllLogs)
-		btnClearAllLogs->setEnabled(!readOnlyMode && !logFiles.isEmpty());
+	if (btnClearAllLogs) btnClearAllLogs->setEnabled(!readOnlyMode && !sessions.empty());
+	populateSessionFileTabs(preferCrashTab);
+}
+
+void ProfileSettingsDialog::populateSessionFileTabs(bool preferCrashTab)
+{
+	if (!logFileTabs)
+	{
+		loadSelectedLogFile();
+		return;
+	}
+
+	const QString prevFile = (logFileTabs->currentIndex() >= 0)
+		? QFileInfo(logFileTabs->tabData(logFileTabs->currentIndex()).toString()).fileName()
+		: QString();
+
+	{
+		const QSignalBlocker blocker(logFileTabs);
+		while (logFileTabs->count() > 0)
+			logFileTabs->removeTab(0);
+
+		const QString sessionPath = selectedSessionPath();
+		const QFileInfo sfi(sessionPath);
+		QFileInfoList files;
+		if (sfi.isDir())
+			files = QDir(sessionPath).entryInfoList(QDir::Files);
+		else if (sfi.isFile())
+			files.append(sfi);
+
+		std::sort(files.begin(), files.end(), [](const QFileInfo& a, const QFileInfo& b)
+		{
+			const int pa = describeSessionFile(a).priority;
+			const int pb = describeSessionFile(b).priority;
+			return pa != pb ? pa < pb : a.fileName().compare(b.fileName(), Qt::CaseInsensitive) < 0;
+		});
+
+		int selectIdx = 0, crashIdx = -1, prevIdx = -1;
+		const QColor errColor = getActiveLauncherTheme().palette.logErrorFg;
+		for (const QFileInfo& fi : files)
+		{
+			const SessionFileMeta meta = sfi.isDir()
+				? describeSessionFile(fi)
+				: SessionFileMeta{0, LStr("LAUNCHER_LOG_TAB_GAME", "Game Log"), false};
+			const int idx = logFileTabs->addTab(meta.label);
+			logFileTabs->setTabData(idx, fi.absoluteFilePath());
+			logFileTabs->setTabToolTip(idx, QString("%1 (%2)").arg(QDir::toNativeSeparators(fi.absoluteFilePath()), formatSessionBytes(fi.size())));
+			if (meta.isReport)
+			{
+				crashIdx = idx;
+				logFileTabs->setTabTextColor(idx, errColor);
+			}
+			if (!prevFile.isEmpty() && fi.fileName().compare(prevFile, Qt::CaseInsensitive) == 0)
+				prevIdx = idx;
+		}
+
+		if (preferCrashTab && crashIdx >= 0) selectIdx = crashIdx;
+		else if (prevIdx >= 0) selectIdx = prevIdx;
+
+		const bool anyTabs = logFileTabs->count() > 0;
+		if (anyTabs) logFileTabs->setCurrentIndex(selectIdx);
+		logFileTabs->setVisible(anyTabs);
+	}
 
 	loadSelectedLogFile();
 }
@@ -1336,64 +1526,75 @@ void ProfileSettingsDialog::loadSelectedLogFile()
 	if (!editLogView)
 		return;
 
-	auto updateProblemsBadge = [this](int errorCount, int warningCount)
+	auto updateProblemsBadge = [this](int errors, int warnings)
 	{
-		if (!chkLogProblemsOnly)
-			return;
-		const QString baseLabel = LStr("LAUNCHER_LOG_PROBLEMS_ONLY", "Errors / Warnings");
-		const int total = errorCount + warningCount;
-		chkLogProblemsOnly->setText(total > 0 ? QString("%1 (%2)").arg(baseLabel).arg(total) : baseLabel);
+		if (!chkLogProblemsOnly) return;
+		const QString base = LStr("LAUNCHER_LOG_PROBLEMS_ONLY", "Errors / Warnings");
+		const int total = errors + warnings;
+		chkLogProblemsOnly->setText(total > 0 ? QString("%1 (%2)").arg(base).arg(total) : base);
 		chkLogProblemsOnly->setToolTip(total > 0
-			? LStr("LAUNCHER_LOG_PROBLEMS_COUNT_TIP", "Errors: %1, Warnings: %2").arg(errorCount).arg(warningCount)
+			? LStr("LAUNCHER_LOG_PROBLEMS_COUNT_TIP", "Errors: %1, Warnings: %2").arg(errors).arg(warnings)
 			: QString());
 	};
 
-	const QString logPath = selectedLogFilePath();
-	const QFileInfo fi(logPath);
-	if (logPath.isEmpty() || !fi.exists() || !fi.isFile())
+	auto setNonTextState = [&](const QString& text, bool asPlaceholder, bool canCopy, bool binaryFlag)
 	{
+		currentLogIsBinary = binaryFlag;
 		fullLogText.clear();
 		fullLogLines.clear();
 		fullLogSeverities.clear();
-		editLogView->setPlaceholderText(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."));
-		editLogView->clear();
+		if (asPlaceholder) { editLogView->setPlaceholderText(text); editLogView->clear(); }
+		else editLogView->setPlainText(text);
 		updateProblemsBadge(0, 0);
 		if (chkLogProblemsOnly) chkLogProblemsOnly->setEnabled(false);
-		if (btnCopyLog) btnCopyLog->setEnabled(false);
-		if (btnOpenLogFile) btnOpenLogFile->setEnabled(false);
-		if (btnDeleteLog) btnDeleteLog->setEnabled(false);
+		if (editLogFilter) editLogFilter->setEnabled(false);
+		if (btnCopyLog) btnCopyLog->setEnabled(canCopy);
+	};
+
+	const QString sessionPath = selectedSessionPath();
+	const bool hasSession = !sessionPath.isEmpty() && QFileInfo::exists(sessionPath);
+	const QString logPath = selectedLogFilePath();
+	const QFileInfo fi(logPath);
+
+	if (btnDeleteLog) btnDeleteLog->setEnabled(!readOnlyMode && hasSession);
+	if (btnSaveSessionReport) btnSaveSessionReport->setEnabled(hasSession && logFileTabs && logFileTabs->count() > 0);
+
+	if (logPath.isEmpty() || !fi.isFile())
+	{
+		setNonTextState(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."), true, false, false);
 		return;
 	}
 
 	QFile f(logPath);
 	if (!f.open(QIODevice::ReadOnly))
 	{
-		fullLogText.clear();
-		fullLogLines.clear();
-		fullLogSeverities.clear();
-		editLogView->setPlainText(LStr("LAUNCHER_LOG_READ_ERR", "Unable to read selected log file."));
-		updateProblemsBadge(0, 0);
-		if (chkLogProblemsOnly) chkLogProblemsOnly->setEnabled(false);
-		if (btnCopyLog) btnCopyLog->setEnabled(false);
-		if (btnOpenLogFile) btnOpenLogFile->setEnabled(true);
-		if (btnDeleteLog) btnDeleteLog->setEnabled(false);
+		setNonTextState(LStr("LAUNCHER_LOG_READ_ERR", "Unable to read selected log file."), false, false, false);
 		return;
 	}
 
-	constexpr qint64 kMaxPreviewBytes = 512 * 1024;
 	const qint64 totalSize = f.size();
+	const QString suf = fi.suffix().toLower();
+	const bool isBinary = (suf == QStringLiteral("mdmp") || suf == QStringLiteral("dmp") || suf == QStringLiteral("bin") || suf == QStringLiteral("zip"))
+		|| (totalSize > 0 && f.peek(std::min<qint64>(totalSize, 1024)).contains('\0'));
+
+	if (isBinary)
+	{
+		setNonTextState(formatBinaryPreview(f), false, true, true);
+		return;
+	}
+
+	currentLogIsBinary = false;
+	constexpr qint64 kMaxPreviewBytes = 512 * 1024;
 	QString prefixNotice;
 	QByteArray raw;
 	if (totalSize > kMaxPreviewBytes)
 	{
 		f.seek(totalSize - kMaxPreviewBytes);
 		raw = f.readAll();
-		const int nlPos = raw.indexOf('\n');
-		if (nlPos >= 0 && nlPos + 1 < raw.size())
+		if (const int nlPos = raw.indexOf('\n'); nlPos >= 0 && nlPos + 1 < raw.size())
 			raw = raw.mid(nlPos + 1);
-		prefixNotice = LStr("LAUNCHER_LOG_TRUNCATED_NOTICE", "[Showing last %1 KB of %2 KB — click 'Open Log File' to view full log]\n\n")
-			.arg(kMaxPreviewBytes / 1024)
-			.arg((totalSize + 1023) / 1024);
+		prefixNotice = LStr("LAUNCHER_LOG_TRUNCATED_NOTICE", "[Showing last %1 KB of %2 KB — click 'Open Session Folder' to view full file]\n\n")
+			.arg(kMaxPreviewBytes / 1024).arg((totalSize + 1023) / 1024);
 	}
 	else
 	{
@@ -1405,39 +1606,33 @@ void ProfileSettingsDialog::loadSelectedLogFile()
 	fullLogSeverities.clear();
 	fullLogSeverities.reserve(static_cast<size_t>(fullLogLines.size()));
 
-	int errorCount = 0;
-	int warningCount = 0;
+	int errors = 0, warnings = 0;
 	for (const QString& line : fullLogLines)
 	{
 		const LogLineSeverity sev = classifyLogLine(line);
 		fullLogSeverities.push_back(static_cast<int>(sev));
-		if (sev == LogLineSeverity::Error)
-			++errorCount;
-		else if (sev == LogLineSeverity::Warning)
-			++warningCount;
+		if (sev == LogLineSeverity::Error) ++errors;
+		else if (sev == LogLineSeverity::Warning) ++warnings;
 	}
-	updateProblemsBadge(errorCount, warningCount);
+	updateProblemsBadge(errors, warnings);
 
 	const bool hasText = !fullLogText.trimmed().isEmpty();
 	if (chkLogProblemsOnly) chkLogProblemsOnly->setEnabled(hasText);
+	if (editLogFilter) editLogFilter->setEnabled(hasText);
 	if (btnCopyLog) btnCopyLog->setEnabled(hasText);
-	if (btnOpenLogFile) btnOpenLogFile->setEnabled(true);
-	if (btnDeleteLog) btnDeleteLog->setEnabled(!readOnlyMode);
-
 	applyLogFilter();
 }
 
 void ProfileSettingsDialog::applyLogFilter()
 {
-	if (!editLogView)
+	if (!editLogView || currentLogIsBinary)
 		return;
 
 	if (fullLogText.trimmed().isEmpty())
 	{
 		editLogView->setPlaceholderText(LStr("LAUNCHER_LOG_EMPTY", "No launch logs recorded for this profile yet.\nLaunch this profile to capture UZDoom's console output here."));
 		editLogView->clear();
-		if (btnCopyLog)
-			btnCopyLog->setEnabled(false);
+		if (btnCopyLog) btnCopyLog->setEnabled(false);
 		return;
 	}
 
@@ -1446,8 +1641,7 @@ void ProfileSettingsDialog::applyLogFilter()
 	if (needle.isEmpty() && !problemsOnly)
 	{
 		editLogView->setPlainText(fullLogText);
-		if (btnCopyLog)
-			btnCopyLog->setEnabled(true);
+		if (btnCopyLog) btnCopyLog->setEnabled(true);
 		return;
 	}
 
@@ -1469,17 +1663,61 @@ void ProfileSettingsDialog::applyLogFilter()
 	if (matched.isEmpty())
 	{
 		editLogView->setPlaceholderText(problemsOnly && needle.isEmpty()
-			? LStr("LAUNCHER_LOG_NO_PROBLEMS", "No errors or warnings found in this launch log.")
-			: LStr("LAUNCHER_LOG_NO_MATCHES", "No log lines match the current filter."));
+			? LStr("LAUNCHER_LOG_NO_PROBLEMS", "No errors or warnings found in this file.")
+			: LStr("LAUNCHER_LOG_NO_MATCHES", "No lines match the current filter."));
 		editLogView->clear();
-		if (btnCopyLog)
-			btnCopyLog->setEnabled(false);
+		if (btnCopyLog) btnCopyLog->setEnabled(false);
 		return;
 	}
 	const QString filtered = matched.join('\n');
 	editLogView->setPlainText(filtered);
-	if (btnCopyLog)
-		btnCopyLog->setEnabled(!filtered.trimmed().isEmpty());
+	if (btnCopyLog) btnCopyLog->setEnabled(!filtered.trimmed().isEmpty());
+}
+
+void ProfileSettingsDialog::onSaveSessionReport()
+{
+	const QFileInfo sfi(selectedSessionPath());
+	if (!sfi.exists())
+		return;
+
+	const QFileInfoList files = sfi.isDir()
+		? QDir(sfi.absoluteFilePath()).entryInfoList(QDir::Files, QDir::Name)
+		: QFileInfoList{sfi};
+	if (files.isEmpty())
+		return;
+
+	const bool hasCrash = std::any_of(files.begin(), files.end(), isCrashArtifact);
+	const QString base = sfi.isDir() ? sfi.fileName() : sfi.completeBaseName();
+	const QString defaultZip = QString("%1%2.zip").arg(hasCrash ? QStringLiteral("CrashReport_") : QString(), base.isEmpty() ? QStringLiteral("session") : base);
+	QString outPath = QFileDialog::getSaveFileName(this, LStr("LAUNCHER_EXPORT_SESSION_ZIP_TITLE", "Export Session ZIP"), QDir::home().filePath(defaultZip),
+		QString("%1 (*.zip);;%2 (*.*)").arg(LStr("FILEPICKER_REPORTS", "Crash Reports"), LStr("FILEPICKER_ANY", "All Files")));
+	if (outPath.isEmpty())
+		return;
+	if (QFileInfo(outPath).suffix().isEmpty())
+		outPath += QStringLiteral(".zip");
+
+	mz_zip_archive zip{};
+	void* buf = nullptr;
+	size_t bufSize = 0;
+	bool ok = mz_zip_writer_init_heap(&zip, 0, 1024 * 1024);
+	for (const QFileInfo& fi : files)
+	{
+		if (!ok) break;
+		QFile src(fi.absoluteFilePath());
+		if (!src.open(QIODevice::ReadOnly)) continue;
+		const QByteArray bytes = src.readAll();
+		const QByteArray name = fi.fileName().toUtf8();
+		ok = mz_zip_writer_add_mem(&zip, name.constData(), bytes.constData(), static_cast<size_t>(bytes.size()), MZ_DEFAULT_COMPRESSION);
+	}
+	if (ok) ok = mz_zip_writer_finalize_heap_archive(&zip, &buf, &bufSize) && buf != nullptr;
+	mz_zip_writer_end(&zip);
+
+	QFile outFile(outPath);
+	const bool wrote = ok && outFile.open(QIODevice::WriteOnly)
+		&& outFile.write(static_cast<const char*>(buf), static_cast<qint64>(bufSize)) == static_cast<qint64>(bufSize);
+	if (buf) mz_free(buf);
+	if (!wrote)
+		QMessageBox::warning(this, LStr("LAUNCHER_ERROR", "Error"), LStr("ERROR_ARCHIVE_WRITE", "Could not write archive to selected destination."));
 }
 
 void ProfileSettingsDialog::loadFromProfile()

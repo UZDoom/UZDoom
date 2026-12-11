@@ -34,6 +34,7 @@ class QPlainTextEdit;
 class QPushButton;
 class QRadioButton;
 class QSpinBox;
+class QTabBar;
 class QTabWidget;
 class QTimer;
 class QWidget;
@@ -111,10 +112,13 @@ private:
 	void populateQuickIwadCombo();
 	void syncQuickIwadFromPath(const QString& path);
 	QString profileLogsDirPath() const;
+	QString selectedSessionPath() const;
 	QString selectedLogFilePath() const;
-	void refreshLogView(const QString& preferredLogPath = {});
+	void refreshLogView(const QString& preferredSessionPath = {}, bool preferCrashTab = false);
+	void populateSessionFileTabs(bool preferCrashTab = false);
 	void loadSelectedLogFile();
 	void applyLogFilter();
+	void onSaveSessionReport();
 	void rebuildModList(const std::vector<std::string>& mods, int selectRow = -1);
 	void appendModPath(const QString& filePath);
 	bool commitPendingModCopies(Profile& target, const QString& targetProfFolder, bool updateDialogState);
@@ -218,11 +222,12 @@ private:
 	QPushButton* btnCopyCommand = nullptr;
 
 	QComboBox* comboLogFiles = nullptr;
+	QTabBar* logFileTabs = nullptr;
 	QCheckBox* chkLogProblemsOnly = nullptr;
 	QLineEdit* editLogFilter = nullptr;
 	QPlainTextEdit* editLogView = nullptr;
 	QPushButton* btnCopyLog = nullptr;
-	QPushButton* btnOpenLogFile = nullptr;
+	QPushButton* btnSaveSessionReport = nullptr;
 	QPushButton* btnOpenLogsDir = nullptr;
 	QPushButton* btnDeleteLog = nullptr;
 	QPushButton* btnClearAllLogs = nullptr;
@@ -231,4 +236,5 @@ private:
 	QString fullLogText;
 	QStringList fullLogLines;
 	std::vector<int> fullLogSeverities;
+	bool currentLogIsBinary = false;
 };

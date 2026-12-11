@@ -147,7 +147,10 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 		{
 			DiscoveredIWad item;
 			item.name = (*info.Wads)[i].Name.GetChars();
-			item.path = (*info.Wads)[i].Path.GetChars();
+			const QString rawPath = QString::fromUtf8((*info.Wads)[i].Path.GetChars()).trimmed();
+			item.path = rawPath.isEmpty()
+				? std::string()
+				: normalizeSlashPath(QFileInfo(rawPath).absoluteFilePath()).toStdString();
 			g_discoveredEngineIWads.push_back(std::move(item));
 		}
 	}
@@ -265,9 +268,9 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 		if (info.Wads && !mainWin.lastLaunchedIwadPath().isEmpty())
 		{
 			const QString launchedKey = normalizePathKey(mainWin.lastLaunchedIwadPath());
-			for (unsigned i = 0; i < info.Wads->Size(); ++i)
+			for (unsigned i = 0; i < g_discoveredEngineIWads.size(); ++i)
 			{
-				if (normalizePathKey(QString::fromUtf8((*info.Wads)[i].Path.GetChars())) == launchedKey)
+				if (normalizePathKey(QString::fromStdString(g_discoveredEngineIWads[i].path)) == launchedKey)
 				{
 					info.DefaultIWAD = static_cast<int>(i);
 					info.UpdateDefaultIWAD = true;

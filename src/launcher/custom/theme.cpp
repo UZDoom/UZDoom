@@ -649,7 +649,7 @@ LogLineSeverity classifyLogLine(const QString& line)
 	}
 
 	static const QRegularExpression reError(
-		QStringLiteral("^NetLobby::\\s*Error:|\\bscript error\\b|\\bfatal(?:\\s+error)?\\b"
+		QStringLiteral("^NetLobby::\\s*Error:|^Code:\\s+[0-9A-Fa-f]{8}\\b|\\bscript error\\b|\\bfatal(?:\\s+error)?\\b"
 			"|\\bexecution could not continue\\b|\\bvm execution aborted\\b|\\baccessed null\\b"
 			"|\\baddress zero\\b|\\bdivision by zero\\b|\\barray access out of bounds\\b|\\bsyntax error\\b"
 			"|^\\s*(?:error|err)\\s*[:!]|:\\s*error\\s*:|\\b[1-9]\\d*\\s+errors?\\b|\\binit failed\\b"

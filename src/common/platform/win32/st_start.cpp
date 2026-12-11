@@ -21,40 +21,8 @@
 **
 */
 
-// HEADER FILES ------------------------------------------------------------
-
-#define WIN32_LEAN_AND_MEAN
-#include <windows.h>
-#include <commctrl.h>
-#include "resource.h"
-
+#include <algorithm>
 #include "st_start.h"
-#include "cmdlib.h"
-
-#include "i_system.h"
-#include "i_input.h"
-#include "hardware.h"
-#include "filesystem.h"
-#include "m_argv.h"
-#include "engineerrors.h"
-#include "s_music.h"
-#include "printf.h"
-#include "startupinfo.h"
-#include "i_interface.h"
-#include "texturemanager.h"
-#include "i_mainwindow.h"
-
-// EXTERNAL FUNCTION PROTOTYPES --------------------------------------------
-
-void ST_Util_SizeWindowForBitmap (int scale);
-
-// EXTERNAL DATA DECLARATIONS ----------------------------------------------
-
-extern HINSTANCE g_hInst;
-
-// PRIVATE DATA DEFINITIONS ------------------------------------------------
-
-// CODE --------------------------------------------------------------------
 
 //==========================================================================
 //
@@ -79,7 +47,7 @@ FStartupScreen *FStartupScreen::CreateInstance(int max_progress)
 //==========================================================================
 
 FBasicStartupScreen::FBasicStartupScreen(int max_progress)
-: FStartupScreen(max_progress)
+	: FStartupScreen(max_progress)
 {
 	NetMaxPos = 0;
 	NetCurPos = 0;
@@ -108,5 +76,5 @@ FBasicStartupScreen::~FBasicStartupScreen()
 
 void FBasicStartupScreen::Progress(int advance)
 {
-	CurPos = min(CurPos + advance, MaxPos);
+	CurPos = std::min(CurPos + advance, MaxPos);
 }

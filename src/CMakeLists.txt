@@ -53,7 +53,6 @@ if( WIN32 )
 		Xinput
 		advapi32
 		comctl32
-		comdlg32
 		dbghelp
 		dinput8
 		dwmapi

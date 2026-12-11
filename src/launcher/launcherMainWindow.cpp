@@ -62,6 +62,7 @@
 #include <QMimeData>
 #include <QPalette>
 #include <QProcess>
+#include <QProcessEnvironment>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QSet>
@@ -145,6 +146,17 @@ namespace
 			return {};
 		return QDateTime::fromString(s, "yyyy-MM-dd HH:mm");
 	}
+
+	constexpr int kLogBannerWidth = 48;
+
+	QString formatLogBanner(const QString& title, int targetWidth = kLogBannerWidth)
+	{
+		const QString inner = QStringLiteral(" %1 ").arg(title);
+		const int remaining = std::max(6, targetWidth - static_cast<int>(inner.size()));
+		const int sideLen = (remaining + 1) / 2;
+		const QString pad(sideLen, QLatin1Char('='));
+		return pad + inner + pad;
+	}
 }
 
 LauncherMainWindow::LauncherMainWindow(
@@ -208,7 +220,7 @@ LauncherMainWindow::~LauncherMainWindow()
 		gameProcess->disconnect(this);
 		gameProcess->kill();
 		gameProcess->waitForFinished(1500);
-		appendLaunchLogFooter(QStringLiteral("=== Process terminated by launcher ==="));
+		appendLaunchLogFooter(formatLogBanner(QStringLiteral("Process terminated by launcher")));
 	}
 }
 
@@ -1577,45 +1589,76 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 	gameProcess = new QProcess(this);
 	gameProcess->setWorkingDirectory(QFileInfo(QCoreApplication::applicationFilePath()).absolutePath());
 
+	activeSessionDirPath.clear();
 	activeLogFilePath.clear();
 	if (!p.filePath.empty())
 	{
-		const QString profFolder = QFileInfo(QString::fromStdString(p.filePath)).absolutePath();
-		const QString logsDirPath = QDir(profFolder).filePath(QStringLiteral("logs"));
+		const QString logsDirPath = QDir(QFileInfo(QString::fromStdString(p.filePath)).absolutePath()).filePath(QStringLiteral("logs"));
 		QDir().mkpath(logsDirPath);
 
 		const QDateTime now = QDateTime::currentDateTime();
-		const QString baseStamp = now.toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
-		QString candidate = QDir(logsDirPath).filePath(baseStamp + QStringLiteral(".log"));
-		int suffix = 1;
-		while (QFileInfo::exists(candidate))
-			candidate = QDir(logsDirPath).filePath(QString("%1_%2.log").arg(baseStamp).arg(++suffix));
-		activeLogFilePath = candidate;
+		const QString stamp = now.toString(QStringLiteral("yyyy-MM-dd_HH-mm-ss"));
+		const QRegularExpression reSession(QStringLiteral("^session_(\\d+)(?:_|$)"), QRegularExpression::CaseInsensitiveOption);
+		QDir logsDir(logsDirPath);
 
-		QFile logHeaderFile(activeLogFilePath);
-		if (logHeaderFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+		int nextNum = 1;
+		QFileInfoList allSessions;
+		for (const QFileInfo& fi : logsDir.entryInfoList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot))
 		{
-			const QString header = QString("=== %1 Launch Log (%2) ===\nCommand: %3 %4\n================================================\n\n")
-				.arg(GAMENAME)
-				.arg(now.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")))
-				.arg(QDir::toNativeSeparators(QCoreApplication::applicationFilePath()))
-				.arg(QString::fromStdString(formatLaunchCommand(args)));
-			logHeaderFile.write(header.toUtf8());
-			logHeaderFile.close();
-
-			constexpr int kMaxKeptLogs = 20;
-			QDir logsDir(logsDirPath);
-			const QFileInfoList existingLogs = logsDir.entryInfoList(
-				{QStringLiteral("*.log")}, QDir::Files, QDir::Name | QDir::Reversed);
-			for (int i = kMaxKeptLogs; i < existingLogs.size(); ++i)
-				QFile::remove(existingLogs[i].absoluteFilePath());
-
-			gameProcess->setProcessChannelMode(QProcess::MergedChannels);
-			gameProcess->setStandardOutputFile(activeLogFilePath, QIODevice::Append);
+			if (fi.isDir())
+			{
+				const auto m = reSession.match(fi.fileName());
+				if (m.hasMatch())
+				{
+					nextNum = std::max(nextNum, m.captured(1).toInt() + 1);
+					allSessions.append(fi);
+				}
+			}
+			else if (fi.isFile() && fi.suffix().compare(QStringLiteral("log"), Qt::CaseInsensitive) == 0)
+			{
+				allSessions.append(fi);
+			}
 		}
-		else
+
+		QString sessionDir = logsDir.filePath(QString("session_%1_%2").arg(nextNum).arg(stamp));
+		while (QFileInfo::exists(sessionDir))
+			sessionDir = logsDir.filePath(QString("session_%1_%2").arg(++nextNum).arg(stamp));
+
+		if (QDir().mkpath(sessionDir))
 		{
-			activeLogFilePath.clear();
+			activeSessionDirPath = QFileInfo(sessionDir).absoluteFilePath();
+			activeLogFilePath = QDir(activeSessionDirPath).filePath(QStringLiteral("game.log"));
+
+			QFile logFile(activeLogFilePath);
+			if (logFile.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text))
+			{
+				logFile.close();
+
+				gameProcess->setProcessChannelMode(QProcess::MergedChannels);
+				gameProcess->setStandardOutputFile(activeLogFilePath, QIODevice::Append);
+			}
+			else
+			{
+				activeLogFilePath.clear();
+			}
+
+			constexpr int kMaxKeptSessions = 20;
+			std::sort(allSessions.begin(), allSessions.end(), [](const QFileInfo& a, const QFileInfo& b)
+			{
+				return a.lastModified() != b.lastModified()
+					? a.lastModified() > b.lastModified()
+					: a.fileName().compare(b.fileName(), Qt::CaseInsensitive) > 0;
+			});
+			for (int i = kMaxKeptSessions - 1; i < allSessions.size(); ++i)
+			{
+				const QString target = allSessions[i].absoluteFilePath();
+				if (allSessions[i].isDir()) QDir(target).removeRecursively();
+				else QFile::remove(target);
+			}
+
+			QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+			env.insert(QStringLiteral("UZDOOM_SESSION_LOG_DIR"), QDir::toNativeSeparators(activeSessionDirPath));
+			gameProcess->setProcessEnvironment(env);
 		}
 	}
 
@@ -1627,19 +1670,20 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 	connect(gameProcess, qOverload<int, QProcess::ExitStatus>(&QProcess::finished), this,
 		[this](int exitCode, QProcess::ExitStatus exitStatus) {
 			const int finishedProfileIdx = runningProfileIndex;
-			const QString finishedLogPath = activeLogFilePath;
+			const QString finishedSessionPath = !activeSessionDirPath.isEmpty() ? activeSessionDirPath : activeLogFilePath;
+			activeSessionDirPath.clear();
 			const bool userStopped = stoppedByUser;
 			stoppedByUser = false;
 
 			if (userStopped)
 			{
-				appendLaunchLogFooter(QStringLiteral("=== Process stopped by user ==="));
+				appendLaunchLogFooter(formatLogBanner(QStringLiteral("Process stopped by user")));
 			}
 			else
 			{
-				appendLaunchLogFooter(exitStatus == QProcess::CrashExit
-					? QString("=== Process crashed (exit code %1) ===").arg(exitCode)
-					: QString("=== Process exited (code %1) ===").arg(exitCode));
+				appendLaunchLogFooter(formatLogBanner(exitStatus == QProcess::CrashExit
+					? QStringLiteral("Process crashed (exit code %1)").arg(exitCode)
+					: QStringLiteral("Process exited (code %1)").arg(exitCode)));
 			}
 
 			if (wasHiddenForLaunch)
@@ -1675,20 +1719,20 @@ void LauncherMainWindow::launchProfile(LaunchTargetMode mode)
 						return;
 					activeSettingsDialog->reject();
 				}
-				QTimer::singleShot(0, this, [this, finishedProfileIdx, finishedLogPath]() {
+				QTimer::singleShot(0, this, [this, finishedProfileIdx, finishedSessionPath]() {
 					if (gameProcess != nullptr || finishedProfileIdx < 0 || finishedProfileIdx >= static_cast<int>(profiles.size()))
 						return;
 					if (activeSettingsDialog)
 					{
 						if (activeSettingsProfileIndex == finishedProfileIdx)
 						{
-							activeSettingsDialog->showLogsTab(finishedLogPath);
+							activeSettingsDialog->showLogsTab(finishedSessionPath);
 							activeSettingsDialog->raise();
 							activeSettingsDialog->activateWindow();
 						}
 						return;
 					}
-					openSettingsForIndex(finishedProfileIdx, static_cast<int>(ProfileSettingsDialog::Tab::Logs), finishedLogPath);
+					openSettingsForIndex(finishedProfileIdx, static_cast<int>(ProfileSettingsDialog::Tab::Logs), finishedSessionPath);
 				});
 			}
 		});
@@ -1723,7 +1767,8 @@ void LauncherMainWindow::cleanupFailedLaunch(bool showErrorDialog)
 	if (!gameProcess)
 		return;
 
-	appendLaunchLogFooter(QStringLiteral("=== Failed to start executable ==="));
+	appendLaunchLogFooter(formatLogBanner(QStringLiteral("Failed to start executable")));
+	activeSessionDirPath.clear();
 
 	if (wasHiddenForLaunch)
 	{

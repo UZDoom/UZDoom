@@ -17,6 +17,7 @@
 #include "const.h"
 #include "custom/theme.h"
 
+#include "gameconfigfile.h"
 #include "gstrings.h"
 #include "m_misc.h"
 #include "printf.h"
@@ -26,18 +27,22 @@
 
 #include <QApplication>
 #include <QClipboard>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFontDatabase>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QTabWidget>
 #include <QTextCharFormat>
 #include <QTextCursor>
 #include <QThread>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <cstdio>
 #include <miniz.h>
@@ -137,7 +142,12 @@ namespace
 	}
 }
 
-bool ErrorWindow::ExecModal(const std::string& text, const std::string& log, std::vector<uint8_t> minidump)
+bool ErrorWindow::ExecModal(
+	const std::string& text,
+	const std::string& log,
+	std::vector<uint8_t> minidump,
+	const std::string& crashReport,
+	const std::string& localInfo)
 {
 	if (QCoreApplication* existing = QCoreApplication::instance())
 	{
@@ -151,14 +161,69 @@ bool ErrorWindow::ExecModal(const std::string& text, const std::string& log, std
 
 	ensureLauncherQtApplication();
 
-	ErrorWindow dlg(text, log, std::move(minidump));
+	ErrorWindow dlg(text, log, std::move(minidump), crashReport, localInfo);
 	dlg.exec();
 	return dlg.restart;
 }
 
-ErrorWindow::ErrorWindow(const std::string& text, const std::string& log, std::vector<uint8_t> minidumpData, QWidget* parent)
-	: QDialog(parent), minidump(std::move(minidumpData))
+void ErrorWindow::ExecFromReportDir(const QString& reportDir)
 {
+	const QString cleanDir = QDir::cleanPath(reportDir);
+	if (cleanDir.isEmpty())
+		return;
+
+	const QDir dir(cleanDir);
+	auto readAndRemove = [&](const char* name, qint64 maxBytes) -> QByteArray
+	{
+		const QString path = dir.filePath(QString::fromLatin1(name));
+		QByteArray data;
+		QFile f(path);
+		if (f.open(QIODevice::ReadOnly) && f.size() > 0 && f.size() <= maxBytes)
+			data = f.readAll();
+		f.close();
+		QFile::remove(path);
+		return data;
+	};
+
+	const QByteArray summaryBytes = readAndRemove("summary.txt", 64 * 1024);
+	const QByteArray reportBytes = readAndRemove("report.txt", 64 * 1024 * 1024);
+	const QByteArray localBytes = readAndRemove("local.txt", 16 * 1024 * 1024);
+	const QByteArray logBytes = readAndRemove("game.log", 64 * 1024 * 1024);
+	const QByteArray dumpBytes = readAndRemove("minidump.mdmp", 256 * 1024 * 1024);
+	QDir().rmdir(cleanDir);
+
+	std::string summary(summaryBytes.constData(), static_cast<size_t>(summaryBytes.size()));
+	const std::string report(reportBytes.constData(), static_cast<size_t>(reportBytes.size()));
+	const std::string local(localBytes.constData(), static_cast<size_t>(localBytes.size()));
+	const std::string log(logBytes.constData(), static_cast<size_t>(logBytes.size()));
+	std::vector<uint8_t> minidump(
+		reinterpret_cast<const uint8_t*>(dumpBytes.constData()),
+		reinterpret_cast<const uint8_t*>(dumpBytes.constData()) + dumpBytes.size());
+
+	if (summary.empty())
+	{
+		if (const size_t firstNl = report.find('\n'); firstNl != std::string::npos)
+		{
+			const size_t end = report.find("\n\n", firstNl + 1);
+			summary = report.substr(firstNl + 1, end == std::string::npos ? std::string::npos : end - (firstNl + 1));
+		}
+	}
+
+	ExecModal(summary.empty() ? GAMENAME " encountered a fatal crash." : summary,
+		log, std::move(minidump), report, local);
+	ShutdownLauncherQtApplication();
+}
+
+ErrorWindow::ErrorWindow(
+	const std::string& text,
+	const std::string& log,
+	std::vector<uint8_t> minidumpData,
+	const std::string& crashReport,
+	const std::string& localInfo,
+	QWidget* parent)
+	: QDialog(parent), minidump(std::move(minidumpData)), crashReportText(crashReport), localInfoText(localInfo)
+{
+	const bool isCrash = !crashReportText.empty() || !minidump.empty();
 	const QString title = QString("%1 - %2 %3 (%4)")
 		.arg(LStr("ERROR_FATAL", "Fatal Error"))
 		.arg(GAMENAME)
@@ -200,17 +265,35 @@ ErrorWindow::ErrorWindow(const std::string& text, const std::string& log, std::v
 	logView->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
 	{
 		const LauncherThemeDefinition& theme = getActiveLauncherTheme();
-		const QPalette lp = logView->palette();
-		const bool darkBg = theme.isDark;
-		const QColor defaultText = lp.color(QPalette::Text);
-		const QColor abortColor = theme.palette.logErrorFg;
-		const QColor msgColor = theme.palette.logWarningFg;
-		appendColorizedDoomText(logView, log, defaultText, darkBg);
-		appendColorizedDoomText(logView, "\n" + stdStr(LStr("ERROR_ABORT", "Execution could not continue.")) + "\n", abortColor, darkBg, true);
-		appendColorizedDoomText(logView, text + "\n", msgColor, darkBg, true);
+		const QColor defaultText = logView->palette().color(QPalette::Text);
+		appendColorizedDoomText(logView, log, defaultText, theme.isDark);
+		appendColorizedDoomText(logView, "\n" + stdStr(LStr("ERROR_ABORT", "Execution could not continue.")) + "\n", theme.palette.logErrorFg, theme.isDark, true);
 		logView->moveCursor(QTextCursor::End);
 	}
-	mainLayout->addWidget(logView, 1);
+
+	if (!crashReportText.empty() || !localInfoText.empty())
+	{
+		reportTabs = new QTabWidget(this);
+		if (!log.empty()) reportTabs->addTab(logView, LStr("LAUNCHER_LOG_TAB_GAME", "Game Log"));
+		else logView->hide();
+
+		auto addTextTab = [&](const QString& label, const std::string& content)
+		{
+			if (content.empty()) return;
+			auto* ed = new QPlainTextEdit(this);
+			ed->setReadOnly(true);
+			ed->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+			ed->setPlainText(QString::fromUtf8(content.c_str(), static_cast<int>(content.size())));
+			reportTabs->addTab(ed, label);
+		};
+		addTextTab(LStr("LAUNCHER_LOG_TAB_STACKTRACE", "Stacktrace"), crashReportText);
+		addTextTab(LStr("LAUNCHER_LOG_TAB_LOCAL", "Local Info"), localInfoText);
+		mainLayout->addWidget(reportTabs, 1);
+	}
+	else
+	{
+		mainLayout->addWidget(logView, 1);
+	}
 
 	QHBoxLayout* btnLayout = new QHBoxLayout();
 
@@ -225,14 +308,26 @@ ErrorWindow::ErrorWindow(const std::string& text, const std::string& log, std::v
 	btnLayout->addWidget(btnWadDir);
 
 	QPushButton* btnConfigDir = new QPushButton(LStr("ACTION_OPENCONFIGDIR", "Open Config Directory"), this);
-	connect(btnConfigDir, &QPushButton::clicked, this, []() { M_OpenConfigDir(); });
+	connect(btnConfigDir, &QPushButton::clicked, this, []()
+	{
+		if (GameConfig)
+		{
+			M_OpenConfigDir();
+		}
+		else
+		{
+			const QString iniDir = QFileInfo(getGlobalConfigIniPath()).absolutePath();
+			if (!iniDir.isEmpty())
+				QDesktopServices::openUrl(QUrl::fromLocalFile(iniDir));
+		}
+	});
 	btnLayout->addWidget(btnConfigDir);
 
 	QPushButton* btnSave = new QPushButton(LStr("ERRORMNU_SAVE", "Save Report..."), this);
 	connect(btnSave, &QPushButton::clicked, this, &ErrorWindow::onSaveReport);
 	btnLayout->addWidget(btnSave);
 
-	if (minidump.empty())
+	if (!isCrash)
 	{
 		QPushButton* btnRestart = new QPushButton(LStr("ACTION_RESTART", "Restart"), this);
 		connect(btnRestart, &QPushButton::clicked, this, &ErrorWindow::onRestartClicked);
@@ -249,7 +344,17 @@ ErrorWindow::ErrorWindow(const std::string& text, const std::string& log, std::v
 void ErrorWindow::onCopyToClipboard()
 {
 	if (QClipboard* cb = QApplication::clipboard())
+	{
+		if (reportTabs)
+		{
+			if (auto* currentEdit = qobject_cast<QPlainTextEdit*>(reportTabs->currentWidget()))
+			{
+				cb->setText(currentEdit->toPlainText());
+				return;
+			}
+		}
 		cb->setText(QString::fromUtf8(cleanReportText.c_str()));
+	}
 }
 
 void ErrorWindow::onSaveReport()
@@ -273,8 +378,12 @@ void ErrorWindow::onSaveReport()
 
 	bool addedOk = true;
 	if (!minidump.empty())
-		addedOk = mz_zip_writer_add_mem(&zip, "minidump.dmp", minidump.data(), minidump.size(), MZ_DEFAULT_COMPRESSION);
-	if (addedOk)
+		addedOk = mz_zip_writer_add_mem(&zip, "minidump.mdmp", minidump.data(), minidump.size(), MZ_DEFAULT_COMPRESSION);
+	if (addedOk && !crashReportText.empty())
+		addedOk = mz_zip_writer_add_mem(&zip, "report.txt", crashReportText.data(), crashReportText.size(), MZ_DEFAULT_COMPRESSION);
+	if (addedOk && !localInfoText.empty())
+		addedOk = mz_zip_writer_add_mem(&zip, "local.txt", localInfoText.data(), localInfoText.size(), MZ_DEFAULT_COMPRESSION);
+	if (addedOk && (crashReportText.empty() || !logView->isHidden()))
 		addedOk = mz_zip_writer_add_mem(&zip, "log.txt", cleanReportText.data(), cleanReportText.size(), MZ_DEFAULT_COMPRESSION);
 
 	if (!addedOk)
