@@ -1,4 +1,4 @@
-cmake_minimum_required( VERSION 3.16.0 )
+cmake_minimum_required( VERSION 3.16 )
 
 include(precompiled_headers)
 
@@ -13,7 +13,7 @@ include( CheckIncludeFile )
 include( CheckIncludeFiles )
 include( CheckLibraryExists )
 
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	option( NO_STRIP "Do not strip Release or MinSizeRel builds" )
 	# At least some versions of Xcode fail if you strip with the linker
 	# instead of the separate strip utility.
@@ -69,11 +69,11 @@ if( WIN32 )
 		wsock32
 	)
 
-	if(MSVC)
+	if( COMPILER_ID STREQUAL "MSVC" )
 		list(APPEND PROJECT_LIBRARIES legacy_stdio_definitions)
 	endif()
 
-	if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+	if( COMPILER_ID STREQUAL "GNU" )
 		if( DX_dxguid_LIBRARY )
 			list( APPEND PROJECT_LIBRARIES "${DX_dxguid_LIBRARY}" )
 		endif()
@@ -150,15 +150,14 @@ if( NOT HAVE_PARALLEL_FOR )
 endif()
 
 # Set up flags for MSVC
-if (MSVC)
-	if (NOT CMAKE_GENERATOR MATCHES "Ninja")
+if( COMPILER_ID STREQUAL "MSVC" )
+	if(MSVC AND NOT CMAKE_GENERATOR MATCHES "Ninja")
 		set( CMAKE_CXX_FLAGS "/MP ${CMAKE_CXX_FLAGS}" )
-	endif()
-endif (MSVC)
+	endif ()
+endif()
 
 # Set up flags for GCC
-
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	if( PROFILE )
 		set( CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -pg" )
 		set( CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -pg" )
@@ -246,7 +245,7 @@ endif()
 gz_require_stricmp()
 gz_require_strnicmp()
 
-if( NOT MSVC )
+if( COMPILER_ID STREQUAL "GNU" )
 	add_definitions( -D__forceinline=inline )
 endif()
 
@@ -304,7 +303,7 @@ endif()
 
 # VPX
 
-if( MSVC AND NOT VPX_FOUND )
+if( WIN32 AND NOT VPX_FOUND )
 	# Use prebuilt library
 	set( VPX_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../bin/Windows/vpx" )
 	set( VPX_INCLUDE_DIR ${VPX_ROOT_PATH}/include )
@@ -377,7 +376,7 @@ endif()
 if (NOT ${TARGET_ARCHITECTURE} MATCHES "arm" )
 	set (PLAT_WIN32_SOURCES ${PLAT_WIN32_SOURCES} common/platform/win32/i_crash.cpp )
 endif()
-if (MSVC AND ${TARGET_ARCHITECTURE} MATCHES "arm")
+if (COMPILER_ID STREQUAL "MSVC" AND ${TARGET_ARCHITECTURE} MATCHES "arm")
 	set (PLAT_WIN32_SOURCES ${PLAT_WIN32_SOURCES} common/platform/win32/i_crash_arm.cpp )
 	add_definitions( -DNO_SSE -D__ARM__ -DRAPIDJSON_ENDIAN=RAPIDJSON_LITTLEENDIAN)
 endif()
@@ -413,9 +412,15 @@ set( PLAT_COCOA_SOURCES
 if( WIN32 )
 	set( SYSTEM_SOURCES_DIR common/platform/win32 )
 	set( SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} )
+	set( SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} )
 	set( OTHER_SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_SDL_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
 
-	set( SYSTEM_SOURCES ${SYSTEM_SOURCES} win32/zdoom.rc )
+	message("apple ${COMPILER_ID} ${CMAKE_CXX_COMPILER_ID}")
+	if( NOT ( COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" ) )
+		# cmake + clang on windows is currently incompatible with our manifest
+		# https://discourse.cmake.org/t/disable-manifest-on-windows-when-using-clang/15421
+		set( SYSTEM_SOURCES ${SYSTEM_SOURCES} win32/zdoom.rc )
+	endif()
 elseif( APPLE )
 	if( OSX_COCOA_BACKEND )
 		set( SYSTEM_SOURCES_DIR common/platform/posix common/platform/posix/cocoa )
@@ -453,14 +458,14 @@ if( HAVE_MMX )
 		common/thirdparty/hqnx_asm/hq4x_asm.cpp
 		common/thirdparty/hqnx_asm/hqnx_asm_Image.cpp)
 
-	if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+	if( COMPILER_ID STREQUAL "GNU" )
 		set_source_files_properties(
 			common/thirdparty/hqnx_asm/hq2x_asm.cpp
 			common/thirdparty/hqnx_asm/hq3x_asm.cpp
 			common/thirdparty/hqnx_asm/hq4x_asm.cpp
 			common/textures/hqresize.cpp
 			PROPERTIES COMPILE_FLAGS "-mmmx" )
-	endif( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+	endif()
 endif( HAVE_MMX )
 
 if( HAVE_PARALLEL_FOR )
@@ -1383,7 +1388,7 @@ include_directories(
 set_target_properties( zdoom PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ZDOOM_OUTPUT_DIR} )
 set_target_properties( zdoom PROPERTIES OUTPUT_NAME ${ZDOOM_EXE_NAME} )
 
-if( MSVC )
+if( COMPILER_ID STREQUAL "MSVC" )
 	option ( CONSOLE_MODE "Compile as a console application" OFF )
 	if ( CONSOLE_MODE )
 		set_target_properties( zdoom PROPERTIES WIN32_EXECUTABLE FALSE )
@@ -1484,7 +1489,7 @@ if( UNIX AND NOT APPLE )
 	# update-desktop-database
 endif()
 
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	# Need to enable intrinsics for these files.
 	set_property( SOURCE
 		common/utility/palette.cpp
@@ -1528,88 +1533,102 @@ target_compile_options(zdoom PRIVATE
 	$<$<CXX_COMPILER_ID:AppleClang>:-fconstexpr-steps=100000000> )
 
 set(WARNING_FLAGS
-	$<IF:$<CXX_COMPILER_ID:MSVC>,/W4,-Wall -Wextra -pedantic>
-	$<$<BOOL:${STRICT_WARNINGS}>:$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>>
+	$<IF:$<STREQUAL:${COMPILER_ID},MSVC>,/W4,-Wall -Wextra -pedantic>
+	$<$<BOOL:${STRICT_WARNINGS}>:$<IF:$<STREQUAL:${COMPILER_ID},MSVC>,/WX,-Werror>>
 )
 if(STRICT_WARNINGS)
 	# these are the warnings that the project currently emits
 	# the goal is to remove this block, but that takes time
 	# please don't add new things here unless you intend to remove them soon
 	# if a warning is meant to be allowed indefinitely, leave a note as to why
+	# some warnings are so noisy, I've temporarily silenced them
+	set(_MSVC_WARNS
+		/wd4100 # unreferenced parameter
+		/wd4101 # unreferenced local variable
+		/wd4189 # local variable is initialized but not referenced
+		/wd4201 # nonstandard extension used: nameless struct/union
+		/wd4210 # nonstandard extension used: function given file scope
+		/wd4244 # conversion with possible loss of data
+		/wd4245 # conversion with signed/unsigned mismatch
+		/wd4267 # conversion with possible loss of data
+		/wd4310 # cast truncates constant value
+		/wd4324 # structure was padded due to alignment specifier
+		/wd4456 # declaration hides previous local declaration
+		/wd4457 # declaration hides function parameter
+		/wd4458 # declaration hides class member
+		/wd4459 # declaration hides global declaration
+		/wd4701 # potentially uninitialized local variable used
+		/wd4703 # potentially uninitialized local pointer variable used
+		/wd4996 # symbol was declared deprecated
+		/wd5054 # operator deprecated between enumerations of different types
+	)
+	set(_COMMON_WARNS
+		-Wno-error=array-bounds
+		-Wno-cast-function-type
+		-Wno-error=deprecated-declarations
+		-Wno-error=enum-compare
+		-Wno-free-nonheap-object
+		-Wno-error=ignored-attributes
+		-Wno-error=implicit-fallthrough
+		-Wno-error=int-in-bool-context
+		-Wno-missing-field-initializers
+		-Wno-error=overflow
+		-Wno-error=pedantic
+		-Wno-error=return-type
+		-Wno-error=sequence-point
+		-Wno-error=strict-aliasing
+		-Wno-error=switch
+		-Wno-error=type-limits
+		-Wno-error=unused-but-set-variable
+		-Wno-error=unused-local-typedefs
+		-Wno-unused-parameter
+		-Wno-error=unused-value
+		-Wno-unused-variable
+		$<$<COMPILE_LANGUAGE:CXX>:
+			-Wno-error=deprecated-enum-enum-conversion
+			-Wno-extra-semi
+			-Wno-error=invalid-offsetof
+		>
+	)
+	set(_CLANG_WARNS ${_COMMON_WARNS}
+		-Wno-error=c++11-narrowing
+		-Wno-error=constant-conversion
+		-Wno-error=deprecated-anon-enum-enum-conversion
+		-Wno-error=deprecated-enum-compare
+		-Wno-double-promotion
+		-Wno-gnu-anonymous-struct
+		-Wno-gnu-label-as-value
+		-Wno-error=nan-infinity-disabled
+		-Wno-nested-anon-types
+		-Wno-error=non-pod-varargs
+		-Wno-nullability-extension
+		-Wno-reserved-identifier
+		-Wno-reserved-macro-identifier
+		-Wno-sign-conversion
+		-Wno-undef
+		-Wno-unsafe-buffer-usage
+		-Wno-error=unsequenced
+		-Wno-error=unused-local-typedef
+		$<$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,20>:
+			-Wno-error=nontrivial-memcall
+		>
+	)
+	set(_GNU_WARNS ${_COMMON_WARNS}
+		-Wno-error=dangling-pointer
+		-Wno-error=maybe-uninitialized
+		-Wno-pedantic # Clang breaks this up into more useful warnings
+		-Wno-error=stringop-truncation
+		-Wno-error=switch-outside-range
+		$<$<COMPILE_LANGUAGE:CXX>:
+			-Wno-error=class-memaccess
+			-Wno-error=interference-size
+		>
+	)
 	set(WARNING_FLAGS
 		${WARNING_FLAGS}
-		$<IF:$<CXX_COMPILER_ID:MSVC>,
-			/wd4100 # unreferenced parameter
-			/wd4101 # unreferenced local variable
-			/wd4189 # local variable is initialized but not referenced
-			/wd4201 # nonstandard extension used: nameless struct/union
-			/wd4210 # nonstandard extension used: function given file scope
-			/wd4244 # conversion with possible loss of data
-			/wd4245 # conversion with signed/unsigned mismatch
-			/wd4267 # conversion with possible loss of data
-			/wd4310 # cast truncates constant value
-			/wd4324 # structure was padded due to alignment specifier
-			/wd4456 # declaration hides previous local declaration
-			/wd4457 # declaration hides function parameter
-			/wd4458 # declaration hides class member
-			/wd4459 # declaration hides global declaration
-			/wd4701 # potentially uninitialized local variable used
-			/wd4703 # potentially uninitialized local pointer variable used
-			/wd4996 # symbol was declared deprecated
-			/wd5054 # operator deprecated between enumerations of different types
-		,
-			-Wno-error=array-bounds
-			-Wno-cast-function-type # super noisy, outright disable for now
-			-Wno-error=deprecated-declarations
-			-Wno-error=enum-compare
-			-Wno-free-nonheap-object # super noisy, outright disable for now
-			-Wno-error=ignored-attributes
-			-Wno-error=implicit-fallthrough
-			-Wno-error=int-in-bool-context
-			-Wno-missing-field-initializers # super noisy, outright disable for now
-			-Wno-error=overflow
-			-Wno-error=pedantic
-			-Wno-error=return-type
-			-Wno-error=sequence-point
-			-Wno-error=strict-aliasing
-			-Wno-error=switch
-			-Wno-error=type-limits
-			-Wno-error=unused-but-set-variable
-			-Wno-error=unused-local-typedefs
-			-Wno-unused-parameter # super noisy, outright disable for now
-			-Wno-error=unused-value
-			-Wno-unused-variable # super noisy, outright disable for now
-			$<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:
-				-Wno-error=c++11-narrowing
-				-Wno-error=constant-conversion
-				-Wno-error=deprecated-anon-enum-enum-conversion
-				-Wno-gnu-anonymous-struct # super noisy, outright disable for now
-				-Wno-gnu-label-as-value # super noisy, outright disable for now
-				-Wno-error=nan-infinity-disabled
-				-Wno-nested-anon-types # super noisy, outright disable for now
-				-Wno-nullability-extension # super noisy, outright disable for now
-				-Wno-error=non-pod-varargs
-				$<$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,20>:
-					-Wno-error=nontrivial-memcall
-				>
-			>
-			$<$<CXX_COMPILER_ID:GNU>:
-				-Wno-error=dangling-pointer
-				-Wno-error=maybe-uninitialized
-				-Wno-pedantic # Clang breaks this up into more useful warnings
-				-Wno-error=stringop-truncation
-				-Wno-error=switch-outside-range
-				$<$<COMPILE_LANGUAGE:CXX>:
-					-Wno-error=class-memaccess
-					-Wno-error=interference-size
-				>
-			>
-			$<$<COMPILE_LANGUAGE:CXX>:
-				-Wno-error=deprecated-enum-enum-conversion
-				-Wno-extra-semi # super noisy, outright disable for now
-				-Wno-error=invalid-offsetof
-			>
-		>
+		$<$<STREQUAL:${COMPILER_ID},MSVC>:${_MSVC_WARNS}>
+		$<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:${_CLANG_WARNS}>
+		$<$<CXX_COMPILER_ID:GNU>:${_GNU_WARNS}>
 	)
 endif(STRICT_WARNINGS)
 target_compile_options(zdoom PRIVATE ${WARNING_FLAGS})
@@ -1618,7 +1637,7 @@ target_compile_options(zvulkan PRIVATE ${WARNING_FLAGS})
 target_compile_options(zwidget PRIVATE ${WARNING_FLAGS})
 foreach(src IN LISTS GAME_SOURCES)
 	if(src MATCHES "thirdparty|include")
-		set_property(SOURCE ${src} APPEND PROPERTY COMPILE_OPTIONS $<IF:$<CXX_COMPILER_ID:MSVC>,/WX-,-Wno-error>)
+		set_property(SOURCE ${src} APPEND PROPERTY COMPILE_OPTIONS $<IF:$<STREQUAL:${COMPILER_ID},MSVC>,/WX-,-Wno-error>)
 	endif()
 endforeach()
 
