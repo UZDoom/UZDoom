@@ -186,16 +186,6 @@ static void gdb_info(pid_t pid)
 	fflush(stdout);
 }
 
-static void sys_info(void)
-{
-#ifdef __unix__
-	system("echo \"System: `uname -a`\"");
-	putchar('\n');
-	fflush(stdout);
-#endif
-}
-
-
 static size_t safe_write(int fd, const void *buf, size_t len)
 {
 	size_t ret = 0;
@@ -375,8 +365,6 @@ static void crash_handler(const char *logfile)
 		fputc('\n', stdout);
 		fflush(stdout);
 	}
-
-	sys_info();
 
 	crash_info.buf[sizeof(crash_info.buf)-1] = '\0';
 	printf("%s\n", crash_info.buf);

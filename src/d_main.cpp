@@ -3336,7 +3336,15 @@ void System_CrashInfo(char* buffer, size_t bufflen, const char *lfstr)
 	char* const buffend = buffer + bufflen - 2;	// -2 for CRLF at end
 	int i;
 
-	buffer += mysnprintf(buffer, buffend - buffer, GAMENAME " version %s (%s)", GetVersionString(), GetGitHash());
+	buffer += mysnprintf(buffer, buffend - buffer,
+		"%s version %s\nBuild: %s,%s dated %s\nOS: %s\n"
+#ifdef COMPILED_FEATURES
+		"Experiments enabled: " COMPILED_FEATURES "\n"
+#endif
+		, GAMENAME, GetVersionString(),
+		BACKEND, CMAKE_BUILD_TYPE, GetGitTime(),
+		I_DetectOS().GetChars()
+	);
 
 	buffer += snprintf(buffer, buffend - buffer, "%sCommand line:", lfstr);
 	for (i = 0; i < Args->NumArgs(); ++i)
