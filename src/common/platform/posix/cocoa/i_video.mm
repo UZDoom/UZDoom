@@ -36,7 +36,6 @@
 #include "m_argv.h"
 #include "m_png.h"
 #include "printf.h"
-#include "st_console.h"
 #include "v_text.h"
 #include "v_video.h"
 #include "version.h"
@@ -516,8 +515,6 @@ SystemBaseFrameBuffer::SystemBaseFrameBuffer(void*, const bool fullscreen)
 {
 	assert(frameBuffer == nullptr);
 	frameBuffer = this;
-
-	FConsoleWindow::GetInstance().Show(false);
 }
 
 SystemBaseFrameBuffer::~SystemBaseFrameBuffer()

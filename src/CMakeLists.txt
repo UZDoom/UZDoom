@@ -420,7 +420,6 @@ set( PLAT_SDL_SOURCES
 set( PLAT_UNIX_SOURCES
 	common/platform/posix/unix/i_specialpaths.cpp )
 set( PLAT_OSX_SOURCES
-	common/platform/posix/osx/iwadpicker_cocoa.mm
 	common/platform/posix/osx/i_specialpaths.mm
 	posix/osx/zdoom.icns )
 set( PLAT_COCOA_SOURCES
@@ -429,7 +428,6 @@ set( PLAT_COCOA_SOURCES
 	common/platform/posix/cocoa/i_main.mm
 	common/platform/posix/cocoa/i_system.mm
 	common/platform/posix/cocoa/i_video.mm
-	common/platform/posix/cocoa/st_console.mm
 	common/platform/posix/cocoa/st_start.mm )
 
 if( WIN32 )
@@ -453,7 +451,6 @@ elseif( APPLE )
 	set( SYSTEM_SOURCES ${SYSTEM_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_OSX_SOURCES} )
 
 	set_source_files_properties( posix/osx/zdoom.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources )
-	set_source_files_properties( common/platform/posix/osx/iwadpicker_cocoa.mm PROPERTIES COMPILE_FLAGS -fobjc-exceptions )
 else()
 	option (SYSTEMINSTALL "Set global progdir based on CMake Install Dir" OFF)
 

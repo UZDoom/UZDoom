@@ -47,8 +47,8 @@
 #include "m_argv.h"
 #include "printf.h"
 #include "s_music.h"
-#include "st_console.h"
 #include "version.h"
+#include "vm.h"
 #include "zstring.h"
 
 #define ZD_UNUSED(VARIABLE) ((void)(VARIABLE))
@@ -63,6 +63,7 @@ EXTERN_CVAR(Bool, vid_vsync    )
 
 int GameMain();
 void SignalHandler(int signal);
+const char* Mac_GetCrashConsoleLog(size_t* outLen);
 
 // ---------------------------------------------------------------------------
 
@@ -85,9 +86,15 @@ void I_CocoaSetQtQuitCallback(void (*cb)())
 void Mac_I_FatalError(const char* const message)
 {
 	extern void I_NetDone();
+	extern std::string Mac_GetConsoleLog();
 	I_NetDone();
 	I_SetMainWindowVisible(false);
 	S_StopMusic(true);
+
+	if (CVMAbortException::stacktrace.IsNotEmpty())
+	{
+		Printf("%s", CVMAbortException::stacktrace.GetChars());
+	}
 
 	const char* sessionDir = getenv("UZDOOM_SESSION_LOG_DIR");
 	if (sessionDir && sessionDir[0])
@@ -100,7 +107,17 @@ void Mac_I_FatalError(const char* const message)
 		return;
 	}
 
-	FConsoleWindow::GetInstance().ShowFatalError(message);
+	if (!batchrun)
+	{
+		I_CocoaSetQtModalActive(true);
+		ErrorWindow::ExecModal(message ? message : "", Mac_GetConsoleLog());
+		I_CocoaSetQtModalActive(false);
+	}
+	else if (message && message[0])
+	{
+		fprintf(stderr, "\nExecution could not continue.\n%s\n", message);
+		fflush(stderr);
+	}
 }
 
 
@@ -276,9 +293,7 @@ int DoMain(int argc, char** argv)
 	}
 	progdir += "/";
 
-	auto ret = GameMain();
-	FConsoleWindow::DeleteInstance();
-	return ret;
+	return GameMain();
 }
 
 } // unnamed namespace
@@ -369,8 +384,6 @@ extern bool AppActive;
 											repeats:YES];
 	[[NSRunLoop currentRunLoop] addTimer:timer
 								 forMode:NSDefaultRunLoopMode];
-
-	FConsoleWindow::CreateInstance();
 
 	const size_t argc = s_argv.Size();
 	TArray<char*> argv(argc + 1, true);
@@ -597,6 +610,7 @@ char s_crashExePath[PATH_MAX] = {};
 char s_crashTempDir[PATH_MAX - 32] = {};
 char s_crashReportPath[PATH_MAX] = {};
 char s_crashLocalPath[PATH_MAX] = {};
+char s_crashLogPath[PATH_MAX] = {};
 char s_crashSysInfo[256] = {};
 char s_crashLocalBuf[16384] = {};
 char s_crashAltStack[131072];
@@ -718,6 +732,20 @@ void CocoaCrashSignalHandler(int signum, siginfo_t* info, void* ctx)
 		}
 	}
 
+	if (s_crashIsTemp && s_crashLogPath[0])
+	{
+		size_t logLen = 0;
+		const char* logData = Mac_GetCrashConsoleLog(&logLen);
+		if (logData && logLen > 0)
+		{
+			if (const int gfd = open(s_crashLogPath, O_WRONLY | O_CREAT | O_TRUNC, 0644); gfd >= 0)
+			{
+				CrashWrite(gfd, logData, logLen);
+				close(gfd);
+			}
+		}
+	}
+
 	if (s_crashIsTemp && s_crashExePath[0] && fork() == 0)
 	{
 		execl(s_crashExePath, s_crashExePath, "--cocoa-crash-report", s_crashTempDir, nullptr);
@@ -760,6 +788,8 @@ void InstallCocoaCrashHandlers(const char* argv0)
 	}
 	snprintf(s_crashReportPath, sizeof(s_crashReportPath), "%s/report.txt", dir);
 	snprintf(s_crashLocalPath, sizeof(s_crashLocalPath), "%s/local.txt", dir);
+	if (s_crashIsTemp)
+		snprintf(s_crashLogPath, sizeof(s_crashLogPath), "%s/game.log", dir);
 
 	struct utsname u{};
 	if (uname(&u) == 0)

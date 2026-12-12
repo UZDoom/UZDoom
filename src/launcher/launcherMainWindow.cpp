@@ -26,6 +26,7 @@
 #include "updater.h"
 #endif
 
+#include "cmdlib.h"
 #include "gstrings.h"
 #include "version.h"
 #include "versioninfo.h"
@@ -2176,6 +2177,15 @@ void LauncherMainWindow::startIWadAutoDetect()
 	std::vector<Profile> profilesSnapshot = profiles;
 	std::vector<DiscoveredIWad> engineIWads = g_discoveredEngineIWads;
 	std::vector<std::string> extraDirs = {LauncherConst::EXEC_DIR, LauncherConst::ROOT_DIR};
+	auto appendExtraDir = [&extraDirs](const QString& dir)
+	{
+		const std::string clean = QDir::cleanPath(dir).toStdString();
+		if (!clean.empty() && std::find(extraDirs.begin(), extraDirs.end(), clean) == extraDirs.end())
+			extraDirs.push_back(clean);
+	};
+	appendExtraDir(QCoreApplication::applicationDirPath());
+	if (!::progdir.IsEmpty())
+		appendExtraDir(QString::fromUtf8(::progdir.GetChars()));
 	auto cancelFlag = detectCancel;
 
 	scanningIWads = true;
