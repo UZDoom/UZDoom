@@ -261,6 +261,7 @@ jobs:
       os_image: ${{ matrix.config.os_image || '' }}
       build_opts: ${{ needs.ci-init.outputs.opts }} ${{ matrix.config.build_opts }} ${{ matrix.config.build_opts_extra }}
       deps_cmdline: ${{ matrix.config.deps_cmdline }}
+      msys2_deps: ${{ matrix.config.msys2_deps || '' }}
       extra_files: ${{ matrix.config.extra_files }}
       environment: ${{ needs.ci-init.outputs.mode }}
     strategy:
@@ -273,7 +274,8 @@ jobs:
             build_opts: &msvc_opts -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DUSE_UPDATER=ON
             build_opts_extra: ""
             deps_cmdline: &msvc_deps >-
-              winget install --accept-source-agreements --verbose --exact --id=Ccache.Ccache
+              winget install --accept-source-agreements --exact --id=Ccache.Ccache &&
+              winget install --accept-source-agreements --exact --id=LLVM.LLVM
             extra_files: &msvc_x86_files >-
               oalsoft.zip
                 ea8bc36fd7fa05f64e13400d20886de753a227202a4ea3781913489a26b36fc6
@@ -350,6 +352,7 @@ jobs:
       os_image: ${{ matrix.config.os_image || '' }}
       build_opts: ${{ needs.ci-init.outputs.opts }} ${{ matrix.config.build_opts }} ${{ matrix.config.build_opts_extra }}
       deps_cmdline: ${{ matrix.config.deps_cmdline }}
+      msys2_deps: ${{ matrix.config.msys2_deps || '' }}
       build_type: ${{ matrix.config.build_type }}
       extra_files: ${{ matrix.config.extra_files }}
       environment: ${{ needs.ci-init.outputs.mode }}
@@ -366,32 +369,31 @@ jobs:
             extra_files: *linux_files_x86_64
             build_type: RelWithDebInfo
 
-          - name: Windows MSYS2 GCC
+          - name: Windows MSYS2 GCC # I'm just here to make sure mingw doesn't break
             os: windows-latest
             build_opts: -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
             build_opts_extra: -DFORCE_NO_LTO=true
-            deps_cmdline: &msys2_deps |
-              pacman -Syu --noconfirm ;
-              pacman -S --noconfirm --needed
-                mingw-w64-ucrt-x86_64-libgomp
-                mingw-w64-ucrt-x86_64-ccache
-                mingw-w64-ucrt-x86_64-openal
-                mingw-w64-ucrt-x86_64-libvpx
-                mingw-w64-ucrt-x86_64-cmake
-                mingw-w64-ucrt-x86_64-ninja
-                mingw-w64-ucrt-x86_64-bzip2
-                mingw-w64-ucrt-x86_64-clang
-                mingw-w64-ucrt-x86_64-gcc
-                mingw-w64-ucrt-x86_64-git
+            deps_cmdline: ""
             extra_files: ""
             build_type: RelWithDebInfo
+            msys2_deps: &msys2_deps >-
+              ccache:p
+              openal:p
+              libvpx:p
+              cmake:p
+              ninja:p
+              bzip2:p
+              clang:p
+              unzip:p
+              gcc:p
+              git:p
 
-          - name: Windows MSYS2 Clang
+          - name: Windows Clang-CL
             os: windows-latest
-            build_opts: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+            build_opts: -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DUSE_UPDATER=ON
             build_opts_extra:
-            deps_cmdline: *msys2_deps
-            extra_files: ""
+            deps_cmdline: *msvc_deps
+            extra_files: *msvc_x86_files
             build_type: RelWithDebInfo
 
   optional:
@@ -407,6 +409,7 @@ jobs:
       os_image: ${{ matrix.config.os_image || '' }}
       build_opts: ${{ needs.ci-init.outputs.opts }} ${{ matrix.config.build_opts }} ${{ matrix.config.build_opts_extra }}
       deps_cmdline: ${{ matrix.config.deps_cmdline }}
+      msys2_deps: ${{ matrix.config.msys2_deps || '' }}
       build_type: ${{ matrix.config.build_type }}
       extra_files: ${{ matrix.config.extra_files }}
       environment: ${{ needs.ci-init.outputs.mode }}
@@ -437,6 +440,24 @@ jobs:
               appimage-runtime
                 00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444
                 https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-aarch64
+            build_type: RelWithDebInfo
+
+          - name: Windows MSYS2 Clang
+            os: windows-latest
+            build_opts: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+            build_opts_extra:
+            deps_cmdline:
+            msys2_deps: *msys2_deps
+            extra_files: ""
+            build_type: RelWithDebInfo
+
+          - name: Windows Clang
+            os: windows-latest
+            build_opts: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang # -DUSE_UPDATER=ON
+            build_opts_extra: -DVPX_INCLUDE_DIR=libraries/libvpx -DVPX_LIBRARIES=build/libvpx/libvpx.a
+            deps_cmdline: *msvc_deps
+            msys2_deps: *msys2_deps
+            extra_files: *msvc_x86_files
             build_type: RelWithDebInfo
 
 # ======================

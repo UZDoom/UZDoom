@@ -22,6 +22,8 @@ on:
         # s[n]   = output file
         # s[n+1] = resource sha256
         # s[n+2] = resource url
+      msys2_deps:
+        type: string
       build_type:
         required: true
         type: string
@@ -158,11 +160,12 @@ jobs:
         arch: x64
 
     - name: Setup MSYS2
-      if: runner.os == 'Windows' && contains(inputs.name, 'MSYS2')
+      if: runner.os == 'Windows' && inputs.msys2_deps != ''
       uses: msys2/setup-msys2@v2
       with:
         msystem: UCRT64
         update: true
+        pacboy: ${{ inputs.msys2_deps }}
 
     - name: Dependencies
       env:
@@ -252,6 +255,22 @@ jobs:
         build-type: RelWithDebInfo
         pre-release: false
         add-to-environment: true
+
+    - name: Setup VPX
+      if: runner.os == 'Windows' && inputs.msys2_deps != ''
+      shell: bash
+      run: |
+        git submodule update --init --recursive libraries/libvpx
+        mkdir -p build/libvpx
+        cd build/libvpx
+        ../../libraries/libvpx/configure \
+          --enable-ccache \
+          --disable-vp8-encoder \
+          --disable-vp9-encoder \
+          --disable-multithread \
+          --disable-spatial-resampling \
+          --extra-cflags="-mno-stack-arg-probe"
+        make -j
 
     - name: Build
       env:
