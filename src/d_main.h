@@ -67,6 +67,7 @@ struct CRestartException
 
 
 void D_Display ();
+bool D_GetCompatModeFlags(int mode, uint32_t& outCompatFlags, uint32_t& outCompatFlags2);
 
 
 //

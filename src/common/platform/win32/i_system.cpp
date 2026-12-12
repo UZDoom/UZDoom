@@ -40,7 +40,6 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>
-#include <richedit.h>
 #include <wincrypt.h>
 #include <shlwapi.h>
 
@@ -51,7 +50,6 @@
 
 #include "version.h"
 #include "i_sound.h"
-#include "resource.h"
 #include "stats.h"
 #include "v_text.h"
 #include "utf8.h"
@@ -67,7 +65,7 @@
 #include "i_mainwindow.h"
 #include "stringtable.h"
 
-#include "widgets/launcherwindow.h"
+#include "launcher/starter.h"
 
 // MACROS ------------------------------------------------------------------
 
@@ -306,33 +304,6 @@ void I_PrintStr(const char *cp)
 	PrintToStdOut(cp, StdOut);
 }
 
-//==========================================================================
-//
-// SetQueryIWAD
-//
-// The user had the "Don't ask again" box checked when they closed the
-// IWAD selection dialog.
-//
-//==========================================================================
-
-static void SetQueryIWad(HWND dialog)
-{
-	HWND checkbox = GetDlgItem(dialog, IDC_DONTASKIWAD);
-	int state = (int)SendMessage(checkbox, BM_GETCHECK, 0, 0);
-	bool query = (state != BST_CHECKED);
-
-	if (!query && queryiwad)
-	{
-		MessageBoxA(dialog,
-			"You have chosen not to show this dialog box in the future.\n"
-			"If you wish to see it again, hold down SHIFT while starting " GAMENAME ".",
-			"Don't ask me this again",
-			MB_OK | MB_ICONINFORMATION);
-	}
-
-	queryiwad = query;
-}
-
 bool HoldingQueryKey(const char* key)
 {
 	int vkey = 0;
@@ -356,7 +327,7 @@ bool I_PickIWad(bool showwin, FStartupSelectionInfo& info)
 {
 	if (showwin)
 	{
-		return LauncherWindow::ExecModal(info);
+		return Starter::ExecModal(info);
 	}
 	return true;
 }

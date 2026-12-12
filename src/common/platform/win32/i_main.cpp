@@ -27,8 +27,6 @@
 #include <windows.h>
 #include <mmsystem.h>
 #include <objbase.h>
-#include <commctrl.h>
-#include <richedit.h>
 #include <csignal>
 
 #include <processenv.h>
@@ -87,8 +85,10 @@
 // EXTERNAL FUNCTION PROTOTYPES --------------------------------------------
 
 LRESULT CALLBACK WndProc (HWND, UINT, WPARAM, LPARAM);
+void InitCrashHandler ();
 void CreateCrashLog (const char *custominfo, DWORD customsize);
 void DisplayCrashLog ();
+void RunCrashReportViewer (const wchar_t *reportDir);
 void DestroyCustomCursor();
 int GameMain();
 void SignalHandler(int signal);
@@ -431,13 +431,14 @@ void I_ShowFatalError(const char *msg)
 		Printf("%s", CVMAbortException::stacktrace.GetChars());
 	}
 
-	if (!batchrun)
+	const bool supervisedByLauncher = GetEnvironmentVariableW(L"UZDOOM_SESSION_LOG_DIR", nullptr, 0) > 1;
+	if (!batchrun && !supervisedByLauncher)
 	{
 		mainwindow.ShowErrorPane(msg);
 	}
-	else
+	else if (msg && msg[0])
 	{
-		Printf("%s\n", msg);
+		Printf("\nExecution could not continue.\n%s\n", msg);
 	}
 }
 
@@ -502,7 +503,7 @@ void CALLBACK ExitFatally (ULONG_PTR dummy)
 	I_ShutdownGraphics ();
 	mainwindow.RestoreConView ();
 	DisplayCrashLog ();
-	exit(-1);
+	_exit(-1);
 }
 
 #ifndef _M_ARM64
@@ -531,11 +532,24 @@ LONG WINAPI CatchAllExceptions (LPEXCEPTION_POINTERS info)
 	if (caughtsomething) return EXCEPTION_EXECUTE_HANDLER;
 	caughtsomething = true;
 
-	char *custominfo = (char *)HeapAlloc (GetProcessHeap(), 0, 16384);
+	static char custominfo[16384];
+	custominfo[0] = '\0';
 
 	CrashPointers = *info;
-	if (sysCallbacks.CrashInfo && custominfo) sysCallbacks.CrashInfo(custominfo, 16384, "\r\n");
-	CreateCrashLog (custominfo, (DWORD)strlen(custominfo));
+	if (sysCallbacks.CrashInfo)
+	{
+#ifndef __GNUC__
+		__try
+#endif
+		{
+			sysCallbacks.CrashInfo(custominfo, sizeof(custominfo), "\r\n");
+		}
+#ifndef __GNUC__
+		__except (EXCEPTION_EXECUTE_HANDLER) {}
+#endif
+	}
+	custominfo[sizeof(custominfo) - 1] = '\0';
+	CreateCrashLog (custominfo, static_cast<DWORD>(strlen(custominfo)));
 
 	// If the main thread crashed, then make it clean up after itself.
 	// Otherwise, put the crashing thread to sleep and signal the main thread to clean up.
@@ -606,17 +620,13 @@ int WINAPI wWinMain (HINSTANCE hInstance, HINSTANCE nothing, LPWSTR cmdline, int
 {
 	g_hInst = hInstance;
 
-	InitCommonControls ();			// Load some needed controls and be pretty under XP
-
-	// We need to load riched20.dll so that we can create the control.
-	if (NULL == LoadLibraryA ("riched20.dll"))
+	if (__argc == 3 && __wargv != nullptr && wcscmp(__wargv[1], L"--win32-crash-report") == 0)
 	{
-		// This should only happen on basic Windows 95 installations, but since we
-		// don't support Windows 95, we have no obligation to provide assistance in
-		// getting it installed.
-		MessageBoxA(NULL, "Could not load riched20.dll", GAMENAME " Error", MB_OK | MB_ICONSTOP);
+		RunCrashReportViewer(__wargv[2]);
 		return 0;
 	}
+
+	InitCrashHandler();
 
 #if !defined(__GNUC__) && defined(_DEBUG)
 	if (__argc == 2 && __wargv != nullptr && wcscmp (__wargv[1], L"TestCrash") == 0)

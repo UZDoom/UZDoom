@@ -21,16 +21,22 @@
 **
 */
 
+#include <algorithm>
+#include <csignal>
+#include <cstring>
 #include <fnmatch.h>
+#include <string>
 #include <sys/sysctl.h>
 
 #include "c_cvars.h"
 #include "i_common.h"
 #include "i_interface.h"
 #include "i_system.h"
+#include "launcher/starter.h"
 #include "printf.h"
-#include "st_console.h"
+#include "tarray.h"
 #include "v_text.h"
+#include "zstring.h"
 
 CVAR(String, queryiwad_key, "", CVAR_GLOBALCONFIG | CVAR_ARCHIVE); // Currently unimplemented.
 
@@ -54,14 +60,53 @@ void CalculateCPUSpeed()
 	}
 }
 
+static TArray<FString> g_AllPrintOutput;
+static char g_CrashLogBuf[131072];
+static volatile sig_atomic_t g_CrashLogLen = 0;
+
+const char* Mac_GetCrashConsoleLog(size_t* outLen)
+{
+	if (outLen)
+	{
+		const sig_atomic_t len = g_CrashLogLen;
+		*outLen = (len > 0) ? static_cast<size_t>(len) : 0;
+	}
+	return g_CrashLogBuf;
+}
+
+std::string Mac_GetConsoleLog()
+{
+	size_t totalsize = 0;
+	for (const FString& line : g_AllPrintOutput)
+		totalsize += line.Len();
+
+	std::string alltext;
+	alltext.reserve(totalsize);
+	for (const FString& line : g_AllPrintOutput)
+		alltext.append(line.GetChars(), line.Len());
+	return alltext;
+}
+
 void I_SetIWADInfo()
 {
-	FConsoleWindow::GetInstance().SetTitleText();
 }
 
 void I_PrintStr(const char *const message)
 {
-	FConsoleWindow::GetInstance().AddText(message);
+	g_AllPrintOutput.Push(message);
+	if (message && message[0])
+	{
+		const size_t cur = (g_CrashLogLen > 0) ? static_cast<size_t>(g_CrashLogLen) : 0;
+		const size_t cap = sizeof(g_CrashLogBuf) - 1;
+		if (cur < cap)
+		{
+			const size_t len = strlen(message);
+			const size_t n = std::min(len, cap - cur);
+			memcpy(g_CrashLogBuf + cur, message, n);
+			g_CrashLogBuf[cur + n] = '\0';
+			g_CrashLogLen = static_cast<sig_atomic_t>(cur + n);
+		}
+	}
 
 	// Strip out any color escape sequences before writing to output
 	char *const copy = new char[strlen(message) + 1];
@@ -126,13 +171,13 @@ bool I_PickIWad(bool showwin, FStartupSelectionInfo &info)
 
 	I_SetMainWindowVisible(false);
 
-	// TODO: at SOME point, the sdl files were used for mac, too. Let's do that again. There is a bunch of unused mac
-	// code in there
+	extern void I_CocoaSetQtModalActive(bool active);
+	I_CocoaSetQtModalActive(true);
+	auto       result = Starter::ExecModal(info);
+	I_CocoaSetQtModalActive(false);
 
-	extern int I_PickIWad_Cocoa(FStartupSelectionInfo & info);
-	auto       result = I_PickIWad_Cocoa(info);
-
-	I_SetMainWindowVisible(true);
+	if (result)
+		I_SetMainWindowVisible(true);
 
 	return result;
 }

@@ -26,6 +26,7 @@
 
 #include <SDL2/SDL.h>
 #include <csignal>
+#include <cstdio>
 #include <fcntl.h>
 #include <locale.h>
 #include <new>
@@ -54,13 +55,7 @@
 
 extern "C" int cc_install_handlers(int, char**, int, int*, const char*, int(*)(char*, char*));
 
-#ifdef __APPLE__
-void Mac_I_FatalError(const char* errortext);
-#endif
-
 #ifdef __linux__
-void Linux_I_FatalError(const char* errortext);
-
 static void Linux_I_TryRestart(char **argv)
 {
 	// TODO: Check how Flatpak interacts with this, too
@@ -180,6 +175,11 @@ void I_StartupJoysticks();
 
 int main (int argc, char **argv)
 {
+	if (!isatty(STDOUT_FILENO))
+	{
+		setvbuf(stdout, nullptr, _IOLBF, 0);
+	}
+
 #if !defined (__APPLE__)
 	{
 		int s[4] = { SIGSEGV, SIGILL, SIGFPE, SIGBUS };

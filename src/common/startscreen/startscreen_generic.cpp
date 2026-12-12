@@ -27,7 +27,46 @@
 #include "startupinfo.h"
 #include "image.h"
 #include "texturemanager.h"
-#include "widgets/themedata.h"
+#include "sc_man.h"
+
+namespace
+{
+	RgbQuad ReadStartScreenAccentColor()
+	{
+		RgbQuad color = { 0x87, 0x78, 0x23, 0xff };
+		const int lump = fileSystem.CheckNumForFullName("ui/theme.txt");
+		if (lump < 0)
+			return color;
+
+		try
+		{
+			FScanner sc(lump);
+			while (sc.GetString())
+			{
+				if (sc.Compare("accent") && sc.GetString())
+				{
+					const char* s = sc.String;
+					if (*s == '#')
+						++s;
+					char* end = nullptr;
+					const unsigned long hex = strtoul(s, &end, 16);
+					if (end && (end - s) == 6)
+					{
+						color.rgbRed = static_cast<unsigned char>((hex >> 16) & 0xff);
+						color.rgbGreen = static_cast<unsigned char>((hex >> 8) & 0xff);
+						color.rgbBlue = static_cast<unsigned char>(hex & 0xff);
+						color.rgbReserved = 0xff;
+					}
+					break;
+				}
+			}
+		}
+		catch (...)
+		{
+		}
+		return color;
+	}
+}
 
 // Hexen startup screen
 #define ST_PROGRESS_X			64			// Start of notches x screen pos.
@@ -92,15 +131,12 @@ FGenericStartScreen::FGenericStartScreen(int max_progress)
 
 bool FGenericStartScreen::DoProgress(int advance)
 {
-	static auto argb = 0;
-	static RgbQuad bcolor = { 255, 255, 255, 255 };
-	if (!argb && bcolor.rgbReserved)
+	static bool initialized = false;
+	static RgbQuad bcolor = { 0x87, 0x78, 0x23, 0xff };
+	if (!initialized)
 	{
-		argb = Theme::getAccent().toBgra8();
-		bcolor.rgbRed      = static_cast<unsigned char>(0xff&(argb>>16));
-		bcolor.rgbGreen    = static_cast<unsigned char>(0xff&(argb>>8));
-		bcolor.rgbBlue     = static_cast<unsigned char>(0xff&(argb>>0));
-		bcolor.rgbReserved = static_cast<unsigned char>(0xff&(argb>>24));
+		bcolor = ReadStartScreenAccentColor();
+		initialized = true;
 	}
 
 	if (CurPos < MaxPos)

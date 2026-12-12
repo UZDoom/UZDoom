@@ -74,6 +74,7 @@ EXTERN_CVAR (Int, deathmatch)
 
 // [RH] Pretend as deathmatch for purposes of dmflags
 EXTERN_CVAR (Bool, alwaysapplydmflags)
+EXTERN_CVAR (Bool, alwaysapplycompatflags)
 
 // [RH] Teamplay mode
 EXTERN_CVAR (Bool, teamplay)

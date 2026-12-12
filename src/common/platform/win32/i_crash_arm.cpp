@@ -21,7 +21,17 @@
 **
 */
 
+void InitCrashHandler()
+{
+	// stub :)
+}
+
 void DisplayCrashLog()
 {
-	// stub
+	// stub :)
+}
+
+void RunCrashReportViewer(const wchar_t*)
+{
+	// stub :)
 }

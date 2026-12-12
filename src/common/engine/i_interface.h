@@ -87,9 +87,15 @@ struct FStartupSelectionInfo
 	// Launcher settings
 	bool notifyNewRelease = true;
 	FName prideColors = {};
+	bool PrideFromCmdLine = false;
+	bool UpdatePrideColors = false;
+	bool UpdateDefaultIWAD = false;
+	bool UpdateLanguage = false;
+	bool RememberSize = true;
 	float prideMix = 0;
 	unsigned LauncherWidth = 0;
 	unsigned LauncherHeight = 0;
+	bool LauncherMaximized = false;
 
 	// Local game info
 	int DefaultIWAD = 0;
@@ -140,6 +146,7 @@ struct FStartupSelectionInfo
 	FStartupSelectionInfo() = delete;
 	FStartupSelectionInfo(const TArray<WadStuff>& wads, FArgs& args, int startFlags);
 	int SaveInfo();
+	void SaveLauncherPrefs();
 };
 
 

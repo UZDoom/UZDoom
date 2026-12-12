@@ -409,6 +409,8 @@ void WriteLineToLog(FILE *LogFile, const char *outline)
 	fflush(LogFile);
 }
 
+extern void NetStartWindow_AppendConsole(const char* text);
+
 namespace detail
 {
 inline int PrintString(PrintFlag iprintlevel, const char *outline)
@@ -429,6 +431,7 @@ inline int PrintString(PrintFlag iprintlevel, const char *outline)
 	if (toScreen)
 	{
 		I_PrintStr(outline);
+		NetStartWindow_AppendConsole(outline);
 		if (!(iprintlevel & PRINT_NOCONSOLE))
 			conbuffer->AddText(printlevel, outline);
 		if (vidactive && screen && !(iprintlevel & PRINT_NONOTIFY) && NotifyStrings)

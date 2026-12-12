@@ -48,7 +48,6 @@
 #include "c_dispatch.h"
 #include "cmdlib.h"
 #include "common/scripting/dap/DebugServer.h"
-#include "widgets/errorwindow.h"
 #include "d_buttons.h"
 #include "d_dehacked.h"
 #include "d_event.h"
@@ -117,7 +116,6 @@
 #include "vm.h"
 #include "wi_stuff.h"
 #include "wipe.h"
-#include "zwidget/window/window.h"
 
 #ifdef __unix__
 #include "i_system.h"  // for SHARE_DIR
@@ -362,8 +360,7 @@ void SetConsoleNotifyBuffer();
 bool M_SetSpecialMenu(FName& menu, int param);	// game specific checks
 
 const FIWADInfo *D_FindIWAD(TArray<FString> &wadfiles, const char *iwad, const char *basewad);
-void InitWidgetResources(const char* basewad);
-void CloseWidgetResources();
+void ShutdownLauncherQtApplication();
 
 // PUBLIC FUNCTION PROTOTYPES ----------------------------------------------
 
@@ -821,13 +818,27 @@ CUSTOM_CVAR (Int, compatflags2, 0, CVAR_ARCHIVE|CVAR_SERVERINFO | CVAR_NOINITCAL
 	}
 }
 
-CUSTOM_CVAR(Int, compatmode, 0, CVAR_ARCHIVE|CVAR_NOINITCALL)
+CUSTOM_CVAR (Bool, alwaysapplycompatflags, false, CVAR_SERVERINFO | CVAR_NOINITCALL)
 {
-	int v, w = 0;
+	for (auto Level : AllLevels())
+	{
+		Level->ApplyCompatibility();
+		Level->ApplyCompatibility2();
+		Level->SetCompatLineOnSide(true);
+	}
+}
 
-	switch (self)
+bool D_GetCompatModeFlags(int mode, uint32_t& outCompatFlags, uint32_t& outCompatFlags2)
+{
+	uint32_t v = 0, w = 0;
+
+	switch (mode)
 	{
 	default:
+		outCompatFlags = 0;
+		outCompatFlags2 = 0;
+		return false;
+
 	case 0:
 		v = 0;
 		break;
@@ -907,8 +918,18 @@ CUSTOM_CVAR(Int, compatmode, 0, CVAR_ARCHIVE|CVAR_NOINITCALL)
 			COMPATF2_BOOMUSEBLOCKING | COMPATF2_BOOMSCROLLSTRICT | COMPATF2_GAPSQUEEZE;
 		break;
 	}
-	compatflags = v;
-	compatflags2 = w;
+
+	outCompatFlags = v;
+	outCompatFlags2 = w;
+	return true;
+}
+
+CUSTOM_CVAR(Int, compatmode, 0, CVAR_ARCHIVE|CVAR_NOINITCALL)
+{
+	uint32_t v = 0, w = 0;
+	D_GetCompatModeFlags(self, v, w);
+	compatflags = static_cast<int>(v);
+	compatflags2 = static_cast<int>(w);
 }
 
 CVAR (Flag, compat_shortTex,			compatflags,  COMPATF_SHORTTEX);
@@ -2426,6 +2447,57 @@ static void D_DoomInit()
 
 	if (!batchrun) Printf ("M_LoadDefaults: Load system defaults.\n");
 	M_LoadDefaults ();			// load before initing other systems
+
+	static const char* const kEarlyCVars[] = {
+		"i_loadsupportwad",
+		"i_exit_on_not_found",
+		"vid_preferbackend",
+		"disableautoload",
+		"autoloadlights",
+		"autoloadbrightmaps",
+		"autoloadwidescreen",
+		"language",
+	};
+	auto isEarlyCVar = [&](const char* name) -> bool
+	{
+		for (const char* entry : kEarlyCVars)
+		{
+			if (stricmp(name, entry) == 0)
+				return true;
+		}
+		return false;
+	};
+	const int argc = Args->NumArgs();
+	for (int i = 1; i < argc; ++i)
+	{
+		const char* arg = Args->GetArg(i);
+		if (arg[0] != '+')
+			continue;
+
+		const char* cvarName = nullptr;
+		const char* cvarVal = nullptr;
+		if (stricmp(arg + 1, "set") == 0)
+		{
+			if (i + 2 < argc && isEarlyCVar(Args->GetArg(i + 1)))
+			{
+				cvarName = Args->GetArg(i + 1);
+				cvarVal = Args->GetArg(i + 2);
+				i += 2;
+			}
+		}
+		else if (arg[1] != '\0' && i + 1 < argc && isEarlyCVar(arg + 1))
+		{
+			cvarName = arg + 1;
+			cvarVal = Args->GetArg(i + 1);
+			++i;
+		}
+
+		if (cvarName && cvarVal && cvarVal[0] != '+')
+		{
+			if (FBaseCVar* cvar = FindCVar(cvarName, nullptr))
+				cvar->CmdSet(cvarVal);
+		}
+	}
 }
 
 //==========================================================================
@@ -2507,23 +2579,14 @@ static void AddAutoloadFiles(const char *autoname, std::vector<FileSys::Resource
 
 //==========================================================================
 //
-// CheckCmdLine
+// ApplyCmdLineGameModeFlags
 //
 //==========================================================================
 
-static void CheckCmdLine()
+static void ApplyCmdLineGameModeFlags()
 {
 	int flags = dmflags;
 	int flags3 = dmflags3;
-	int p;
-	const char *v;
-
-	if (!batchrun) Printf ("Checking cmd-line parameters...\n");
-	if (Args->CheckParm (FArg_nomonsters))	flags |= DF_NO_MONSTERS;
-	if (Args->CheckParm (FArg_respawn))		flags |= DF_MONSTERS_RESPAWN;
-	if (Args->CheckParm (FArg_fast))			flags |= DF_FAST_MONSTERS;
-
-	devparm = !!Args->CheckParm (FArg_devparm);
 
 	if (Args->CheckParm (FArg_altdeath))
 	{
@@ -2547,6 +2610,28 @@ static void CheckCmdLine()
 
 	dmflags = flags;
 	dmflags3 = flags3;
+}
+
+//==========================================================================
+//
+// CheckCmdLine
+//
+//==========================================================================
+
+static void CheckCmdLine()
+{
+	int flags = dmflags;
+	int p;
+	const char *v;
+
+	if (!batchrun) Printf ("Checking cmd-line parameters...\n");
+	if (Args->CheckParm (FArg_nomonsters))	flags |= DF_NO_MONSTERS;
+	if (Args->CheckParm (FArg_respawn))		flags |= DF_MONSTERS_RESPAWN;
+	if (Args->CheckParm (FArg_fast))			flags |= DF_FAST_MONSTERS;
+
+	devparm = !!Args->CheckParm (FArg_devparm);
+
+	dmflags = flags;
 
 	// get skill / episode / map from parms
 	setmap = false;
@@ -3730,6 +3815,9 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 	// Now that wads are loaded, define mod-specific cvars.
 	ParseCVarInfo();
 
+	// Apply -coop/-deathmatch/-altdeath defaults before +set/+dmflags commands so explicit flags win (#1717).
+	ApplyCmdLineGameModeFlags();
+
 	// Actually exec command line commands and exec files.
 	if (exec != NULL)
 	{
@@ -4081,6 +4169,8 @@ static int D_InitGame(const FIWADInfo* iwad_info, std::vector<FileSys::ResourceN
 		if (v)
 		{
 			FString file = G_BuildSaveName(v);
+			if (!FileExists(file) && FileExists(v))
+				file = v;
 			if (!FileExists(file))
 			{
 				I_FatalError("Cannot find savegame %s", file.GetChars());
@@ -4229,7 +4319,6 @@ static int D_DoomMain_Internal (void)
 		I_FatalError("Cannot find " BASEWAD);
 	}
 	LoadHexFont(wad);	// load hex font early so we have it during startup.
-	InitWidgetResources(wad);
 
 	C_InitConsole(80*8, 25*8, false);
 
@@ -4431,18 +4520,6 @@ void SignalHandler(int signal)
 
 int GameMain()
 {
-	// On Windows, prefer the native win32 backend.
-	// On other platforms, use SDL until the other backends are more mature.
-	auto zwidget = DisplayBackend::TryCreateWin32();
-	if (!zwidget)
-		zwidget = DisplayBackend::TryCreateSDL2();
-	if (!zwidget)
-	{
-		fprintf(stderr, "Unable to create init zwidget\n");
-		return -1;
-	}
-	DisplayBackend::Set(std::move(zwidget));
-
 	int ret = 0;
 	GameTicRate = TICRATE;
 	I_InitTime();
@@ -4486,10 +4563,7 @@ int GameMain()
 	M_SaveDefaultsFinal();
 	DeleteStartupScreen();
 	C_UninitCVars(); // must come last so that nothing will access the CVARs anymore after deletion.
-	if(ret != 1337)
-	{
-		CloseWidgetResources();
-	}
+	ShutdownLauncherQtApplication();
 	delete Args;
 	Args = nullptr;
 	return ret;

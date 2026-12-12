@@ -27,6 +27,9 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <fnmatch.h>
+#include <fstream>
+#include <iterator>
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -47,18 +50,16 @@
 #endif
 
 #include "c_cvars.h"
+#include "hardware.h"
 #include "i_interface.h"
 #include "palutil.h"
 #include "printf.h"
+#include "s_music.h"
 #include "st_start.h"
 #include "v_font.h"
 #include "vm.h"
-#include "widgets/errorwindow.h"
-#include "widgets/launcherwindow.h"
-
-#if defined(__APPLE__)
-int I_PickIWad_Cocoa (WadStuff *wads, int numwads, bool showwin, int defaultiwad);
-#endif
+#include "launcher/errorwindow.h"
+#include "launcher/starter.h"
 
 double PerfToSec, PerfToMillisec;
 CVAR(String, queryiwad_key, "shift", CVAR_GLOBALCONFIG | CVAR_ARCHIVE);
@@ -69,6 +70,18 @@ EXTERN_CVAR(Bool, longsavemessages)
 extern FStartupScreen *StartWindow;
 
 static TArray<FString> g_AllPrintOutput;
+static char g_CrashLogBuf[131072];
+static volatile sig_atomic_t g_CrashLogLen = 0;
+
+extern "C" const char* I_GetCrashConsoleLog(size_t* outLen)
+{
+	if (outLen)
+	{
+		const sig_atomic_t len = g_CrashLogLen;
+		*outLen = (len > 0) ? static_cast<size_t>(len) : 0;
+	}
+	return g_CrashLogBuf;
+}
 
 void I_SetIWADInfo()
 {
@@ -101,19 +114,23 @@ bool SDL_I_CheckForRestart(void)
 	return ret;
 }
 
-#ifdef __APPLE__
-void Mac_I_FatalError(const char* errortext);
-#endif
-
-#ifdef __unix__
+#if defined(__unix__) || defined(__APPLE__)
 void Unix_I_FatalError(const char* errortext)
 {
+	extern void I_NetDone();
+	I_NetDone();
+
+	I_ShutdownGraphics();
+	S_StopMusic(true);
+
 	if (CVMAbortException::stacktrace.IsNotEmpty())
 	{
 		Printf("%s", CVMAbortException::stacktrace.GetChars());
 	}
 
-	if (!batchrun)
+	const char* sessionDir = getenv("UZDOOM_SESSION_LOG_DIR");
+	const bool supervisedByLauncher = (sessionDir && sessionDir[0]);
+	if (!batchrun && !supervisedByLauncher)
 	{
 		size_t totalsize = 0;
 		for (const FString& line : g_AllPrintOutput)
@@ -126,22 +143,50 @@ void Unix_I_FatalError(const char* errortext)
 
 		g_QueueRestart = ErrorWindow::ExecModal(errortext, alltext);
 	}
-	else
+	else if (errortext && errortext[0])
 	{
-		printf("\n%s\n", errortext);
+		printf("\nExecution could not continue.\n%s\n", errortext);
+		fflush(stdout);
 	}
-
-	// Close window or exit fullscreen and release mouse capture
-	SDL_QuitSubSystem(SDL_INIT_VIDEO);
 }
 #endif
 
 
+extern "C" void I_ShowCrashReportWindow(const char* summary, const char* reportPath, size_t reportLen, const char* localInfo, const char* gameLog)
+{
+#if defined(__unix__) && !defined(__APPLE__)
+	const char* disp = getenv("DISPLAY");
+	const char* wayland = getenv("WAYLAND_DISPLAY");
+	const char* qpa = getenv("QT_QPA_PLATFORM");
+	if ((!disp || !disp[0]) && (!wayland || !wayland[0]) && (!qpa || !qpa[0]))
+		return;
+#endif
+	std::string report;
+	if (reportPath && reportPath[0])
+	{
+		std::ifstream in(reportPath, std::ios::binary);
+		if (in)
+		{
+			if (reportLen > 0)
+			{
+				report.resize(reportLen);
+				in.read(&report[0], static_cast<std::streamsize>(reportLen));
+				report.resize(static_cast<size_t>(in.gcount()));
+			}
+			else
+			{
+				report.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+			}
+		}
+	}
+	std::string local = (localInfo && localInfo[0]) ? std::string(localInfo) : std::string();
+	std::string log = (gameLog && gameLog[0]) ? std::string(gameLog) : std::string();
+	ErrorWindow::ExecModal((summary && summary[0]) ? summary : "Fatal crash", log, {}, report, local);
+}
+
 void I_ShowFatalError(const char *message)
 {
-#ifdef __APPLE__
-	Mac_I_FatalError(message);
-#elif defined __unix__
+#if defined(__unix__) || defined(__APPLE__)
 	Unix_I_FatalError(message);
 #else
 	// ???
@@ -243,6 +288,19 @@ void RedrawProgressBar(int CurPos, int MaxPos)
 void I_PrintStr(const char *cp)
 {
 	g_AllPrintOutput.Push(cp);
+	if (cp && cp[0])
+	{
+		const size_t cur = (g_CrashLogLen > 0) ? static_cast<size_t>(g_CrashLogLen) : 0;
+		const size_t cap = sizeof(g_CrashLogBuf) - 1;
+		if (cur < cap)
+		{
+			const size_t len = strlen(cp);
+			const size_t n = std::min(len, cap - cur);
+			memcpy(g_CrashLogBuf + cur, cp, n);
+			g_CrashLogBuf[cur + n] = '\0';
+			g_CrashLogLen = static_cast<sig_atomic_t>(cur + n);
+		}
+	}
 
 	const char * srcp = cp;
 	FString printData = "";
@@ -299,6 +357,7 @@ void I_PrintStr(const char *cp)
 	if (StartWindow) CleanProgressBar();
 	fputs(printData.GetChars(),stdout);
 	if (terminal) fputs("\033[0m",stdout);
+	fflush(stdout);
 	if (StartWindow) RedrawProgressBar(ProgressBarCurPos,ProgressBarMaxPos);
 }
 
@@ -341,17 +400,7 @@ bool I_PickIWad (bool showwin, FStartupSelectionInfo& info)
 		return true;
 	}
 
-#ifdef __APPLE__
-	const int ret = I_PickIWad_Cocoa(&(*info.Wads)[0], (int)info.Wads->Size(), showwin, info.DefaultIWAD);
-	if (ret >= 0)
-	{
-		info.DefaultIWAD = ret;
-		return true;
-	}
-	return false;
-#else
-	return LauncherWindow::ExecModal(info);
-#endif
+	return Starter::ExecModal(info);
 }
 
 void I_PutInClipboard (const char *str)

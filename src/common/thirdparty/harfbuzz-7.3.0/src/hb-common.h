@@ -34,7 +34,11 @@
 #define HB_COMMON_H
 
 #ifndef HB_EXTERN
+#if defined( HB_HIDE_EXPORTS ) && ( ( defined( __GNUC__ ) && __GNUC__ >= 4 ) || defined( __clang__ ) )
+#define HB_EXTERN __attribute__(( visibility( "hidden" ) )) extern
+#else
 #define HB_EXTERN extern
+#endif
 #endif
 
 #ifndef HB_BEGIN_DECLS

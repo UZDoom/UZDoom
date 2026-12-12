@@ -25,19 +25,30 @@
 #include "s_soundinternal.h"
 
 #include <csignal>
+#include <cstdio>
+#include <execinfo.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <mach-o/dyld.h>
+#include <mach/mach.h>
 #include <sys/stat.h>
 #include <sys/sysctl.h>
+#include <sys/ucontext.h>
+#include <sys/utsname.h>
+#include <unistd.h>
 
 #include "c_console.h"
 #include "c_cvars.h"
 #include "cmdlib.h"
 #include "engineerrors.h"
+#include "i_interface.h"
 #include "i_system.h"
+#include "launcher/errorwindow.h"
 #include "m_argv.h"
 #include "printf.h"
 #include "s_music.h"
-#include "st_console.h"
 #include "version.h"
+#include "vm.h"
 #include "zstring.h"
 
 #define ZD_UNUSED(VARIABLE) ((void)(VARIABLE))
@@ -55,12 +66,57 @@ void SignalHandler(int signal);
 
 // ---------------------------------------------------------------------------
 
+static int s_cocoaQtModalDepth = 0;
+static void (*s_cocoaQtQuitCallback)() = nullptr;
+
+void I_CocoaSetQtModalActive(bool active)
+{
+	if (active)
+		++s_cocoaQtModalDepth;
+	else if (s_cocoaQtModalDepth > 0)
+		--s_cocoaQtModalDepth;
+}
+
+void I_CocoaSetQtQuitCallback(void (*cb)())
+{
+	s_cocoaQtQuitCallback = cb;
+}
+
 void Mac_I_FatalError(const char* const message)
 {
+	extern void I_NetDone();
+	extern std::string Mac_GetConsoleLog();
+	I_NetDone();
 	I_SetMainWindowVisible(false);
 	S_StopMusic(true);
 
-	FConsoleWindow::GetInstance().ShowFatalError(message);
+	if (CVMAbortException::stacktrace.IsNotEmpty())
+	{
+		Printf("%s", CVMAbortException::stacktrace.GetChars());
+	}
+
+	const char* sessionDir = getenv("UZDOOM_SESSION_LOG_DIR");
+	if (sessionDir && sessionDir[0])
+	{
+		if (message && message[0])
+		{
+			fprintf(stderr, "\nExecution could not continue.\n%s\n", message);
+			fflush(stderr);
+		}
+		return;
+	}
+
+	if (!batchrun)
+	{
+		I_CocoaSetQtModalActive(true);
+		ErrorWindow::ExecModal(message ? message : "", Mac_GetConsoleLog());
+		I_CocoaSetQtModalActive(false);
+	}
+	else if (message && message[0])
+	{
+		fprintf(stderr, "\nExecution could not continue.\n%s\n", message);
+		fflush(stderr);
+	}
 }
 
 
@@ -236,9 +292,7 @@ int DoMain(int argc, char** argv)
 	}
 	progdir += "/";
 
-	auto ret = GameMain();
-	FConsoleWindow::DeleteInstance();
-	return ret;
+	return GameMain();
 }
 
 } // unnamed namespace
@@ -330,8 +384,6 @@ extern bool AppActive;
 	[[NSRunLoop currentRunLoop] addTimer:timer
 								 forMode:NSDefaultRunLoopMode];
 
-	FConsoleWindow::CreateInstance();
-
 	const size_t argc = s_argv.Size();
 	TArray<char*> argv(argc + 1, true);
 
@@ -383,6 +435,8 @@ extern bool AppActive;
 - (void)processEvents:(NSTimer*)timer
 {
 	ZD_UNUSED(timer);
+	if (s_cocoaQtModalDepth > 0)
+		return;
 
 	NSAutoreleasePool* pool = [[NSAutoreleasePool alloc] init];
 
@@ -409,12 +463,24 @@ extern bool AppActive;
 
 - (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender
 {
+	if (s_cocoaQtModalDepth > 0)
+	{
+		if (s_cocoaQtQuitCallback)
+			s_cocoaQtQuitCallback();
+		return NSTerminateCancel;
+	}
 	[self sendExitEvent:sender];
 	return NSTerminateLater;
 }
 
 - (void)sendExitEvent:(id)sender
 {
+	if (s_cocoaQtModalDepth > 0)
+	{
+		if (s_cocoaQtQuitCallback)
+			s_cocoaQtQuitCallback();
+		return;
+	}
 	throw CExitEvent(0);
 }
 
@@ -538,11 +604,226 @@ void ReleaseApplicationController()
 	}
 }
 
+bool s_crashIsTemp = false;
+char s_crashExePath[PATH_MAX] = {};
+char s_crashTempDir[PATH_MAX - 32] = {};
+char s_crashReportPath[PATH_MAX] = {};
+char s_crashLocalPath[PATH_MAX] = {};
+char s_crashLogPath[PATH_MAX] = {};
+char s_crashSysInfo[256] = {};
+char s_crashLocalBuf[16384] = {};
+char s_crashAltStack[131072];
+
+void CrashWrite(int fd, const char* buf, size_t len)
+{
+	while (len > 0)
+	{
+		const ssize_t n = write(fd, buf, len);
+		if (n <= 0) break;
+		buf += n;
+		len -= static_cast<size_t>(n);
+	}
+}
+
+void CrashWriteStr(int fd, const char* s)
+{
+	size_t n = 0;
+	while (s[n]) ++n;
+	CrashWrite(fd, s, n);
+}
+
+void CrashWriteNum(int fd, uint64_t v, unsigned base, int minWidth = 1)
+{
+	static const char d[] = "0123456789abcdef";
+	char buf[24];
+	int pos = sizeof(buf);
+	do { buf[--pos] = d[v % base]; v /= base; } while (v > 0 || static_cast<int>(sizeof(buf)) - pos < minWidth);
+	CrashWrite(fd, buf + pos, sizeof(buf) - static_cast<size_t>(pos));
+}
+
+void CrashWriteRegs(int fd, const ucontext_t* uc)
+{
+	if (!uc || !uc->uc_mcontext) return;
+	const auto& ss = uc->uc_mcontext->__ss;
+	struct Reg { const char* name; uint64_t val; };
+	auto writeRegs = [&](const Reg* regs, size_t n)
+	{
+		for (size_t i = 0; i < n; ++i)
+		{
+			CrashWriteStr(fd, regs[i].name);
+			CrashWriteNum(fd, regs[i].val, 16, 16);
+			if ((i % 3) == 2 || i + 1 == n) CrashWriteStr(fd, "\n");
+		}
+	};
+	CrashWriteStr(fd, "\n* Registers\n");
+#if defined(__x86_64__)
+	const Reg regs[] = {
+		{ "  RIP=", ss.__rip }, { "  RSP=", ss.__rsp }, { "  RBP=", ss.__rbp },
+		{ "  RAX=", ss.__rax }, { "  RBX=", ss.__rbx }, { "  RCX=", ss.__rcx },
+		{ "  RDX=", ss.__rdx }, { "  RSI=", ss.__rsi }, { "  RDI=", ss.__rdi },
+		{ "   R8=", ss.__r8  }, { "   R9=", ss.__r9  }, { "  R10=", ss.__r10 },
+		{ "  R11=", ss.__r11 }, { "  R12=", ss.__r12 }, { "  R13=", ss.__r13 },
+		{ "  R14=", ss.__r14 }, { "  R15=", ss.__r15 }, { "  RFL=", ss.__rflags },
+	};
+	writeRegs(regs, sizeof(regs) / sizeof(regs[0]));
+#elif defined(__arm64__) || defined(__aarch64__)
+	const Reg regs[] = {
+		{ "   PC=", ss.__pc }, { "   SP=", ss.__sp }, { "   LR=", ss.__lr },
+		{ "   FP=", ss.__fp }, { " CPSR=", ss.__cpsr },
+	};
+	writeRegs(regs, sizeof(regs) / sizeof(regs[0]));
+	for (int i = 0; i < 29; ++i)
+	{
+		char lbl[7] = { ' ', ' ', i < 10 ? ' ' : 'X', i < 10 ? 'X' : static_cast<char>('0' + i / 10), static_cast<char>('0' + i % 10), '=', '\0' };
+		CrashWriteStr(fd, lbl);
+		CrashWriteNum(fd, ss.__x[i], 16, 16);
+		if ((i % 3) == 2 || i == 28) CrashWriteStr(fd, "\n");
+	}
+#endif
+}
+
+void CocoaCrashSignalHandler(int signum, siginfo_t* info, void* ctx)
+{
+	if (s_crashIsTemp && s_crashTempDir[0])
+		mkdir(s_crashTempDir, 0700);
+
+	if (const int fd = s_crashReportPath[0] ? open(s_crashReportPath, O_WRONLY | O_CREAT | O_TRUNC, 0644) : -1; fd >= 0)
+	{
+		const char* name = (signum == SIGSEGV) ? "Segmentation fault" : (signum == SIGBUS) ? "System BUS error"
+			: (signum == SIGILL) ? "Illegal instruction" : (signum == SIGFPE) ? "FPU exception"
+			: (signum == SIGABRT) ? "Abort trap" : "Fatal signal";
+		CrashWriteStr(fd, "*** Fatal Error ***\n");
+		CrashWriteStr(fd, name);
+		CrashWriteStr(fd, " (signal ");
+		CrashWriteNum(fd, static_cast<unsigned>(signum), 10);
+		CrashWriteStr(fd, ")\n");
+		if (info)
+		{
+			CrashWriteStr(fd, "Address: 0x");
+			CrashWriteNum(fd, reinterpret_cast<uintptr_t>(info->si_addr), 16);
+			CrashWriteStr(fd, "\n");
+		}
+		if (s_crashSysInfo[0])
+		{
+			CrashWriteStr(fd, "\nSystem: ");
+			CrashWriteStr(fd, s_crashSysInfo);
+			CrashWriteStr(fd, "\n");
+		}
+		CrashWriteStr(fd, "\n* Backtrace\n");
+		void* frames[64];
+		backtrace_symbols_fd(frames, backtrace(frames, 64), fd);
+		CrashWriteRegs(fd, static_cast<const ucontext_t*>(ctx));
+		close(fd);
+	}
+
+	if (s_crashLocalPath[0] && sysCallbacks.CrashInfo)
+	{
+		s_crashLocalBuf[0] = '\0';
+		sysCallbacks.CrashInfo(s_crashLocalBuf, sizeof(s_crashLocalBuf), "\n");
+		s_crashLocalBuf[sizeof(s_crashLocalBuf) - 1] = '\0';
+		if (s_crashLocalBuf[0])
+		{
+			if (const int lfd = open(s_crashLocalPath, O_WRONLY | O_CREAT | O_TRUNC, 0644); lfd >= 0)
+			{
+				CrashWriteStr(lfd, s_crashLocalBuf);
+				close(lfd);
+			}
+		}
+	}
+
+	if (s_crashIsTemp && s_crashLogPath[0])
+	{
+		extern const char* Mac_GetCrashConsoleLog(size_t* outLen);
+		size_t logLen = 0;
+		const char* logData = Mac_GetCrashConsoleLog(&logLen);
+		if (logData && logLen > 0)
+		{
+			if (const int gfd = open(s_crashLogPath, O_WRONLY | O_CREAT | O_TRUNC, 0644); gfd >= 0)
+			{
+				CrashWrite(gfd, logData, logLen);
+				close(gfd);
+			}
+		}
+	}
+
+	if (s_crashIsTemp && s_crashExePath[0] && fork() == 0)
+	{
+		execl(s_crashExePath, s_crashExePath, "--cocoa-crash-report", s_crashTempDir, nullptr);
+		_exit(1);
+	}
+	_exit(128 + signum);
+}
+
+void RunCocoaCrashReportViewer(const char* reportDir)
+{
+	if (!reportDir || !reportDir[0]) return;
+	NSAutoreleasePool* pool = [[NSAutoreleasePool alloc] init];
+	if (NSString* res = [[NSBundle mainBundle] resourcePath]; res && [[NSFileManager defaultManager] fileExistsAtPath:[res stringByAppendingPathComponent:@"uzdoom.pk3"]])
+		progdir = [res UTF8String];
+	else if (NSString* exe = [[NSBundle mainBundle] executablePath])
+		progdir = [[exe stringByDeletingLastPathComponent] UTF8String];
+	if (!progdir.IsEmpty() && progdir.Back() != '/') progdir += "/";
+
+	ErrorWindow::ExecFromReportDir(QString::fromUtf8(reportDir));
+	[pool release];
+}
+
+void InstallCocoaCrashHandlers(const char* argv0)
+{
+	uint32_t exeSize = sizeof(s_crashExePath);
+	if (_NSGetExecutablePath(s_crashExePath, &exeSize) != 0 && argv0)
+		snprintf(s_crashExePath, sizeof(s_crashExePath), "%s", argv0);
+
+	const char* dir = getenv("UZDOOM_SESSION_LOG_DIR");
+	if (!dir || !dir[0])
+	{
+		s_crashIsTemp = true;
+		const char* tmp = getenv("TMPDIR");
+		char tmpClean[PATH_MAX - 64];
+		snprintf(tmpClean, sizeof(tmpClean), "%s", (tmp && tmp[0]) ? tmp : "/tmp");
+		size_t n = strlen(tmpClean);
+		while (n > 1 && tmpClean[n - 1] == '/') tmpClean[--n] = '\0';
+		snprintf(s_crashTempDir, sizeof(s_crashTempDir), "%s/uzdoom-crash-%d", tmpClean, static_cast<int>(getpid()));
+		dir = s_crashTempDir;
+	}
+	snprintf(s_crashReportPath, sizeof(s_crashReportPath), "%s/report.txt", dir);
+	snprintf(s_crashLocalPath, sizeof(s_crashLocalPath), "%s/local.txt", dir);
+	if (s_crashIsTemp)
+		snprintf(s_crashLogPath, sizeof(s_crashLogPath), "%s/game.log", dir);
+
+	struct utsname u{};
+	if (uname(&u) == 0)
+		snprintf(s_crashSysInfo, sizeof(s_crashSysInfo), "%s %s %s (%s)", u.sysname, u.release, u.machine, u.version);
+
+	stack_t altss{};
+	altss.ss_sp = s_crashAltStack;
+	altss.ss_size = sizeof(s_crashAltStack);
+	sigaltstack(&altss, nullptr);
+
+	struct sigaction sa{};
+	sa.sa_sigaction = CocoaCrashSignalHandler;
+	sa.sa_flags = SA_RESETHAND | SA_NODEFER | SA_SIGINFO | SA_ONSTACK;
+	sigemptyset(&sa.sa_mask);
+	for (int s : { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT })
+		sigaction(s, &sa, nullptr);
+}
+
 } // unnamed namespace
 
 
 int main(int argc, char** argv)
 {
+	if (!isatty(STDOUT_FILENO))
+	{
+		setvbuf(stdout, nullptr, _IOLBF, 0);
+	}
+
+	if (argc == 3 && strcmp(argv[1], "--cocoa-crash-report") == 0)
+	{
+		RunCocoaCrashReportViewer(argv[2]);
+		return EXIT_SUCCESS;
+	}
+	InstallCocoaCrashHandlers(argc > 0 ? argv[0] : nullptr);
 	for (int i = 0; i < argc; ++i)
 	{
 		const char* const argument = argv[i];

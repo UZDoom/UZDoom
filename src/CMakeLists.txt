@@ -53,7 +53,6 @@ if( WIN32 )
 		Xinput
 		advapi32
 		comctl32
-		comdlg32
 		dbghelp
 		dinput8
 		dwmapi
@@ -101,6 +100,8 @@ else()
 	endif()
 
 endif()
+
+find_package( Qt6 REQUIRED COMPONENTS Core Gui Widgets )
 
 if( NOT NO_OPENAL )
 	if ( "vcpkg-openal-soft" IN_LIST VCPKG_MANIFEST_FEATURES )
@@ -226,7 +227,7 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 	if( WIN32 )
 		set( CMAKE_CXX_FLAGS "-Wno-unknown-pragmas -Wno-comment -Wno-format ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_CXX_FLAGS "-D_UNICODE -DUNICODE ${CMAKE_CXX_FLAGS}" )
-		set( CMAKE_CXX_FLAGS "-D_WIN32_WINNT=0x0600 ${CMAKE_CXX_FLAGS}" )
+		set( CMAKE_CXX_FLAGS "-U_WIN32_WINNT -D_WIN32_WINNT=0x0600 ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -municode" )
 	endif()
 
@@ -294,10 +295,21 @@ endif()
 
 add_subdirectory("common/thirdparty/freetype-2.13.3")
 add_subdirectory("common/thirdparty/harfbuzz-7.3.0")
+if( UNIX AND NOT APPLE )
+	set_target_properties( freetype PROPERTIES
+		C_VISIBILITY_PRESET hidden
+		VISIBILITY_INLINES_HIDDEN ON )
+	target_compile_definitions( freetype PUBLIC FT_HIDE_EXPORTS )
+
+	set_target_properties( harfbuzz PROPERTIES
+		C_VISIBILITY_PRESET hidden
+		CXX_VISIBILITY_PRESET hidden
+		VISIBILITY_INLINES_HIDDEN ON )
+	target_compile_definitions( harfbuzz PUBLIC HB_HIDE_EXPORTS )
+endif()
 add_subdirectory("utility/trex")
 list( APPEND PROJECT_LIBRARIES "trex" )
 list( APPEND PROJECT_LIBRARIES "zmusic" )
-list( APPEND PROJECT_LIBRARIES "zwidget" )
 list( APPEND PROJECT_LIBRARIES "${WEBP_TARGET}" )
 
 message("Building for target architecture: ${TARGET_ARCHITECTURE}")
@@ -408,7 +420,6 @@ set( PLAT_SDL_SOURCES
 set( PLAT_UNIX_SOURCES
 	common/platform/posix/unix/i_specialpaths.cpp )
 set( PLAT_OSX_SOURCES
-	common/platform/posix/osx/iwadpicker_cocoa.mm
 	common/platform/posix/osx/i_specialpaths.mm
 	posix/osx/zdoom.icns )
 set( PLAT_COCOA_SOURCES
@@ -417,7 +428,6 @@ set( PLAT_COCOA_SOURCES
 	common/platform/posix/cocoa/i_main.mm
 	common/platform/posix/cocoa/i_system.mm
 	common/platform/posix/cocoa/i_video.mm
-	common/platform/posix/cocoa/st_console.mm
 	common/platform/posix/cocoa/st_start.mm )
 
 if( WIN32 )
@@ -441,7 +451,6 @@ elseif( APPLE )
 	set( SYSTEM_SOURCES ${SYSTEM_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_OSX_SOURCES} )
 
 	set_source_files_properties( posix/osx/zdoom.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources )
-	set_source_files_properties( common/platform/posix/osx/iwadpicker_cocoa.mm PROPERTIES COMPILE_FLAGS -fobjc-exceptions )
 else()
 	option (SYSTEMINSTALL "Set global progdir based on CMake Install Dir" OFF)
 
@@ -580,7 +589,8 @@ file( GLOB HEADER_FILES
 	common/scripting/frontend/*.h
 
 	utility/*.h
-	widgets/*.h
+	launcher/*.h
+	launcher/custom/*.h
 	scripting/*.h
 	scripting/backend/*.h
 	scripting/decorate/*.h
@@ -759,7 +769,7 @@ set (FASTMATH_SOURCES ${FASTMATH_SOURCES})
 
 if (DEFINED USE_UPDATER AND USE_UPDATER)
 	set (UPDATER_SOURCES
-		widgets/updatebuttonbar.cpp
+		launcher/updater.cpp
 	)
 
 	add_compile_definitions("HAS_UPDATER")
@@ -964,19 +974,6 @@ set (PCH_SOURCES
 	rendering/swrenderer/textures/warptexture.cpp
 	rendering/swrenderer/textures/swcanvastexture.cpp
 	events.cpp
-	widgets/aboutpage.cpp
-	widgets/errorwindow.cpp
-	widgets/launcherbanner.cpp
-	widgets/launcherbuttonbar.cpp
-	widgets/launcherwindow.cpp
-	widgets/netstartwindow.cpp
-	widgets/networkpage.cpp
-	widgets/playgamepage.cpp
-	widgets/releasepage.cpp
-	widgets/settingspage.cpp
-	widgets/themedata.cpp
-	widgets/widgetresourcedata.cpp
-	${UPDATER_SOURCES}
 	${CURL_SOURCES}
 
 	common/audio/sound/i_sound.cpp
@@ -1271,6 +1268,23 @@ set( GAME_SOURCES
 	common/filesystem/source/critsec.cpp
 )
 
+set( LAUNCHER_SOURCES
+	launcher/about.cpp
+	launcher/const.cpp
+	launcher/errorwindow.cpp
+	launcher/flageditor.cpp
+	launcher/launcherMainWindow.cpp
+	launcher/loader.cpp
+	launcher/netstartwindow.cpp
+	launcher/profile.cpp
+	launcher/profileSettings.cpp
+	launcher/starter.cpp
+	launcher/custom/banner.cpp
+	launcher/custom/theme.cpp
+	${UPDATER_SOURCES}
+)
+list( APPEND GAME_SOURCES ${LAUNCHER_SOURCES} )
+
 set( GAME_NONPCH_SOURCES ${GAME_SOURCES} )
 list( REMOVE_ITEM GAME_NONPCH_SOURCES ${PCH_SOURCES} )
 
@@ -1323,7 +1337,7 @@ if( UNIX )
 	endif()
 endif()
 
-target_link_libraries( zdoom ${PROJECT_LIBRARIES} lzma ${ZMUSIC_LIBRARIES} absl::base absl::flat_hash_map absl::strings absl::hash )
+target_link_libraries( zdoom ${PROJECT_LIBRARIES} lzma ${ZMUSIC_LIBRARIES} absl::base absl::flat_hash_map absl::strings absl::hash Qt6::Core Qt6::Gui Qt6::Widgets )
 include_directories(
 	BEFORE
 	.
@@ -1386,16 +1400,24 @@ include_directories(
 	rendering
 	launcher
 	../libraries/ZVulkan/include
-	../libraries/ZWidget/include
 	../libraries/range_map/include
 	${SYSTEM_SOURCES_DIR}
 )
 
-set_target_properties( zdoom PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ZDOOM_OUTPUT_DIR} )
-set_target_properties( zdoom PROPERTIES OUTPUT_NAME ${ZDOOM_EXE_NAME} )
+set_target_properties( zdoom PROPERTIES
+	RUNTIME_OUTPUT_DIRECTORY ${ZDOOM_OUTPUT_DIR}
+	OUTPUT_NAME ${ZDOOM_EXE_NAME}
+	AUTOMOC ON
+	AUTORCC ON
+	AUTOUIC ON
+)
 
 if(NOT MINGW AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	set_target_properties(zdoom PROPERTIES LINK_FLAGS "-z nostart-stop-gc")
+endif()
+
+if( UNIX AND NOT APPLE AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "SunOS" )
+	target_link_options( zdoom PRIVATE "-Wl,--exclude-libs,ALL" )
 endif()
 
 if( MSVC )
@@ -1431,7 +1453,27 @@ if( MSVC )
 endif()
 
 if (WIN32)
-	# nothing
+	if( TARGET Qt6::windeployqt AND NOT WINDEPLOYQT_EXECUTABLE )
+		get_target_property( WINDEPLOYQT_EXECUTABLE Qt6::windeployqt LOCATION )
+	endif()
+	if( NOT WINDEPLOYQT_EXECUTABLE )
+		find_program( WINDEPLOYQT_EXECUTABLE NAMES windeployqt windeployqt6 HINTS "${Qt6_DIR}/../../../bin" )
+	endif()
+	if( WINDEPLOYQT_EXECUTABLE )
+		add_custom_command( TARGET zdoom POST_BUILD
+			COMMAND "${WINDEPLOYQT_EXECUTABLE}"
+				$<$<CONFIG:Debug>:--debug>
+				$<$<NOT:$<CONFIG:Debug>>:--release>
+				--no-translations
+				--no-opengl-sw
+				--no-system-d3d-compiler
+				--no-system-dxc-compiler
+				--no-quick-import
+				--skip-plugin-types generic,iconengines,networkinformation,tls
+				"$<TARGET_FILE:zdoom>"
+			COMMENT "Deploying Qt6 runtime dependencies with windeployqt..."
+		)
+	endif()
 elseif (APPLE)
 	IF ("${INSTALL_RPATH}" STREQUAL "")
 		set_target_properties(zdoom PROPERTIES MACOSX_RPATH TRUE)
@@ -1638,7 +1680,8 @@ source_group("Utility\\Smackerdec" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_D
 source_group("Utility\\Smackerdec\\Headers" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/libsmackerdec/include/.+")
 source_group("Utility\\Smackerdec\\Sources" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/libsmackerdec/src/.+")
 source_group("Statusbar" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/g_statusbar/.+")
-source_group("Widgets" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/widgets/.+")
+source_group("Launcher" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/launcher/.+")
+source_group("Launcher\\Custom" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/launcher/custom/.+")
 source_group("Versioning" FILES version.h win32/zdoom.rc)
 source_group("Xlat" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/xlat/.+" FILES ${CMAKE_CURRENT_BINARY_DIR}/xlat_parser.c ${CMAKE_CURRENT_BINARY_DIR}/xlat_parser.h)
 source_group("Source Files" FILES ${CMAKE_CURRENT_BINARY_DIR}/sc_man_scanner.h common/engine/sc_man_scanner.re)
