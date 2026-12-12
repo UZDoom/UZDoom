@@ -41,6 +41,7 @@
 #include <QStringList>
 #include <QTimer>
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
 #include <vector>
 
@@ -86,6 +87,28 @@ namespace
 		if (isAutoLauncherTheme(themeName))
 			return 0;
 		return isDarkLauncherTheme(themeName) ? 1 : 2;
+	}
+
+	QString resolveExecutableDir()
+	{
+		const QString binDir = QDir::cleanPath(QCoreApplication::applicationDirPath());
+#ifdef __APPLE__
+		QDir dir(binDir);
+		if (dir.dirName().compare(QStringLiteral("MacOS"), Qt::CaseInsensitive) == 0 && dir.cdUp()
+			&& dir.dirName().compare(QStringLiteral("Contents"), Qt::CaseInsensitive) == 0 && dir.cdUp()
+			&& dir.dirName().endsWith(QStringLiteral(".app"), Qt::CaseInsensitive) && dir.cdUp())
+		{
+			return QDir::cleanPath(dir.absolutePath());
+		}
+#elif defined(__linux__)
+		if (const char* appImage = std::getenv("APPIMAGE"); appImage && appImage[0])
+		{
+			const QString aiDir = QFileInfo(QString::fromUtf8(appImage)).absolutePath();
+			if (!aiDir.isEmpty())
+				return QDir::cleanPath(aiDir);
+		}
+#endif
+		return binDir;
 	}
 
 	QStringList collectForwardedStartupArgs(const FArgs* args)
@@ -137,7 +160,7 @@ bool Starter::ExecModal(FStartupSelectionInfo& info)
 	LauncherConst::PROFILE_DIR = QDir::cleanPath(profilesRoot).toStdString();
 	LauncherConst::THEMES_DIR = QDir::cleanPath(themesRoot).toStdString();
 	LauncherConst::CONFIG_FILE = QDir(launcherRoot).filePath("config.json").toStdString();
-	LauncherConst::EXEC_DIR = QDir::cleanPath(QCoreApplication::applicationDirPath()).toStdString();
+	LauncherConst::EXEC_DIR = resolveExecutableDir().toStdString();
 
 	g_discoveredEngineIWads.clear();
 	if (info.Wads)
