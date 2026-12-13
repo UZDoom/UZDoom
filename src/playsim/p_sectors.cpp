@@ -102,7 +102,7 @@ DEFINE_ACTION_FUNCTION_NATIVE(_Sector, NextSpecialSector, P_NextSpecialSector)
 
 static bool IsDamaging(sector_t& sec, int moTID)
 {
-	static const int DamageTime = GameTicRate * 5;
+	const int DamageTime = GameTicRate * 5;
 	// If damaging was manually done within the past 5 seconds, consider it unsafe. Good for capturing looping
 	// manual damage map scripts.
 	if (sec.damageamount > 0 || (sec.LastDamage >= 0 && sec.Level->maptime - sec.LastDamage <= DamageTime))

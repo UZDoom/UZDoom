@@ -26,6 +26,7 @@
 
 #include "d_main.h"
 #include "g_level.h"
+#include "doomdef.h"
 #include "g_game.h"
 #include "s_sound.h"
 #include "d_event.h"
@@ -1931,7 +1932,7 @@ void FLevelLocals::Init()
 	P_InitParticles(this);
 	P_ClearParticles(this);
 
-	gravity = sv_gravity * 35/TICRATE;
+	gravity = sv_gravity;
 	aircontrol = sv_aircontrol;
 	AirControlChanged();
 	teamdamage = ::teamdamage;
@@ -1962,7 +1963,6 @@ void FLevelLocals::Init()
 		}
 	}
 
-
 	globalcolormap = R_ColormapNumForName(info->CustomColorMap.GetChars());
 	airsupply = info->airsupply*TICRATE;
 	outsidefog = info->outsidefog;
@@ -1971,7 +1971,7 @@ void FLevelLocals::Init()
 	if (info->gravity != 0.f)
 	{
 		if (info->gravity == DBL_MAX) gravity = 0;
-		else gravity = info->gravity * 35/TICRATE;
+		else gravity = info->gravity;
 	}
 	if (info->aircontrol != 0.f)
 	{

@@ -50,6 +50,7 @@
 #include "gi.h"
 #include "gstrings.h"
 #include "hu_stuff.h"
+#include "i_time.h"
 #include "m_random.h"
 #include "model.h"
 #include "models.h"
@@ -2065,7 +2066,7 @@ void P_ExplodeMissile (AActor *mo, line_t *line, AActor *target, bool onsky, FNa
 
 		if (mo->flags4 & MF4_RANDOMIZE)
 		{
-			mo->tics -= (pr_explodemissile() & 3) * TICRATE / 35;
+			mo->tics -= pr_explodemissile() & 3;
 			if (mo->tics < 1)
 				mo->tics = 1;
 		}
@@ -3168,7 +3169,7 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 				{
 					if (mo->player->jumpTics < 0 || mo->Vel.Z < mo->LandingSpeed)
 					{ // delay any jumping for a short while
-						mo->player->jumpTics = 7;
+						mo->player->jumpTics = GameTicRate / 4 - 1; // 35 -> 7
 					}
 					if (mo->Vel.Z < mo->LandingSpeed && !(mo->flags & MF_NOGRAVITY))
 					{
