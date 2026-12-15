@@ -965,7 +965,7 @@ struct StringStruct native unsafe(internal)
 	deprecated("4.1", "use Left() or Mid() instead") native String CharAt(int pos) const;
 	deprecated("4.1", "use ByteAt() instead") native int CharCodeAt(int pos) const;
 	native int ByteAt(int pos) const;
-	native String Filter();
+	native String Filter() const;
 	native int IndexOf(String substr, int startIndex = 0) const;
 	deprecated("3.5.1", "use RightIndexOf() instead") native int LastIndexOf(String substr, int endIndex = 2147483647) const;
 	native int RightIndexOf(String substr, int endIndex = 2147483647) const;
