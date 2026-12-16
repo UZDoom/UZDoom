@@ -103,7 +103,40 @@
 	</recommends>
 
 	<releases>
-		<!-- Keep 5 full descriptions, and 2 years of releases with just urls -->
+		<!-- Keep 2 minor releases of full descriptions (at least 5 revisions), and at least 2 years of releases with just urls -->
+		<release version="5.0.4" date="2026-12-17">
+			<description>
+				<p>**Security fixes**</p>
+				<ul>
+				<li>Fix potential buffer overflow in DECORATE user variables</li>
+				<li>Fix potential buffer overflow in multiplayer lobby</li>
+				<li>Fix potential buffer overflow in voxel renderer</li>
+				</ul>
+				<p>**Bugfixes**</p>
+				<ul>
+				<li>Fix DORMANT flag being turned into fire damage when set by dehacked</li>
+				<li>Fix MBF21 Dropped item = 0</li>
+				<li>Fix ThingCountSector and ThingCountNameSector ACS functions always returning zero if the tag argument is zero</li>
+				<li>Fix VM Abort with Strife Crusader</li>
+				<li>Fix a codegen assertion</li>
+				<li>Fix binds being cleared by writeini</li>
+				<li>Fix launch ui responsiveness on macOS</li>
+				<li>Fix missing PathList check for IWAD search</li>
+				<li>Fix missing Tyrant pain and active sounds</li>
+				<li>Fix various desktop-related issues with updated SDL</li>
+				<li>Fix various minor textual issues</li>
+				<li>Fix xinput haptics save</li>
+				</ul>
+				<p>**Minor additions**</p>
+				<ul>
+				<li>Add hack to make loading feel as fast as 4.14</li>
+				<li>Add offsets to PHFIRE dynamic lights</li>
+				<li>Release builds are more debuggable</li>
+				<li>Save SSAO settings</li>
+				</ul>
+			</description>
+			<url>https://github.com/UZDoom/UZDoom/releases/tag/5.0.4</url>
+		</release>
 		<release version="5.0.3" date="2026-09-23">
 			<description>
 				<p>**Bugfixes**</p>
@@ -534,19 +567,6 @@
 			<url>https://forum.zdoom.org/viewtopic.php?t=81099</url>
 		</release>
 		<release version="4.14.2" date="2025-05-03">
-			<description>
-				<p>This update delivers various bug fixes, performance optimizations, and significantly expands modding capabilities.</p>
-				<ul>
-					<li>Ortho + OOB fixes and improvements</li>
-					<li>Revert clipper to older code path when not in Ortho/OOB (speed improvement)</li>
-					<li>Fix to some crashes and memory leaks</li>
-					<li>Exposed DDoor to ZScript, Exposed DPlat to ZScript, Exposed more of the Ceiling thinker, Exposed more of the Floor thinker, Exposed DElevator to ZScript.</li>
-					<li>Exported: GetLumpContainer, GetContainerName, GetLumpFullPath for WADS struct, useful for debugging custom-made parsers and identifying where problems may arise.</li>
-					<li>Added autoSwitch parameter to A_ReFire</li>
-					<li>add a few commonly-used gzdoom-specific properties to the dehacked parser</li>
-					<li>many more fixes and improvements</li>
-				</ul>
-			</description>
 			<url>https://forum.zdoom.org/viewtopic.php?t=80447</url>
 		</release>
 		<release version="4.14.1" date="2025-03-02">
