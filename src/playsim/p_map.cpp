@@ -766,7 +766,17 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 		// phares 3/11/98: you start off slowly, then increase as
 		// you get better footing
 
-		double velocity = mo->VelXYToSpeed();
+		double velocity;
+		if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+		{
+			double avx = fabs(mo->Vel.X);
+			double avy = fabs(mo->Vel.Y);
+			velocity = avx > avy ? avx + avy * 0.5 : avy + avx * 0.5;
+		}
+		else
+		{
+			velocity = mo->VelXYToSpeed();
+		}
 
 		if (velocity > MORE_FRICTION_VELOCITY * 4)
 			movefactor *= 8;

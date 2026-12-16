@@ -872,7 +872,16 @@ void MapLoader::SpawnFriction()
 			}
 			else
 			{
-				length = int(l->Delta().Length());
+				if (Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+				{
+					double adx = fabs(l->Delta().X);
+					double ady = fabs(l->Delta().Y);
+					length = int(adx > ady ? adx + ady * 0.5 : ady + adx * 0.5);
+				}
+				else
+				{
+					length = int(l->Delta().Length());
+				}
 			}
 
 			P_SetSectorFriction (Level, l->args[0], length, false);

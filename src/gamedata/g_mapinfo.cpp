@@ -1971,6 +1971,7 @@ MapFlagHandlers[] =
 	{ "compat_boomscrollstrict",		MITYPE_COMPATFLAG, 0, COMPATF2_BOOMSCROLLSTRICT },
 	{ "compat_nocountlost",				MITYPE_COMPATFLAG, 0, COMPATF2_NOCOUNTLOST },
 	{ "compat_gapsqueeze",				MITYPE_COMPATFLAG, 0, COMPATF2_GAPSQUEEZE },
+	{ "compat_boomfriction",			MITYPE_COMPATFLAG, 0, COMPATF2_BOOMFRICTION },
 
 	{ "cd_start_track",					MITYPE_EATNEXT,	0, 0 },
 	{ "cd_end1_track",					MITYPE_EATNEXT,	0, 0 },

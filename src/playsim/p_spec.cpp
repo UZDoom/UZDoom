@@ -757,17 +757,39 @@ void P_SetSectorFriction (FLevelLocals *Level, int tag, int amount, bool alterFl
 	int s;
 	double friction, movefactor;
 
-	// An amount of 100 should result in a friction of
-	// ORIG_FRICTION (0xE800)
-	friction = ((0x1EB8 * amount) / 0x80 + 0xD001) / 65536.;
+	if (Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+	{
+		// Boom / MBF integer sector friction calculation
+		int f_int = (0x1EB8 * amount) / 0x80 + 0xD000;
+		int mf_int;
+		if (f_int > 0xE800) // ice
+			mf_int = ((0x10092 - f_int) * 0x70) / 0x158;
+		else
+			mf_int = ((f_int - 0xDB34) * 0xA) / 0x80;
 
-	// killough 8/28/98: prevent odd situations
-	friction = clamp(friction, 0., 1.);
+		if (Level->i_compatflags & COMPATF_MBFMONSTERMOVE)
+		{
+			// MBF(21) clamps, but Boom leaves extreme values as is
+			f_int = clamp(f_int, 0, 65536);
+			if (mf_int < 32) mf_int = 32;
+		}
+		friction = f_int / 65536.;
+		movefactor = mf_int / 65536.;
+	}
+	else
+	{
+		// An amount of 100 should result in a friction of
+		// ORIG_FRICTION (0xE800)
+		friction = ((0x1EB8 * amount) / 0x80 + 0xD001) / 65536.;
 
-	// The following check might seem odd. At the time of movement,
-	// the move distance is multiplied by 'friction/0x10000', so a
-	// higher friction value actually means 'less friction'.
-	movefactor = FrictionToMoveFactor(friction);
+		// killough 8/28/98: prevent odd situations
+		friction = clamp(friction, 0., 1.);
+
+		// The following check might seem odd. At the time of movement,
+		// the move distance is multiplied by 'friction/0x10000', so a
+		// higher friction value actually means 'less friction'.
+		movefactor = FrictionToMoveFactor(friction);
+	}
 
 	auto itr = Level->GetSectorTagIterator(tag);
 	while ((s = itr.Next()) >= 0)
