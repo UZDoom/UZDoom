@@ -265,7 +265,6 @@ void P_Ticker (void)
 		//if added by MC: Freeze mode.
 		if (!Level->isFrozen())
 		{
-			P_UpdateBoomFriction(Level);
 			P_UpdateSpecials(Level);
 		}
 

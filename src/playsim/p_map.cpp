@@ -680,53 +680,61 @@ double P_GetFriction(const AActor *mo, double *frictionfactor)
 		// floor height that have different frictions, use the lowest
 		// friction value (muddy has precedence over icy).
 
-		for (m = mo->touching_sectorlist; m; m = m->m_tnext)
+		const bool boomFriction = !!(mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION);
+		if (!boomFriction || mo->player)
 		{
-			sec = m->m_sector;
-			DVector3 pos = mo->PosRelative(sec);
-
-			// 3D floors must be checked, too
-			for (unsigned i = 0; i < sec->e->XFloor.ffloors.Size(); i++)
+			for (m = mo->touching_sectorlist; m; m = m->m_tnext)
 			{
-				F3DFloor *rover = sec->e->XFloor.ffloors[i];
-				if (!(rover->flags & FF_EXISTS)) continue;
+				sec = m->m_sector;
+				DVector3 pos = mo->PosRelative(sec);
 
-				if (rover->flags & FF_SOLID)
+				// 3D floors must be checked, too
+				for (unsigned i = 0; i < sec->e->XFloor.ffloors.Size(); i++)
 				{
-					// Must be standing on a solid floor
-					if (!mo->isAtZ(rover->top.plane->ZatPoint(pos))) continue;
-				}
-				else if (rover->flags & FF_SWIMMABLE)
-				{
-					// Or on or inside a swimmable floor (e.g. in shallow water)
-					if (mo->Z() > rover->top.plane->ZatPoint(pos) ||
-						(mo->Top()) < rover->bottom.plane->ZatPoint(pos))
+					F3DFloor *rover = sec->e->XFloor.ffloors[i];
+					if (!(rover->flags & FF_EXISTS)) continue;
+
+					if (rover->flags & FF_SOLID)
+					{
+						// Must be standing on a solid floor
+						if (!mo->isAtZ(rover->top.plane->ZatPoint(pos))) continue;
+					}
+					else if (rover->flags & FF_SWIMMABLE)
+					{
+						// Or on or inside a swimmable floor (e.g. in shallow water)
+						if (mo->Z() > rover->top.plane->ZatPoint(pos) ||
+							(mo->Top()) < rover->bottom.plane->ZatPoint(pos))
+							continue;
+					}
+					else
 						continue;
-				}
-				else
-					continue;
 
-				newfriction = rover->model->GetFriction(rover->top.isceiling, &newmf);
-				if (newfriction < friction || friction == ORIG_FRICTION)
+					newfriction = rover->model->GetFriction(rover->top.isceiling, &newmf);
+					if (newfriction < friction || friction == ORIG_FRICTION)
+					{
+						friction = newfriction;
+						movefactor = newmf;
+					}
+				}
+
+				if (!(sec->Flags & SECF_FRICTION) &&
+					(boomFriction || Terrains[sec->GetTerrain(sector_t::floor)].Friction == 0))
+				{
+					continue;
+				}
+				newfriction = sec->GetFriction(sector_t::floor, &newmf);
+				if (boomFriction && newfriction == ORIG_FRICTION)
+				{
+					continue;
+				}
+				if ((newfriction < friction || friction == ORIG_FRICTION) &&
+					(mo->Z() <= sec->floorplane.ZatPoint(pos) ||
+					(!boomFriction && sec->GetHeightSec() != NULL &&
+					mo->Z() <= sec->heightsec->floorplane.ZatPoint(pos))))
 				{
 					friction = newfriction;
 					movefactor = newmf;
 				}
-			}
-
-			if (!(sec->Flags & SECF_FRICTION) &&
-				Terrains[sec->GetTerrain(sector_t::floor)].Friction == 0)
-			{
-				continue;
-			}
-			newfriction = sec->GetFriction(sector_t::floor, &newmf);
-			if ((newfriction < friction || friction == ORIG_FRICTION) &&
-				(mo->Z() <= sec->floorplane.ZatPoint(pos) ||
-				(sec->GetHeightSec() != NULL &&
-				mo->Z() <= sec->heightsec->floorplane.ZatPoint(pos))))
-			{
-				friction = newfriction;
-				movefactor = newmf;
 			}
 		}
 	}
@@ -757,48 +765,6 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 {
 	double movefactor, friction;
 
-	if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
-	{
-		// P_GetMoveFactor (adapted from Boom)
-		movefactor = ORIG_FRICTION_FACTOR;
-		friction = ORIG_FRICTION;
-
-		if (var_friction && !(mo->flags & (MF_NOGRAVITY | MF_NOCLIP)))
-		{
-			friction = mo->BoomFriction;
-			if (friction == ORIG_FRICTION)
-			{
-				// normal floor
-			}
-			else if (friction > ORIG_FRICTION) // ice
-			{
-				movefactor = mo->BoomMoveFactor;
-				if (!mo->player || !(mo->player->cheats & CF_PREDICTING))
-					const_cast<AActor *>(mo)->BoomMoveFactor = ORIG_FRICTION_FACTOR;
-			}
-			else // sludge
-			{
-				double velocity = P_AproxDistance(mo->Vel.X, mo->Vel.Y);
-				movefactor = mo->BoomMoveFactor;
-
-				if (velocity > MORE_FRICTION_VELOCITY * 4)
-					movefactor *= 8;
-				else if (velocity > MORE_FRICTION_VELOCITY * 2)
-					movefactor *= 4;
-				else if (velocity > MORE_FRICTION_VELOCITY)
-					movefactor *= 2;
-
-				if (!mo->player || !(mo->player->cheats & CF_PREDICTING))
-					const_cast<AActor *>(mo)->BoomMoveFactor = ORIG_FRICTION_FACTOR;
-			}
-		}
-
-		if (frictionp)
-			*frictionp = friction;
-
-		return movefactor;
-	}
-
 	// If the floor is icy or muddy, it's harder to get moving. This is where
 	// the different friction factors are applied to 'trying to move'. In
 	// p_mobj.c, the friction factors are applied as you coast and slow down.
@@ -808,7 +774,7 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 		// phares 3/11/98: you start off slowly, then increase as
 		// you get better footing
 
-		double velocity = (mo->Level->i_compatflags2 & COMPATF2_MBFFRICTION)
+		double velocity = (mo->Level->i_compatflags2 & (COMPATF2_MBFFRICTION | COMPATF2_BOOMFRICTION))
 			? P_AproxDistance(mo->Vel.X, mo->Vel.Y)
 			: mo->VelXYToSpeed();
 
@@ -824,38 +790,6 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 		*frictionp = friction;
 
 	return movefactor;
-}
-
-void P_UpdateBoomFriction(FLevelLocals *Level)
-{
-	if (!(Level->i_compatflags2 & COMPATF2_BOOMFRICTION) || !var_friction)
-		return;
-
-	for (auto &sec : Level->sectors)
-	{
-		if (!(sec.Flags & SECF_FRICTION))
-			continue;
-
-		double newmf;
-		double newfriction = sec.GetFriction(sector_t::floor, &newmf);
-		if (newfriction == ORIG_FRICTION)
-			continue;
-
-		for (msecnode_t *node = sec.touching_thinglist; node != nullptr; node = node->m_snext)
-		{
-			AActor *thing = node->m_thing;
-			if (thing->player &&
-				!(thing->flags & (MF_NOGRAVITY | MF_NOCLIP)) &&
-				thing->Z() <= sec.floorplane.ZatPoint(thing->PosRelative(&sec)))
-			{
-				if (thing->BoomFriction == ORIG_FRICTION || newfriction < thing->BoomFriction)
-				{
-					thing->BoomFriction = newfriction;
-					thing->BoomMoveFactor = newmf;
-				}
-			}
-		}
-	}
 }
 
 //==========================================================================
@@ -3110,7 +3044,7 @@ void FSlide::HitSlideLine(line_t* ld)
 			var_friction &&
 			slidemo->player &&
 			slidemo->Z() <= slidemo->floorz &&
-			slidemo->BoomFriction > ORIG_FRICTION;
+			P_GetFriction(slidemo, NULL) > ORIG_FRICTION;
 	}
 	else
 	{
