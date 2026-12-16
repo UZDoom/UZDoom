@@ -177,6 +177,7 @@ static FCompatOption Options[] =
 	{ "nocountlost",			COMPATF2_NOCOUNTLOST, SLOT_COMPAT2 },
 	{ "gapsqueeze",				COMPATF2_GAPSQUEEZE, SLOT_COMPAT2 },
 	{ "boomfriction",			COMPATF2_BOOMFRICTION, SLOT_COMPAT2 },
+	{ "boomfrictionstrict",		COMPATF2_BOOMFRICTIONSTRICT, SLOT_COMPAT2 },
 
 	{ NULL, 0, 0 }
 };

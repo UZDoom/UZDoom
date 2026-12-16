@@ -406,6 +406,16 @@ void AActor::Serialize(FSerializer &arc)
 		A("minrespawntics", MinRespawnTics)
 		A("respawndice", RespawnDice);
 
+		if (arc.isReading())
+		{
+			BoomFriction = ORIG_FRICTION;
+			BoomMoveFactor = ORIG_FRICTION_FACTOR;
+		}
+		double defBoomFriction = ORIG_FRICTION;
+		double defBoomMoveFactor = ORIG_FRICTION_FACTOR;
+		arc("boomfriction", BoomFriction, defBoomFriction)
+			("boommovefactor", BoomMoveFactor, defBoomMoveFactor);
+
 		SerializeTerrain(arc, "floorterrain", floorterrain, &def->floorterrain);
 		SerializeArgs(arc, "args", args, def->args, special);
 
@@ -2932,7 +2942,24 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 		// Reducing player velocity is no longer needed to reduce
 		// bobbing, so ice works much better now.
 
-		double friction = P_GetFriction (mo, NULL);
+		double friction;
+		if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT)
+		{
+			if (mo->Pos().XY() == start)
+			{
+				friction = ORIG_FRICTION;
+			}
+			else
+			{
+				friction = mo->BoomFriction;
+			}
+			if (!player || !(player->cheats & CF_PREDICTING))
+				mo->BoomFriction = ORIG_FRICTION;
+		}
+		else
+		{
+			friction = P_GetFriction (mo, NULL);
+		}
 
 		mo->Vel.X *= friction;
 		mo->Vel.Y *= friction;
@@ -5487,6 +5514,8 @@ void ConstructActor(AActor *actor, const DVector3 &pos, bool SpawningMapThing)
 	auto Level = actor->Level;
 	actor->SpawnTime = Level->totaltime;
 	actor->SpawnOrder = Level->spawnindex++;
+	actor->BoomFriction = ORIG_FRICTION;
+	actor->BoomMoveFactor = ORIG_FRICTION_FACTOR;
 
 	// Set default dialogue
 	actor->ConversationRoot = Level->GetConversation(actor->GetClass()->TypeName);
