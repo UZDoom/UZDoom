@@ -766,17 +766,9 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 		// phares 3/11/98: you start off slowly, then increase as
 		// you get better footing
 
-		double velocity;
-		if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
-		{
-			double avx = fabs(mo->Vel.X);
-			double avy = fabs(mo->Vel.Y);
-			velocity = avx > avy ? avx + avy * 0.5 : avy + avx * 0.5;
-		}
-		else
-		{
-			velocity = mo->VelXYToSpeed();
-		}
+		double velocity = (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+			? P_AproxDistance(mo->Vel.X, mo->Vel.Y)
+			: mo->VelXYToSpeed();
 
 		if (velocity > MORE_FRICTION_VELOCITY * 4)
 			movefactor *= 8;
@@ -3108,10 +3100,7 @@ void FSlide::HitSlideLine(line_t* ld)
 	{
 		if (slidemo->Level->i_compatflags2 & COMPATF2_GAPSQUEEZE)
 		{
-			// simulates original P_AproxDistance
-			double adx = fabs(tmmove.X);
-			double ady = fabs(tmmove.Y);
-			double approxlen = adx > ady ? adx + ady * 0.5 : ady + adx * 0.5;
+			double approxlen = P_AproxDistance(tmmove.X, tmmove.Y);
 			DAngle d = deltaangle;
 			if (d.Degrees() < 0) d += DAngle::fromDeg(180.);
 			double newlen = approxlen * d.Cos();
