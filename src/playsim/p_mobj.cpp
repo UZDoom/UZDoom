@@ -2943,7 +2943,7 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 		// bobbing, so ice works much better now.
 
 		double friction;
-		if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT)
+		if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
 		{
 			if (mo->Pos().XY() == start)
 			{

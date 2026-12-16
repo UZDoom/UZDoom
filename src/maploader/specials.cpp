@@ -873,7 +873,7 @@ void MapLoader::SpawnFriction()
 			}
 			else
 			{
-				if (Level->i_compatflags2 & (COMPATF2_BOOMFRICTION | COMPATF2_BOOMFRICTIONSTRICT))
+				if (Level->i_compatflags2 & (COMPATF2_MBFFRICTION | COMPATF2_BOOMFRICTION))
 				{
 					length = int(P_AproxDistance(l->Delta().X, l->Delta().Y));
 				}
