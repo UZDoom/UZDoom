@@ -757,6 +757,48 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 {
 	double movefactor, friction;
 
+	if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT)
+	{
+		// P_GetMoveFactor (adapted from Boom)
+		movefactor = ORIG_FRICTION_FACTOR;
+		friction = ORIG_FRICTION;
+
+		if (var_friction && !(mo->flags & (MF_NOGRAVITY | MF_NOCLIP)))
+		{
+			friction = mo->BoomFriction;
+			if (friction == ORIG_FRICTION)
+			{
+				// normal floor
+			}
+			else if (friction > ORIG_FRICTION) // ice
+			{
+				movefactor = mo->BoomMoveFactor;
+				if (!mo->player || !(mo->player->cheats & CF_PREDICTING))
+					const_cast<AActor *>(mo)->BoomMoveFactor = ORIG_FRICTION_FACTOR;
+			}
+			else // sludge
+			{
+				double velocity = P_AproxDistance(mo->Vel.X, mo->Vel.Y);
+				movefactor = mo->BoomMoveFactor;
+
+				if (velocity > MORE_FRICTION_VELOCITY * 4)
+					movefactor *= 8;
+				else if (velocity > MORE_FRICTION_VELOCITY * 2)
+					movefactor *= 4;
+				else if (velocity > MORE_FRICTION_VELOCITY)
+					movefactor *= 2;
+
+				if (!mo->player || !(mo->player->cheats & CF_PREDICTING))
+					const_cast<AActor *>(mo)->BoomMoveFactor = ORIG_FRICTION_FACTOR;
+			}
+		}
+
+		if (frictionp)
+			*frictionp = friction;
+
+		return movefactor;
+	}
+
 	// If the floor is icy or muddy, it's harder to get moving. This is where
 	// the different friction factors are applied to 'trying to move'. In
 	// p_mobj.c, the friction factors are applied as you coast and slow down.
@@ -782,6 +824,38 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 		*frictionp = friction;
 
 	return movefactor;
+}
+
+void P_UpdateBoomFriction(FLevelLocals *Level)
+{
+	if (!(Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT) || !var_friction)
+		return;
+
+	for (auto &sec : Level->sectors)
+	{
+		if (!(sec.Flags & SECF_FRICTION))
+			continue;
+
+		double newmf;
+		double newfriction = sec.GetFriction(sector_t::floor, &newmf);
+		if (newfriction == ORIG_FRICTION)
+			continue;
+
+		for (msecnode_t *node = sec.touching_thinglist; node != nullptr; node = node->m_snext)
+		{
+			AActor *thing = node->m_thing;
+			if (thing->player &&
+				!(thing->flags & (MF_NOGRAVITY | MF_NOCLIP)) &&
+				thing->Z() <= sec.floorplane.ZatPoint(thing->PosRelative(&sec)))
+			{
+				if (thing->BoomFriction == ORIG_FRICTION || newfriction < thing->BoomFriction)
+				{
+					thing->BoomFriction = newfriction;
+					thing->BoomMoveFactor = newmf;
+				}
+			}
+		}
+	}
 }
 
 //==========================================================================
@@ -3029,12 +3103,26 @@ void FSlide::HitSlideLine(line_t* ld)
 	// Check for the special cases of horz or vert walls.
 
 	// killough 10/98: only bounce if hit hard (prevents wobbling)
-	icyfloor =
-		!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
-		tmmove.LengthSquared() > 4*4 &&
-		var_friction &&  // killough 8/28/98: calc friction on demand
-		slidemo->Z() <= slidemo->floorz &&
-		P_GetFriction(slidemo, NULL) > ORIG_FRICTION;
+	if (slidemo->Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT)
+	{
+		icyfloor =
+			!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
+			var_friction &&
+			slidemo->player &&
+			slidemo->Z() <= slidemo->floorz &&
+			slidemo->BoomFriction > ORIG_FRICTION;
+	}
+	else
+	{
+		icyfloor =
+			!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
+			((slidemo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+				? P_AproxDistance(tmmove.X, tmmove.Y) > 4.
+				: tmmove.LengthSquared() > 4*4) &&
+			var_friction &&  // killough 8/28/98: calc friction on demand
+			slidemo->Z() <= slidemo->floorz &&
+			P_GetFriction(slidemo, NULL) > ORIG_FRICTION;
+	}
 
 	if (ld->Delta().X == 0)
 	{ // ST_VERTICAL

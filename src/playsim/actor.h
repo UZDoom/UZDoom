@@ -1294,6 +1294,8 @@ public:
 	double			wallbouncefactor;	// The bounce factor for walls can be different.
 	double			Gravity;		// [GRB] Gravity factor
 	double			Friction;
+	double			BoomFriction;	// Stored Boom friction
+	double			BoomMoveFactor;	// Stored Boom movefactor
 	double			pushfactor;
 	double			ShadowAimFactor;	// [inkoalawetrust] How much the actors' aim is affected when attacking shadow actors.
 	double			ShadowPenaltyFactor;// [inkoalawetrust] How much the shadow actor affects its' shooters' aim.

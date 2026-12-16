@@ -2578,6 +2578,7 @@ OptionMenu "CompatPhysicsMenu" protected
 	Option "$CMPTMNU_BOOMSCROLLSTRICT",				"compat_boomscrollstrict", "YesNo"
 	Option "$CMPTMNU_GAPSQUEEZE",					"compat_gapsqueeze", "YesNo"
 	Option "$CMPTMNU_BOOMFRICTION",					"compat_boomfriction", "YesNo"
+	Option "$CMPTMNU_BOOMFRICTIONSTRICT",			"compat_boomfrictionstrict", "YesNo"
 	Option "$CMPTMNU_BADANGLES",					"compat_badangles", "YesNo"
 	Option "$CMPTMNU_WALLRUN",						"compat_WALLRUN", "YesNo"
 	Option "$CMPTMNU_RAVENSCROLL",					"compat_RAVENSCROLL", "YesNo"
