@@ -46,6 +46,7 @@
 #include "m_random.h"
 
 #include "p_local.h"
+#include "p_maputl.h"
 #include "p_spec.h"
 #include "p_blockmap.h"
 #include "p_lnspec.h"
@@ -874,9 +875,7 @@ void MapLoader::SpawnFriction()
 			{
 				if (Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
 				{
-					double adx = fabs(l->Delta().X);
-					double ady = fabs(l->Delta().Y);
-					length = int(adx > ady ? adx + ady * 0.5 : ady + adx * 0.5);
+					length = int(P_AproxDistance(l->Delta().X, l->Delta().Y));
 				}
 				else
 				{

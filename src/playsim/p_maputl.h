@@ -442,6 +442,7 @@ public:
 typedef bool(*traverser_t) (intercept_t *in);
 
 int P_AproxDistance (int dx, int dy);
+double P_AproxDistance (double dx, double dy);
 double P_InterceptVector(const divline_t *v2, const divline_t *v1);
 
 #define PT_ADDLINES 	1
