@@ -2,15 +2,15 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-08-10 23:42-0400\n"
-"Last-Translator: Marcus Minhorst <marcus.minhorst@gmail.com>\n"
+"PO-Revision-Date: 2026-12-13 02:10+0000\n"
+"Last-Translator: Marcus Minhorst <the-phinet@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Polish <https://hosted.weblate.org/projects/uzdoom/common/pl/>\n"
 "Language: pl\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
-"X-Generator: python 3.14.6 polib 1.2.0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid "PRESSYN"
 msgstr "Wciśnij Y lub N."
@@ -508,9 +508,8 @@ msgstr "Brak osi do skonfigurowania"
 msgid "OPTVAL_NONE"
 msgstr "Żadne"
 
-#, fuzzy
 msgid "OPTVAL_TURNING"
-msgstr "Obracanie się"
+msgstr "Patrzenie w lewo/prawo"
 
 msgid "OPTVAL_LOOKINGUPDOWN"
 msgstr "Patrzenie w górę/w dół"
@@ -770,9 +769,8 @@ msgstr "Zaawansowane Opcje"
 msgid "SNDMNU_MODREPLAYER"
 msgstr "Opcje Modułu Odtwarzacza"
 
-#, fuzzy
 msgid "SNDMNU_MIDIPLAYER"
-msgstr "Opcje Odtwarzacza MIDI"
+msgstr "Opcje urządzenia MIDI"
 
 msgid "ADVSNDMNU_TITLE"
 msgstr "Zaawansowane Opcje Dźwięku"
@@ -1012,7 +1010,6 @@ msgstr "Nuked OPN2 (YM3438)"
 msgid "OPTVAL_NUKEDOPN2YM2612"
 msgstr "Nuked OPN2 (YM2612)"
 
-#, fuzzy
 msgid "OPTVAL_OPN2YM2612LLE"
 msgstr "OPN2-LLE (YM2612) (Bardzo wymagający!)"
 
@@ -1144,7 +1141,6 @@ msgstr "Awers"
 msgid "OPTVAL_REVERSEFIRST"
 msgstr "Rewers"
 
-#, fuzzy
 msgid "GLMNU_POSTPROCESS"
 msgstr "Przetwarzanie końcowe"
 
@@ -1599,6 +1595,7 @@ msgstr "Ekstra grafiki"
 msgid "PICKER_NOAUTOLOAD"
 msgstr "Wyłącz auto-ładowanie"
 
+#, fuzzy
 msgid "PICKER_DONTASK"
 msgstr "Nie pytaj ponownie"
 
@@ -1765,9 +1762,8 @@ msgstr "Pokaż listę zmian"
 msgid "PICKER_TAB_RELEASE"
 msgstr "Lista Zmian"
 
-#, fuzzy
 msgid "NOTES_RELEASED"
-msgstr "Wydane"
+msgstr "%s wersja %s, wydana %s"
 
 msgid "PICKER_SHOWTHIS"
 msgstr "Pokaż tę stronę po aktualizacji"
@@ -1898,3 +1894,33 @@ msgstr "Dyfuzja"
 # Jargon.
 msgid "REVMNU_DENSITY"
 msgstr "Zagęszczenie"
+
+msgid "MSGMNU_MESSAGEFADE"
+msgstr "Czas zanikania wiadomości"
+
+msgid "OPTVAL_DOSBOXOPL2"
+msgstr "DOSBox OPL2"
+
+msgid "OPTVAL_NUKEDOPL3FAST"
+msgstr "Nuked OPL3 Fast"
+
+msgid "OPTVAL_NUKEDOPL2"
+msgstr "Nuked OPL2"
+
+msgid "OPTVAL_NUKEDCQM"
+msgstr "Nuked CQM (klon OPL3 Creative'a)"
+
+msgid "ADLVLMODEL_MS_ADLIB"
+msgstr "Sterownik MS AdLib"
+
+msgid "ADLVLMODEL_IMF_CREATOR"
+msgstr "Twórca IMF"
+
+msgid "ADLVLMODEL_OCONNEL"
+msgstr "Sterownik FM Synth Jamie O'Connel'a"
+
+msgid "MNU_SAVEOLDVERSION"
+msgstr "Stara wersja silnika"
+
+msgid "MNU_SAVEMISSINGWADS"
+msgstr "Brak zawartości"

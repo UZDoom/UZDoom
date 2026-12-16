@@ -2,15 +2,15 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-09-06 20:51+0000\n"
-"Last-Translator: Tim Richter <jank21976@gmail.com>\n"
+"PO-Revision-Date: 2026-10-27 12:51+0000\n"
+"Last-Translator: Tapwave <tapwavezodiac@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/uzdoom/zdoom-engine-strings/fr/>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: Weblate 2026.9.1.dev0\n"
+"X-Generator: Weblate 2026.11.dev0\n"
 
 msgid "PRESSKEY"
 msgstr "Appuyez sur une touche."
@@ -95,10 +95,9 @@ msgstr ""
 "Ne partez pas, il y a encore\n"
 "des démons a buter !"
 
-#, fuzzy
 msgid "QUITMSG2"
 msgstr ""
-"Fichons le camp, ça dégénère\n"
+"Fichons le camp — ça dégénère\n"
 "en bain de sang !"
 
 msgid "QUITMSG3"
@@ -111,10 +110,9 @@ msgstr ""
 "Vous essayez de dire que vous aimez DOS\n"
 "mieux que moi, pas vrai ?"
 
-#, fuzzy
 msgid "QUITMSG5"
 msgstr ""
-"Ne partez pas encore ! Il y a\n"
+"Ne partez pas encore — Il y a\n"
 "un démon dans le coin !"
 
 msgid "QUITMSG6"
@@ -174,11 +172,10 @@ msgstr ""
 "Carnage interruptus…\n"
 "Tout un programme !"
 
-#, fuzzy
 msgid "QUITMSG17"
 msgstr ""
 "Mais vous êtes l'espoir,\n"
-"mon unique chance !!"
+" — mon unique chance !!"
 
 msgid "QUITMSG18"
 msgstr "Personne n'abandonne Blackbird."
@@ -204,11 +201,10 @@ msgstr ""
 "N'abandonnez pas maintenant,\n"
 "les flémoides sont toujours à l'assaut !"
 
-#, fuzzy
 msgid "QUITMSG24"
 msgstr ""
-"Ne partez pas, ou les\n"
-"Flémoïdes vont nous battre !"
+"Ne partez pas — les Flémoïdes\n"
+"vont nous battre !"
 
 msgid "QUITMSG25"
 msgstr ""
@@ -321,9 +317,8 @@ msgstr "Toutes les clés"
 msgid "TXT_CHEATIDDQD"
 msgstr "Tu essaies de tricher, hein ?Maintenant tu crèves !"
 
-#, fuzzy
 msgid "TXT_CHEATIDKFA"
-msgstr "Tricheur—Tu ne mérites pas d'armes"
+msgstr "Tricheur — Tu ne mérites pas d'armes"
 
 msgid "TXT_CHEATARTIFACTS3"
 msgstr "C'est à vous"
@@ -3241,9 +3236,8 @@ msgstr "Ordres des sprites inversé"
 msgid "CMPTMNU_SOUNDBEHAVIOR"
 msgstr "Comportement Sons"
 
-#, fuzzy
 msgid "CMPTMNU_SOUNDSLOTS"
-msgstr "Handicapper le système audio pour BFG silencieux"
+msgstr "Déteriorer le système audio pour BFG silencieux"
 
 msgid "CMPTMNU_SILENTPICKUP"
 msgstr "Autres joueurs n'entendent pas les ramassages"
@@ -5446,7 +5440,7 @@ msgid "TXT_OK"
 msgstr "OK"
 
 msgid "CMPTMNU_TRANSFERSECRET"
-msgstr "Le spécial de changement de sol de BOOM transfère les secrets."
+msgstr "Le spécial de changement de sol de BOOM transfère les secrets"
 
 msgid "STSTR_DQD{ON|OFF}"
 msgstr "Invulnérabilité : {ACTIF|INACTIVE}"
@@ -5508,3 +5502,24 @@ msgstr "Thème"
 
 msgid "OPTVAL_LIGHT"
 msgstr "Clair"
+
+msgid "AUTOMAPMNU_MATCHSTATUSBAR"
+msgstr "Correspondre à la Barre d'État de l'ATH"
+
+msgid "AUTOMAPMNU_SHOWSEENITEMS"
+msgstr "Montrer objets"
+
+msgid "AUTOMAPMNU_SHOWSEENMONSTERS"
+msgstr "Montrer monstres"
+
+msgid "AUTOMAPMNU_SHOWSEENCORPSES"
+msgstr "Montrer cadavres"
+
+msgid "AUTOMAPMNU_SHOWSEENFRIENDLIES"
+msgstr "Montrer personnages alliés"
+
+msgid "AUTOMAPMNU_SHOWSEENDECORATIONS"
+msgstr "Montrer décorations"
+
+msgid "OPTVAL_MONSTERS"
+msgstr "Monstres"

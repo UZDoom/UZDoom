@@ -2,8 +2,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-09-11 15:51+0000\n"
-"Last-Translator: Tim Richter <jank21976@gmail.com>\n"
+"PO-Revision-Date: 2026-09-27 14:51+0000\n"
+"Last-Translator: Tim Richter <raymond_fry@users.noreply.hosted.weblate.org>\n"
 "Language-Team: English <https://hosted.weblate.org/projects/uzdoom/zdoom-engine-strings/en/>\n"
 "Language: en\n"
 "MIME-Version: 1.0\n"
@@ -6593,6 +6593,24 @@ msgstr "Haptic Feedback Options"
 msgid "CMPTMNU_AUTO"
 msgstr "Auto-detect compatibility settings"
 
+msgid "CMPTMNU_IGNOREWAD"
+msgstr "Ignore WAD compatibility settings"
+
+msgid "CMPTMNU_MAP_YES"
+msgstr "(WAD: Yes)"
+
+msgid "CMPTMNU_MAP_NO"
+msgstr "(WAD: No)"
+
+msgid "CMPTMNU_AUTO_YES"
+msgstr "(Auto: Yes)"
+
+msgid "CMPTMNU_MAP_YES_IGN"
+msgstr "(WAD: Yes, ignored)"
+
+msgid "CMPTMNU_MAP_NO_IGN"
+msgstr "(WAD: No, ignored)"
+
 #, fuzzy
 msgid "DSPLYMNU_POWERUPFADE"
 msgstr "Powerup tint intensity"
@@ -6604,6 +6622,9 @@ msgstr "Player Class"
 #, fuzzy
 msgid "OPTVAL_SBSLETTERBOX"
 msgstr "Side-by-side Letterboxed"
+
+msgid "CMPTMNU_NOCOUNTLOST"
+msgstr "Don't count Lost Souls towards monster count"
 
 #, fuzzy
 msgid "OPTVAL_DIRECTMIX"
@@ -6837,7 +6858,28 @@ msgid "TXT_OK"
 msgstr "OK"
 
 msgid "CMPTMNU_TRANSFERSECRET"
-msgstr "BOOM's floor changing special transfers secret."
+msgstr "BOOM's floor changing special transfers secret"
+
+msgid "CMPTMNU_HITSCANSWITCHES"
+msgstr "Only hitscans trigger shootable switches"
+
+msgid "CMPTMNU_MONSTERPROJLINES"
+msgstr "Doom II's monster projectiles trigger lines"
+
+msgid "CMPTMNU_INFINITEMELEE"
+msgstr "Infinite vertical melee range"
+
+msgid "CMPTMNU_BOOMUSEBLOCKING"
+msgstr "Special lines block <use> without PassUse"
+
+msgid "CMPTMNU_BOOMSCROLLSTRICT"
+msgstr "Use strict Boom scroller physics"
+
+msgid "CMPTMNU_NOSOULCEILBOUNCE"
+msgstr "Lost Souls don't bounce off ceilings"
+
+msgid "CMPTMNU_GAPSQUEEZE"
+msgstr "Use original Doom's angled-wall sliding"
 
 msgid "PICKER_THEME"
 msgstr "Theme"

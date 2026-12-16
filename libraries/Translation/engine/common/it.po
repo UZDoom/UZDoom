@@ -2,15 +2,15 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-08-29 03:51+0000\n"
-"Last-Translator: Gianpiero <gianpierodev@gmail.com>\n"
+"PO-Revision-Date: 2026-12-13 02:10+0000\n"
+"Last-Translator: Marcus Minhorst <the-phinet@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Italian <https://hosted.weblate.org/projects/uzdoom/common/it/>\n"
 "Language: it\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.9.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid "PRESSYN"
 msgstr "Premi Y oppure N."
@@ -789,7 +789,7 @@ msgid "ADVSNDMNU_OPLNUMCHIPS"
 msgstr "Numero di chip OPL emulati"
 
 msgid "ADVSNDMNU_OPLGAIN"
-msgstr ""
+msgstr "Guadagno (gain)"
 
 msgid "ADVSNDMNU_OPLFULLPAN"
 msgstr "Stereo panning MIDI completo"
@@ -813,7 +813,7 @@ msgid "ADVSNDMNU_GLOBAL_FREEVERB"
 msgstr "Freeverb globale"
 
 msgid "ADVSNDMNU_FLUIDGAIN"
-msgstr ""
+msgstr "Guadagno (gain)"
 
 msgid "ADVSNDMNU_REVERB"
 msgstr "Riverbero"
@@ -843,7 +843,7 @@ msgid "ADVSNDMNU_ADVRESAMPLING"
 msgstr "Resampling avanzato"
 
 msgid "ADVSNDMNU_OPLBANK"
-msgstr ""
+msgstr "Banco OPL"
 
 msgid "ADVSNDMNU_RUNPCMRATE"
 msgstr "Esegui l'emulatore con rate PCM"
@@ -852,7 +852,7 @@ msgid "ADVSNDMNU_ADLNUMCHIPS"
 msgstr "Numero di chip OPL emulati"
 
 msgid "ADVSNDMNU_ADLGAIN"
-msgstr ""
+msgstr "Guadagno (gain)"
 
 msgid "ADVSNDMNU_VLMODEL"
 msgstr "Modello di volume"
@@ -861,13 +861,13 @@ msgid "ADVSNDMNU_CHANALLOC"
 msgstr "Metodo di allocazione del canale"
 
 msgid "ADVSNDMNU_AUTOARPEGGIO"
-msgstr ""
+msgstr "Arpeggio automatico"
 
 msgid "ADVSNDMNU_OPNCORES"
 msgstr ""
 
 msgid "ADVSNDMNU_GUSEMULATION"
-msgstr ""
+msgstr "Emulazione GUS"
 
 msgid "ADVSNDMNU_DMXGUS"
 msgstr "Leggi i lump DMXGUS"
@@ -879,7 +879,7 @@ msgid "ADVSNDMNU_OPNNUMCHIPS"
 msgstr "Numero di chip OPN emulati"
 
 msgid "ADVSNDMNU_OPNGAIN"
-msgstr ""
+msgstr "Guadagno (gain)"
 
 msgid "ADVSNDMNU_ADLCUSTOMBANK"
 msgstr "Usa WOPL bank personalizzato"
@@ -897,7 +897,7 @@ msgid "ADVSNDMNU_OPNBANKFILE"
 msgstr "File WOPN Bank"
 
 msgid "OPTVAL_ALIASING"
-msgstr ""
+msgstr "Aliasing"
 
 # This setting is duplicated threefold in order to allow for different
 # grammatical gender endings
@@ -1594,6 +1594,7 @@ msgstr "Grafica extra"
 msgid "PICKER_NOAUTOLOAD"
 msgstr "Disabilita il caricamento automatico"
 
+#, fuzzy
 msgid "PICKER_DONTASK"
 msgstr "Non chiedermelo più"
 
@@ -1885,3 +1886,15 @@ msgstr "Durata scomparsa animazione"
 
 msgid "OPTVAL_NUKEDOPL3FAST"
 msgstr "Nuked OPL3 Veloce"
+
+msgid "MNU_SAVEOLDVERSION"
+msgstr "Vecchia versione del motore"
+
+msgid "MNU_SAVEMISSINGWADS"
+msgstr "Contenuto mancante"
+
+msgid "OPTVAL_DOSBOXOPL2"
+msgstr "DOSBox OPL2"
+
+msgid "OPTVAL_NUKEDOPL2"
+msgstr "Nuked OPL2"
