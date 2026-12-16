@@ -2,15 +2,15 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-08-10 23:42-0400\n"
-"Last-Translator: Marcus Minhorst <marcus.minhorst@gmail.com>\n"
+"PO-Revision-Date: 2026-12-13 02:10+0000\n"
+"Last-Translator: Marcus Minhorst <the-phinet@users.noreply.hosted.weblate.org>\n"
 "Language-Team: French <https://hosted.weblate.org/projects/uzdoom/common/fr/>\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
-"X-Generator: python 3.14.6 polib 1.2.0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid "PRESSYN"
 msgstr "Appuyez sur Y ou N."
@@ -915,13 +915,13 @@ msgid "OPTVAL_NEAREST"
 msgstr "Plus Proche Voisin"
 
 msgid "OPTVAL_PCF_LOW"
-msgstr "PCF (Low)"
+msgstr "PCF (Faible)"
 
 msgid "OPTVAL_PCF_MEDIUM"
-msgstr "PCF (Medium)"
+msgstr "PCF (Moyen)"
 
 msgid "OPTVAL_PCF_HIGH"
-msgstr "PCF (High)"
+msgstr "PCF (Fort)"
 
 msgid "OPTVAL_CUBIC"
 msgstr "Cubique"
@@ -1593,6 +1593,7 @@ msgstr "Graphiques Supplémentaires"
 msgid "PICKER_NOAUTOLOAD"
 msgstr "Désactiver le chargement automatique"
 
+#, fuzzy
 msgid "PICKER_DONTASK"
 msgstr "Ne me redemandez plus"
 
@@ -1893,3 +1894,30 @@ msgstr "Diffusion"
 # Jargon.
 msgid "REVMNU_DENSITY"
 msgstr "Densité"
+
+msgid "MNU_SAVEOLDVERSION"
+msgstr "Ancienne version moteur"
+
+msgid "MNU_SAVEMISSINGWADS"
+msgstr "Contenu manquant"
+
+msgid "OPTVAL_DOSBOXOPL2"
+msgstr "DOSBox OPL2"
+
+msgid "OPTVAL_NUKEDOPL3FAST"
+msgstr "Nuked OPL3 Rapide"
+
+msgid "OPTVAL_NUKEDOPL2"
+msgstr "Nuked OPL2"
+
+msgid "OPTVAL_NUKEDCQM"
+msgstr "Nuked CQM (Clone OPL3 de Creative)"
+
+msgid "ADLVLMODEL_MS_ADLIB"
+msgstr "Driver MS AdLib"
+
+msgid "ADLVLMODEL_IMF_CREATOR"
+msgstr "IMF Creator"
+
+msgid "ADLVLMODEL_OCONNEL"
+msgstr "Driver Synth FM de Jamie O'Connel"

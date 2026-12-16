@@ -2,18 +2,18 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-09-06 20:52+0000\n"
-"Last-Translator: Tim Richter <jank21976@gmail.com>\n"
+"PO-Revision-Date: 2026-12-10 23:51+0000\n"
+"Last-Translator: Mert kavak <w1nk0@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/uzdoom/zdoom-engine-strings/tr/>\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.9.1.dev0\n"
+"X-Generator: Weblate 2026.12.2.dev0\n"
 
 msgid "PRESSKEY"
-msgstr "Bir tuşa bas."
+msgstr "Bir tuşa basın."
 
 msgid "SECRETMESSAGE"
 msgstr "Bir sır açığa çıkıyor!"
@@ -30,28 +30,28 @@ msgstr ""
 # “Press any key.”
 msgid "LOADNET"
 msgstr ""
-"Bir ağ oyunundayken yükleme yapamazsınız!\n"
+"Ağ oyunundayken kayıt yükleyemezsiniz!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "QLOADNET"
 msgstr ""
-"Bir ağ oyunu sırasında hızlı yükleme yapamazsınız!\n"
+"Ağ oyunu sırasında hızlı yükleme yapamazsınız!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "QSAVESPOT"
 msgstr ""
-"Henüz bir hızlı kaydetme yuvası seçmediniz!\n"
+"Henüz bir hızlı kayıt yuvası seçmediniz!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "NEWGAME"
 msgstr ""
-"Bir ağ oyunundayken yeni\n"
+"Ağ oyunundayken yeni\n"
 "bir oyun başlatamazsınız.\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "NIGHTMARE"
 msgstr ""
@@ -62,17 +62,17 @@ msgstr ""
 
 msgid "SWSTRING"
 msgstr ""
-"Bu Doom'un shareware versiyonu.\n"
+"Bu, Doom'un shareware sürümüdür.\n"
 "\n"
-"Tüm üçlemeyi sipariş etmeniz gerekiyor.\n"
+"Üçlemenin tamamını sipariş etmeniz gerekir.\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "NETEND"
 msgstr ""
-"Net oyununu bitiremezsin!\n"
+"Ağ oyununu bitiremezsiniz!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "ENDGAME"
 msgstr ""
@@ -92,13 +92,12 @@ msgstr "(Çıkmak için Y'ye basın)"
 
 msgid "QUITMSG1"
 msgstr ""
-"Lütfen gitmeyin, kadeh\n"
-"kaldıracak daha çok iblis var!"
+"Lütfen gitme, kızartılacak\n"
+"daha çok iblis var!"
 
-#, fuzzy
 msgid "QUITMSG2"
 msgstr ""
-"Hadi gidelim, ortalık\n"
+"Hadi kaçalım, ortalık\n"
 "kan gölüne dönüyor!"
 
 msgid "QUITMSG3"
@@ -111,16 +110,15 @@ msgstr ""
 "DOS'u benden daha çok sevdiğini\n"
 "söylemeye çalışıyorsun, değil mi?"
 
-#, fuzzy
 msgid "QUITMSG5"
 msgstr ""
-"Hemen gitme,\n"
-"şu köşede bir iblis var!"
+"Hemen gitme, şu köşede\n"
+"bir iblis var!"
 
 msgid "QUITMSG6"
 msgstr ""
 "Biliyor musun, bir dahaki sefere buraya\n"
-"geldiğinde seni tost yapacağım."
+"geldiğinde seni kızartacağım."
 
 msgid "QUITMSG7"
 msgstr "Devam et ve git. Çok da umurumdaydı."
@@ -154,11 +152,10 @@ msgstr ""
 "Bak, dostum. Şimdi gidersen\n"
 "ceset sayını kaybedersin!"
 
-#, fuzzy
 msgid "QUITMSG13"
 msgstr ""
-"Sadece git. Geri döndüğünde\n"
-"bir sopayla bekliyor olacağım."
+"Git o zaman. Geri döndüğünde\n"
+"seni bir sopayla bekliyor olacağım."
 
 msgid "QUITMSG14"
 msgstr ""
@@ -175,20 +172,19 @@ msgstr ""
 "Katliam kesintisi…\n"
 "Ne alay ama!"
 
-#, fuzzy
 msgid "QUITMSG17"
 msgstr ""
-"Ama sen umudumsun,\n"
-"tek şansımsın!"
+"Ama umut sensin,\n"
+"tek şansım sensin!!"
 
 msgid "QUITMSG18"
-msgstr "Kimse Karatavuk'ü bırakıp gidemez."
+msgstr "Kimse Karatavuk'u bırakıp gidemez."
 
 msgid "QUITMSG19"
 msgstr "Senin farklı olduğunu sanıyordum…"
 
 msgid "QUITMSG20"
-msgstr "İyi! Sadece öldür ve kaç!"
+msgstr "Peki! Öldür ve kaç o zaman!"
 
 msgid "QUITMSG21"
 msgstr ""
@@ -197,39 +193,38 @@ msgstr ""
 
 msgid "QUITMSG22"
 msgstr ""
-"Ne oldu?\n"
-"Annem yemek vakti mi dedi?"
+"Ne oldu, ne oldu?\n"
+"Annen yemek vakti mi dedi?"
 
 msgid "QUITMSG23"
 msgstr ""
 "Şimdi pes etme, hala\n"
 "serbest flemoidler var!"
 
-#, fuzzy
 msgid "QUITMSG24"
 msgstr ""
-"Sakın pes etme, flemoidler\n"
+"Pes etme, yoksa flemoidler\n"
 "üstünlüğü ele geçirecek!"
 
 msgid "QUITMSG25"
 msgstr ""
-"Şimdi gitmeyin.\n"
-"Yardımınıza ihtiyacımız var!"
+"Şimdi gitme.\n"
+"Yardımına ihtiyacımız var!"
 
 msgid "QUITMSG26"
 msgstr ""
-"Umarım Chex® parti\n"
-"karışımı için ara vermişsinizdir."
+"Umarım Chex® atıştırmalığı\n"
+"için ara vermişsindir."
 
 msgid "QUITMSG27"
 msgstr ""
-"Şimdi bırakmayın!\n"
-"Yardımınıza ihtiyacımız var!"
+"Şimdi bırakma!\n"
+"Yardımına ihtiyacımız var!"
 
 msgid "QUITMSG28"
 msgstr ""
 "Galaksilerarası Tahıl Federasyonu'nu\n"
-"terk etmeyin!"
+"terk etme!"
 
 msgid "QUITMSG29"
 msgstr ""
@@ -237,31 +232,31 @@ msgstr ""
 "bu kadar çabuk pes etmez!"
 
 msgid "TXT_DEFAULTPICKUPMSG"
-msgstr "Bir pikabın var"
+msgstr "Bir eşya aldın"
 
 msgid "PD_ANY"
 msgstr "Herhangi bir anahtar bu kapıyı açar"
 
 msgid "PD_ANYOBJ"
-msgstr "Herhangi bir tuş bu nesneyi etkinleştirir"
+msgstr "Herhangi bir anahtar bu nesneyi etkinleştirir"
 
 msgid "PD_ALL3"
-msgstr "Bu kapıyı açmak için üç anahtara da ihtiyacınız var"
+msgstr "Bu kapıyı açmak için üç anahtara da ihtiyacın var"
 
 msgid "PD_ALL3O"
-msgstr "Bu nesneyi etkinleştirmek için üç tuşa da ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için üç anahtara da ihtiyacın var"
 
 msgid "PD_ALL6"
-msgstr "Bu kapıyı açmak için altı anahtara da ihtiyacınız var"
+msgstr "Bu kapıyı açmak için altı anahtara da ihtiyacın var"
 
 msgid "PD_ALL6O"
-msgstr "Bu nesneyi etkinleştirmek için altı tuşa da ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için altı anahtara da ihtiyacın var"
 
 msgid "PD_ALLKEYS"
 msgstr "Tüm anahtarlara ihtiyacın var"
 
 msgid "HUSTR_MSGU"
-msgstr "[Mesaj gönderilmemiş]"
+msgstr "[Mesaj gönderilmedi]"
 
 msgid "HUSTR_TALKTOSELF1"
 msgstr "Kendi kendine mırıldanıyorsun"
@@ -300,7 +295,7 @@ msgstr "Cephane (anahtar yok) Eklendi"
 # “Allmap”: Computer area map
 # “Lite-amp”: Light-amplification visor
 msgid "STSTR_BEHOLD"
-msgstr "ölmszV, güçS, görnmzİ, Radyas, haritA yada gece-görüşL"
+msgstr "V:ölmz, S:güç, I:görnmz, R:rad, A:harita, L:ışık"
 
 msgid "STSTR_BEHOLDX"
 msgstr "Güç Açma Değiştirildi"
@@ -311,7 +306,7 @@ msgid "STSTR_CHOPPERS"
 msgstr "… berbat değil - GM"
 
 msgid "STSTR_CLEV"
-msgstr "Seviye Değiştiriliyor…"
+msgstr "Bölüm Değiştiriliyor…"
 
 msgid "TXT_CHEATHEALTH"
 msgstr "Tam sağlık"
@@ -322,7 +317,6 @@ msgstr "Tüm anahtarlar"
 msgid "TXT_CHEATIDDQD"
 msgstr "Hile yapmaya çalışıyorsun, ha? Şimdi öleceksin!"
 
-#, fuzzy
 msgid "TXT_CHEATIDKFA"
 msgstr "Hileci, silahları hak etmiyorsun"
 
@@ -360,13 +354,13 @@ msgid "TXT_BADDIE_KILLED"
 msgstr "1 kötü öldürüldü"
 
 msgid "TXT_BADDIES_KILLED"
-msgstr "%d kötüler öldürüldü"
+msgstr "%d kötü öldürüldü"
 
 msgid "TXT_MONSTER_KILLED"
 msgstr "1 canavar öldürüldü"
 
 msgid "TXT_MONSTERS_KILLED"
-msgstr "öldürülen %d canavar"
+msgstr "%d canavar öldürüldü"
 
 msgid "TXT_NO_RESURRECT"
 msgstr "Diriltilemiyor. Oyuncu artık bedenine bağlı değil."
@@ -387,16 +381,16 @@ msgid "AMSTR_MARKSCLEARED"
 msgstr "Tüm İşaretler Temizlendi"
 
 msgid "TXT_FRAGLIMIT"
-msgstr "Frag limiti vuruldu."
+msgstr "Frag sınırına ulaşıldı."
 
 msgid "TXT_TIMELIMIT"
-msgstr "Zaman limiti vuruldu."
+msgstr "Süre sınırına ulaşıldı."
 
 msgid "SPREEKILLSELF"
 msgstr "%o kendini öldürene kadar iyi görünüyordu!"
 
 msgid "SPREEOVER"
-msgstr "%o onu öldürene kadar %k iyi görünüyordu"
+msgstr "%k, %o adlı oyuncunun öldürme serisine son verdi"
 
 msgid "SPREE5"
 msgstr "%k bir ölüm çılgınlığında!"
@@ -450,16 +444,16 @@ msgid "SCORE_OTHER"
 msgstr "Diğer"
 
 msgid "SCORE_MISSED"
-msgstr "Cevapsız"
+msgstr "Kaçırılan"
 
 msgid "SCORE_TOTAL"
 msgstr "Toplam"
 
 msgid "SCORE_LVLTIME"
-msgstr "Seviye Zaman"
+msgstr "Bölüm Süresi"
 
 msgid "TXT_IMKILLS"
-msgstr "Öldürür"
+msgstr "Öldürme"
 
 msgid "TXT_IMITEMS"
 msgstr "Eşyalar"
@@ -471,7 +465,7 @@ msgid "TXT_IMTIME"
 msgstr "Zaman"
 
 msgid "TXT_IMPAR"
-msgstr "Standart"
+msgstr "Hedef"
 
 msgid "WI_FINISHED"
 msgstr "Bitti"
@@ -535,12 +529,11 @@ msgid "OB_MPTELEFRAG"
 msgstr "%o, %k tarafından telefrag edildi."
 
 msgid "OB_MONTELEFRAG"
-msgstr "%o telefragged edildi."
+msgstr "%o telefrag edildi."
 
 msgid "OB_DEFAULT"
 msgstr "%o öldü."
 
-#, fuzzy
 msgid "OB_MPDEFAULT"
 msgstr "%o, %k tarafından öldürüldü."
 
@@ -552,52 +545,52 @@ msgid "OB_FRIENDLY2"
 msgstr "%k net göremiyor."
 
 msgid "OB_FRIENDLY3"
-msgstr "%k diğer takım için bir parça aldı."
+msgstr "%k diğer takıma bir frag kazandırdı."
 
 msgid "OB_FRIENDLY4"
 msgstr "%k başka bir arkadaşını kaybetti."
 
 msgid "GOTARMOR"
-msgstr "Zırhı aldım."
+msgstr "Zırhı aldın."
 
 msgid "GOTMEGA"
-msgstr "MegaZırhı aldı!"
+msgstr "MegaZırhı aldın!"
 
 msgid "GOTHTHBONUS"
-msgstr "Bir sağlık bonusu aldı."
+msgstr "Bir sağlık bonusu aldın."
 
 msgid "GOTARMBONUS"
-msgstr "Bir zırh bonusu aldı."
+msgstr "Bir zırh bonusu aldın."
 
 msgid "GOTSTIM"
-msgstr "Bir uyarıcı aldı."
+msgstr "Bir uyarıcı aldın."
 
 msgid "GOTMEDINEED"
-msgstr "GERÇEKTEN ihtiyacın olan bir medikit aldı!"
+msgstr "GERÇEKTEN ihtiyacın olan bir medikit aldın!"
 
 msgid "GOTMEDIKIT"
-msgstr "Bir medikit aldı."
+msgstr "Bir medikit aldın."
 
 msgid "GOTSUPER"
 msgstr "Süper şarj!"
 
 msgid "GOTBLUECARD"
-msgstr "Mavi bir anahtar kartı aldı."
+msgstr "Mavi bir anahtar kartı aldın."
 
 msgid "GOTYELWCARD"
-msgstr "Sarı bir anahtar kartı aldı."
+msgstr "Sarı bir anahtar kartı aldın."
 
 msgid "GOTREDCARD"
-msgstr "Kırmızı bir anahtar kartı aldı."
+msgstr "Kırmızı bir anahtar kartı aldın."
 
 msgid "GOTBLUESKUL"
-msgstr "Mavi bir kafatası anahtarı aldı."
+msgstr "Mavi bir kafatası anahtarı aldın."
 
 msgid "GOTYELWSKUL"
-msgstr "Sarı bir kafatası anahtarı aldı."
+msgstr "Sarı bir kafatası anahtarı aldın."
 
 msgid "GOTREDSKUL"
-msgstr "Kırmızı kafatası anahtarı aldı."
+msgstr "Kırmızı bir kafatası anahtarı aldın."
 
 msgid "GOTINVUL"
 msgstr "Dokunulmazlık!"
@@ -615,43 +608,43 @@ msgid "GOTMAP"
 msgstr "Bilgisayar Alanı Haritası"
 
 msgid "GOTVISOR"
-msgstr "Işık Amplifikasyon Vizörü"
+msgstr "Işık Yükseltici Vizör"
 
 msgid "GOTMSPHERE"
-msgstr "MegaSfer!"
+msgstr "Mega Küre!"
 
 msgid "GOTCLIP"
-msgstr "Bir şarjör aldım."
+msgstr "Bir şarjör aldın."
 
 msgid "GOTCLIPBOX"
-msgstr "Bir kutu mermi aldı."
+msgstr "Bir kutu mermi aldın."
 
 msgid "GOTROCKET"
-msgstr "Bir roket aldı."
+msgstr "Bir roket aldın."
 
 msgid "GOTROCKBOX"
-msgstr "Bir kutu roket aldı."
+msgstr "Bir kutu roket aldın."
 
 msgid "GOTCELL"
-msgstr "Bir enerji hücresi aldı."
+msgstr "Bir enerji hücresi aldın."
 
 msgid "GOTCELLBOX"
-msgstr "Bir enerji hücresi paketi aldı."
+msgstr "Bir enerji hücresi paketi aldın."
 
 msgid "GOTSHELLS"
-msgstr "4 av tüfeği mermisi aldı."
+msgstr "4 av tüfeği fişeği aldın."
 
 msgid "GOTSHELLBOX"
-msgstr "Bir kutu av tüfeği mermisi aldı."
+msgstr "Bir kutu av tüfeği fişeği aldın."
 
 msgid "GOTBACKPACK"
-msgstr "Cephane dolu bir sırt çantası aldı!"
+msgstr "Cephane dolu bir sırt çantası aldın!"
 
 msgid "GOTBFG9000"
-msgstr "BFG9000'i aldın! Oh, evet."
+msgstr "BFG 9000'i aldın! Oh, evet."
 
 msgid "GOTCHAINGUN"
-msgstr "Silahı aldın!"
+msgstr "Mitralyözü aldın!"
 
 msgid "GOTCHAINSAW"
 msgstr "Elektrikli testere! Biraz et bul!"
@@ -660,10 +653,10 @@ msgid "GOTLAUNCHER"
 msgstr "Roketatarı aldın!"
 
 msgid "GOTPLASMA"
-msgstr "Plazma silahın var!"
+msgstr "Plazma tüfeğini aldın!"
 
 msgid "GOTSHOTGUN"
-msgstr "Pompalı tüfeğin var!"
+msgstr "Av tüfeğini aldın!"
 
 msgid "GOTSHOTGUN2"
 msgstr "Süper av tüfeğini aldın!"
@@ -684,13 +677,13 @@ msgid "BETA_BONUS4"
 msgstr "Kutsal olmayan bir İncil aldın."
 
 msgid "PD_BLUEO"
-msgstr "Bu nesneyi etkinleştirmek için mavi bir anahtara ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için mavi bir anahtara ihtiyacın var"
 
 msgid "PD_REDO"
-msgstr "Bu nesneyi etkinleştirmek için kırmızı bir anahtara ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için kırmızı bir anahtara ihtiyacın var"
 
 msgid "PD_YELLOWO"
-msgstr "Bu nesneyi etkinleştirmek için sarı bir anahtara ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için sarı bir anahtara ihtiyacın var"
 
 msgid "PD_BLUEK"
 msgstr "Bu kapıyı açmak için mavi bir anahtara ihtiyacın var"
@@ -699,34 +692,34 @@ msgid "PD_REDK"
 msgstr "Bu kapıyı açmak için kırmızı bir anahtara ihtiyacın var"
 
 msgid "PD_YELLOWK"
-msgstr "Bu kapıyı açmak için sarı bir anahtara ihtiyacınız var"
+msgstr "Bu kapıyı açmak için sarı bir anahtara ihtiyacın var"
 
 msgid "PD_BLUECO"
-msgstr "Bu nesneyi etkinleştirmek için mavi bir karta ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için mavi bir karta ihtiyacın var"
 
 msgid "PD_REDCO"
-msgstr "Bu nesneyi etkinleştirmek için kırmızı bir karta ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için kırmızı bir karta ihtiyacın var"
 
 msgid "PD_YELLOWCO"
-msgstr "Bu nesneyi etkinleştirmek için sarı bir karta ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için sarı bir karta ihtiyacın var"
 
 msgid "PD_BLUESO"
-msgstr "Bu nesneyi etkinleştirmek için mavi bir kafatasına ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için mavi bir kafatasına ihtiyacın var"
 
 msgid "PD_REDSO"
-msgstr "Bu nesneyi etkinleştirmek için kırmızı bir kafatasına ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için kırmızı bir kafatasına ihtiyacın var"
 
 msgid "PD_YELLOWSO"
-msgstr "Bu nesneyi etkinleştirmek için sarı bir kafatasına ihtiyacınız var"
+msgstr "Bu nesneyi etkinleştirmek için sarı bir kafatasına ihtiyacın var"
 
 msgid "PD_BLUEC"
-msgstr "Bu kapıyı açmak için mavi bir karta ihtiyacınız var"
+msgstr "Bu kapıyı açmak için mavi bir karta ihtiyacın var"
 
 msgid "PD_REDC"
-msgstr "Bu kapıyı açmak için kırmızı bir karta ihtiyacınız var"
+msgstr "Bu kapıyı açmak için kırmızı bir karta ihtiyacın var"
 
 msgid "PD_YELLOWC"
-msgstr "Bu kapıyı açmak için sarı bir karta ihtiyacınız var"
+msgstr "Bu kapıyı açmak için sarı bir karta ihtiyacın var"
 
 msgid "PD_BLUES"
 msgstr "Bu kapıyı açmak için mavi bir kafatasına ihtiyacın var"
@@ -746,7 +739,7 @@ msgstr "Çavuş"
 
 # a.k.a. former commando
 msgid "CC_HEAVY"
-msgstr "Ağır Silah Dostum"
+msgstr "Ağır Silahlı Herif"
 
 msgid "CC_IMP"
 msgstr "İmp"
@@ -757,7 +750,6 @@ msgstr "İblis"
 msgid "CC_LOST"
 msgstr "Kayıp Ruh"
 
-#, fuzzy
 msgid "CC_CACO"
 msgstr "Cacodemon"
 
@@ -786,7 +778,7 @@ msgid "CC_SPIDER"
 msgstr "Örümcek Beyni"
 
 msgid "CC_CYBER"
-msgstr "Siber Şeytan"
+msgstr "Siber İblis"
 
 msgid "CC_HERO"
 msgstr "Bizim Kahramanımız"
@@ -795,7 +787,7 @@ msgid "FN_SHOTGUN"
 msgstr "Çavuş"
 
 msgid "FN_HEAVY"
-msgstr "Ağır Silah Dostum"
+msgstr "Mitralyözcü"
 
 msgid "FN_SPECTRE"
 msgstr "Hayalet"
@@ -837,7 +829,7 @@ msgid "TAG_PLASMARIFLE"
 msgstr "Plazma Tüfeği"
 
 msgid "TAG_BFG9000"
-msgstr "ABT 9000"
+msgstr "BFG 9000"
 
 msgid "AMMO_CLIP"
 msgstr "Kurşunlar"
@@ -864,7 +856,7 @@ msgid "OB_STEALTHCACO"
 msgstr "%o bir caco iblisi gördüğünü sandı."
 
 msgid "OB_STEALTHCHAINGUY"
-msgstr "%o bir ağır silah dostu gördüğünü sandı."
+msgstr "%o bir mitralyözcü gördüğünü sandı."
 
 msgid "OB_STEALTHDEMON"
 msgstr "%o bir iblis gördüğünü sandı."
@@ -873,7 +865,7 @@ msgid "OB_STEALTHKNIGHT"
 msgstr "%o bir Cehennem Şövalyesi gördüğünü sandı."
 
 msgid "OB_STEALTHIMP"
-msgstr "%o bir impus gördüğünü sandı."
+msgstr "%o bir imp gördüğünü sandı."
 
 msgid "OB_STEALTHFATSO"
 msgstr "%o bir mancubus gördüğünü sandı."
@@ -924,7 +916,7 @@ msgid "OB_FATSO"
 msgstr "%o bir mancubus tarafından ezildi."
 
 msgid "OB_CHAINGUY"
-msgstr "%o bir ağır silah tarafından delindi."
+msgstr "%o bir mitralyözcü tarafından delik deşik edildi."
 
 msgid "OB_SKULL"
 msgstr "%o kayıp bir ruh tarafından korkutuldu."
@@ -990,7 +982,7 @@ msgid "OB_MPBFG_SPLASH"
 msgstr "%o, %k tarafından parçalandı."
 
 msgid "OB_RAILGUN"
-msgstr "%o %k tarafından kovuldu."
+msgstr "%o, %k tarafından raylı tüfekle vuruldu."
 
 msgid "OB_MPBFG_MBF"
 msgstr "%o %k tarafından yakıldı."
@@ -1038,7 +1030,7 @@ msgid "TXT_ITEMHEALTH"
 msgstr "Kristal Şişe"
 
 msgid "TXT_ITEMBAGOFHOLDING"
-msgstr "Holding Çantası"
+msgstr "Taşıma Çantası"
 
 msgid "TXT_ITEMSHIELD1"
 msgstr "Gümüş Kalkan"
@@ -1047,7 +1039,7 @@ msgid "TXT_ITEMSHIELD2"
 msgstr "Büyülü Kalkan"
 
 msgid "TXT_ITEMSUPERMAP"
-msgstr "Harita Kaydırma"
+msgstr "Harita Parşömeni"
 
 msgid "TXT_AMMOGOLDWAND1"
 msgstr "Değnek Kristali"
@@ -1113,7 +1105,7 @@ msgid "TXT_NEEDGREENKEY"
 msgstr "Bu kapıyı açmak için yeşil bir anahtara ihtiyacın var"
 
 msgid "TXT_NEEDYELLOWKEY"
-msgstr "Bu kapıyı açmak için sarı bir anahtara ihtiyacınız var"
+msgstr "Bu kapıyı açmak için sarı bir anahtara ihtiyacın var"
 
 msgid "FN_CHICKEN"
 msgstr "Tavuk"
@@ -1144,12 +1136,11 @@ msgstr "Maulotor"
 msgid "FN_MUMMY"
 msgstr "Golem"
 
-#, fuzzy
 msgid "FN_MUMMYLEADER"
 msgstr "Nitrogolem"
 
 msgid "FN_SNAKE"
-msgstr ""
+msgstr "Ophidian"
 
 msgid "FN_WIZARD"
 msgstr "Sihirbaz"
@@ -1272,7 +1263,7 @@ msgid "OB_MPPGOLDWAND"
 msgstr "%o, %k tarafından saldırıya uğradı."
 
 msgid "OB_MPPCROSSBOW"
-msgstr "%o, %k tarafından şaftlandı."
+msgstr "%o, %k tarafından eterik arbaletle delik deşik edildi."
 
 msgid "OB_MPPBLASTER"
 msgstr "%o, %k tarafından parçalara ayrıldı."
@@ -1320,7 +1311,7 @@ msgid "TXT_KEY_RUSTED"
 msgstr "Paslı Anahtar"
 
 msgid "TXT_KEY_HORN"
-msgstr "Korna Anahtarı"
+msgstr "Boynuz Anahtarı"
 
 msgid "TXT_KEY_SWAMP"
 msgstr "Bataklık Anahtarı"
@@ -1335,10 +1326,10 @@ msgid "TXT_ARTISUMMON"
 msgstr "Karanlık Hizmetkar"
 
 msgid "TXT_ARTIEGG2"
-msgstr "Domuz-eti-hesaplayıcı"
+msgstr "Domuzlatıcı"
 
 msgid "TXT_ARTIPOISONBAG"
-msgstr ""
+msgstr "Flechette"
 
 msgid "TXT_ARTITELEPORTOTHER"
 msgstr "Sürgün Cihazı"
@@ -1383,7 +1374,7 @@ msgid "TXT_ARTIPUZZBOOK1"
 msgstr "Daemon Kodeksi"
 
 msgid "TXT_ARTIPUZZBOOK2"
-msgstr "Karanlık Liber"
+msgstr "Liber Oscura"
 
 msgid "TXT_ARTIPUZZSKULL2"
 msgstr "Alev Maskesi"
@@ -1401,13 +1392,13 @@ msgid "TXT_ARTIPUZZGEAR"
 msgstr "Saat Dişlisi"
 
 msgid "TXT_USEPUZZLEFAILED"
-msgstr "Bunu Burada Kullanamazsınız"
+msgstr "Bunu Burada Kullanamazsın"
 
 msgid "TXT_ARMOR1"
 msgstr "Örgü Zırh"
 
 msgid "TXT_ARMOR2"
-msgstr "Falcon Kalkanı"
+msgstr "Şahin Kalkanı"
 
 msgid "TXT_ARMOR3"
 msgstr "Platin Kask"
@@ -1443,7 +1434,7 @@ msgid "TXT_WEAPON_M4"
 msgstr "Bloodscourge Birleştirildi"
 
 msgid "TXT_WEAPONPIECE"
-msgstr "Bir silah parçası! Bugün şanslı gününüz!"
+msgstr "Bir silah parçası! Bugün şanslı günündesin!"
 
 msgid "TXT_QUIETUS_PIECE"
 msgstr "Quietus'un bir bölümü"
@@ -1479,7 +1470,7 @@ msgid "TXT_NEED_KEY_RUSTED"
 msgstr "Paslı Anahtar'a ihtiyacın var"
 
 msgid "TXT_NEED_KEY_HORN"
-msgstr "Korna Anahtarına ihtiyacınız var"
+msgstr "Boynuz Anahtarına ihtiyacın var"
 
 msgid "TXT_NEED_KEY_SWAMP"
 msgstr "Bataklık Anahtarına ihtiyacın var"
@@ -1488,13 +1479,13 @@ msgid "TXT_NEED_KEY_CASTLE"
 msgstr "Kale Anahtarına ihtiyacın var"
 
 msgid "FN_FIREDEMON"
-msgstr ""
+msgstr "Afrit"
 
 msgid "FN_DEMON1"
 msgstr "Yılan"
 
 msgid "FN_ETTIN"
-msgstr ""
+msgstr "Ettin"
 
 msgid "FN_CENTAUR"
 msgstr "Kentaur"
@@ -1506,10 +1497,10 @@ msgid "FN_BISHOP"
 msgstr "Piskopos"
 
 msgid "FN_ICEGUY"
-msgstr ""
+msgstr "Wendigo"
 
 msgid "FN_SERPENT"
-msgstr ""
+msgstr "Takipçi"
 
 msgid "FN_WRAITH"
 msgstr "Hayalet"
@@ -1518,16 +1509,16 @@ msgid "FN_DRAGON"
 msgstr "Ölüm Wyvern"
 
 msgid "FN_KORAX"
-msgstr ""
+msgstr "Korax"
 
 msgid "FN_FBOSS"
-msgstr ""
+msgstr "Zedek"
 
 msgid "FN_MBOSS"
-msgstr ""
+msgstr "Menelkir"
 
 msgid "FN_CBOSS"
-msgstr ""
+msgstr "Traductus"
 
 msgid "FN_HERESIARCH"
 msgstr "Heresiark"
@@ -1560,7 +1551,7 @@ msgid "TAG_FWEAPHAMMER"
 msgstr "İntikam Çekici"
 
 msgid "TAG_FWEAPQUIETUS"
-msgstr ""
+msgstr "Quietus"
 
 msgid "TAG_MWEAPWAND"
 msgstr "Safir Değnek"
@@ -1572,7 +1563,7 @@ msgid "TAG_MWEAPLIGHTNING"
 msgstr "Ölüm Yayları"
 
 msgid "TAG_MWEAPBLOODSCOURGE"
-msgstr ""
+msgstr "Bloodscourge"
 
 msgid "TAG_ARTIBLASTRADIUS"
 msgstr "İtme Diski"
@@ -1584,7 +1575,7 @@ msgid "TAG_ARTIBOOSTMANA"
 msgstr "Kudret Krateri"
 
 msgid "TAG_ARTIPOISONBAG"
-msgstr ""
+msgstr "Flechette"
 
 msgid "TAG_ARTIPOISONBAG1"
 msgstr "Zehirli Bulut Flechette"
@@ -1602,7 +1593,7 @@ msgid "TAG_ARTIDEFENDER"
 msgstr "Savunucunun Simgesi"
 
 msgid "TAG_ARTIPORK"
-msgstr ""
+msgstr "Domuzlatıcı"
 
 msgid "TAG_ARTISPEED"
 msgstr "Hız Çizmeleri"
@@ -1638,7 +1629,7 @@ msgid "TAG_ARTIPUZZBOOK1"
 msgstr "Daemon Kodeksi"
 
 msgid "TAG_ARTIPUZZBOOK2"
-msgstr ""
+msgstr "Liber Oscura"
 
 msgid "TAG_ARTIPUZZSKULL2"
 msgstr "Alev Maskesi"
@@ -1692,7 +1683,7 @@ msgid "OB_ICEGUY"
 msgstr "%o bir Wendigo tarafından kaskatı donduruldu."
 
 msgid "OB_SERPENTHIT"
-msgstr "%o bir Stalker tarafından parçalandı."
+msgstr "%o bir Takipçi tarafından parçalandı."
 
 msgid "OB_SERPENT"
 msgstr "%o bir Takipçi tarafından eritildi."
@@ -1740,19 +1731,19 @@ msgid "OB_MPCWEAPMACE"
 msgstr "%o, %k tarafından eşek sudan gelinceye kadar dövüldü."
 
 msgid "OB_MPCWEAPSTAFFM"
-msgstr "%o, %k tarafından zehirlendi."
+msgstr "%o, %k tarafından yılan asayla ısırıldı."
 
 msgid "OB_MPCWEAPSTAFFR"
 msgstr "%o, %k tarafından kurutuldu."
 
 msgid "OB_MPCWEAPFLAME"
-msgstr "%o, %k tarafından aydınlatıldı."
+msgstr "%o, %k tarafından alevlerle tutuşturuldu."
 
 msgid "OB_MPCWEAPWRAITHVERGE"
-msgstr "%o, %k tarafından temizlendi."
+msgstr "%o, %k tarafından Wraithverge ile arındırıldı."
 
 msgid "OB_MPMWEAPWAND"
-msgstr "%o, %k tarafından dönüştürüldü."
+msgstr "%o, %k tarafından safir ışınlarıyla delindi."
 
 msgid "OB_MPMWEAPFROST"
 msgstr "%o, %k tarafından soğuk bir adama dönüştürüldü."
@@ -1869,7 +1860,7 @@ msgid "TXT_GOVSKEY"
 msgstr "Hükümet Anahtarını aldın."
 
 msgid "TXT_PASSCARD"
-msgstr "Erişim kartıni aldın."
+msgstr "Geçiş kartını aldın."
 
 msgid "TXT_IDBADGE"
 msgstr "Kimlik Rozetini aldın."
@@ -1896,7 +1887,7 @@ msgid "TXT_IDCARD"
 msgstr "Kimlik Kartını aldın."
 
 msgid "TXT_SILVERKEY"
-msgstr "Gümüş Anahtarı aldınız."
+msgstr "Gümüş Anahtarı aldın."
 
 msgid "TXT_ORACLEKEY"
 msgstr "Kahin Anahtarını aldın."
@@ -1905,7 +1896,7 @@ msgid "TXT_MILITARYID"
 msgstr "Askeri Kimliği aldın."
 
 msgid "TXT_ORDERKEY"
-msgstr "Emir Anahtarını aldın."
+msgstr "Tarikat Anahtarını aldın."
 
 msgid "TXT_WAREHOUSEKEY"
 msgstr "Depo Anahtarını aldın."
@@ -1971,16 +1962,16 @@ msgid "TXT_ENERGYPACK"
 msgstr "Enerji paketini aldın."
 
 msgid "TXT_POISONBOLTS"
-msgstr "Zehirli cıvataları aldın."
+msgstr "Zehirli okları aldın."
 
 msgid "TXT_ELECTRICBOLTS"
-msgstr "Elektrikli cıvataları aldın."
+msgstr "Elektrikli okları aldın."
 
 msgid "TXT_AMMOSATCHEL"
 msgstr "Cephane çantasını aldın."
 
 msgid "MSG_TALISMANRED"
-msgstr "İçinizde dokunulmaması gerektiğine dair bir his var…"
+msgstr "Ona dokunulmaması gerektiğini hissediyorsun…"
 
 msgid "MSG_TALISMANGREEN"
 msgstr "O her neyse, bu dünyaya ait değil…"
@@ -1995,13 +1986,13 @@ msgid "TXT_NEEDKEY"
 msgstr "Anahtar sende değil"
 
 msgid "TXT_NEED_PASSCARD"
-msgstr "Bir erişim kartına ihtiyacınız var"
+msgstr "Bir geçiş kartına ihtiyacın var"
 
 msgid "TXT_NEED_PASSCARD_DOOR"
-msgstr "Bu kapıyı açmak için bir erişim kartı anahtarına ihtiyacınız var"
+msgstr "Bu kapıyı açmak için bir geçiş kartına ihtiyacın var"
 
 msgid "TXT_NEED_IDCARD"
-msgstr "Bir kimlik kartına ihtiyacınız var"
+msgstr "Bir kimlik kartına ihtiyacın var"
 
 msgid "TXT_NEED_PRISONKEY"
 msgstr "Hapishanenin anahtarı sende değil"
@@ -2010,13 +2001,13 @@ msgid "TXT_NEED_HANDPRINT"
 msgstr "El izi dosyada yok"
 
 msgid "TXT_NEED_GOLDKEY"
-msgstr "Altın Anahtara ihtiyacınız var"
+msgstr "Altın Anahtara ihtiyacın var"
 
 msgid "TXT_NEED_IDBADGE"
-msgstr "Bir Kimlik Rozetine ihtiyacınız var"
+msgstr "Bir kimlik rozetine ihtiyacın var"
 
 msgid "TXT_NEED_IDBADGE_DOOR"
-msgstr "Bu kapıyı açmak için kimlik kartına ihtiyacınız var"
+msgstr "Bu kapıyı açmak için kimlik rozetine ihtiyacın var"
 
 msgid "TXT_NEED_SILVERKEY"
 msgstr "Gümüş Anahtara ihtiyacın var"
@@ -2077,7 +2068,7 @@ msgid "TAG_GLAUNCHER2"
 msgstr "El Bombası Fırlatıcı"
 
 msgid "TAG_SIGIL"
-msgstr ""
+msgstr "Sigil"
 
 msgid "TAG_COIN"
 msgstr "Madeni Para"
@@ -2137,7 +2128,7 @@ msgid "TAG_GUNTRAINING"
 msgstr "Doğruluk"
 
 msgid "TAG_HEALTHTRAINING"
-msgstr "Sertlik"
+msgstr "Dayanıklılık"
 
 msgid "TAG_SCANNER"
 msgstr "Tarayıcı"
@@ -2146,7 +2137,7 @@ msgid "TAG_PRISONPASS"
 msgstr "Hapishane Kartı"
 
 msgid "TAG_ALARM"
-msgstr ""
+msgstr "Alarm"
 
 msgid "TAG_AMMOFILLUP"
 msgstr "Cephane"
@@ -2170,7 +2161,7 @@ msgid "TAG_PHGRENADES"
 msgstr "Fosforlu El Bombası Mermileri"
 
 msgid "TAG_CLIPOFBULLETS"
-msgstr "Kurşun Klipsi"
+msgstr "Şarjör"
 
 msgid "TAG_BOXOFBULLETS"
 msgstr "Cephane"
@@ -2188,17 +2179,17 @@ msgid "TAG_ENERGYPACK"
 msgstr "Enerji Paketi"
 
 msgid "TAG_POISONBOLTS"
-msgstr "Zehirli Cıvatalar"
+msgstr "Zehirli Oklar"
 
 msgid "TAG_ELECTRICBOLTS"
-msgstr "Elektrikli Cıvatalar"
+msgstr "Elektrikli Oklar"
 
 msgid "TAG_AMMOSATCHEL"
 msgstr "Cephane Çantası"
 
 # In-game key list. Use short strings.
 msgid "TAG_BASEKEY"
-msgstr "Temel Anahtar"
+msgstr "Üs Anahtarı"
 
 msgid "TAG_GOVSKEY"
 msgstr "Govs Anahtar"
@@ -2240,7 +2231,7 @@ msgid "TAG_MILITARYID"
 msgstr "Askeri Kimlik"
 
 msgid "TAG_ORDERKEY"
-msgstr "Sipariş Anahtarı"
+msgstr "Tarikat Anahtarı"
 
 msgid "TAG_WAREHOUSEKEY"
 msgstr "Depo Anahtarı"
@@ -2298,7 +2289,7 @@ msgid "TXT_PERSON"
 msgstr "Kişi"
 
 msgid "TAG_ACOLYTE"
-msgstr "Yardımcı"
+msgstr "Mürit"
 
 msgid "TAG_ARMORER"
 msgstr "Zırhçı"
@@ -2316,7 +2307,7 @@ msgid "TAG_MACIL2"
 msgstr "Macil"
 
 msgid "TAG_MEDIC"
-msgstr ""
+msgstr "Sıhhiyeci"
 
 msgid "TAG_ORACLE"
 msgstr "Kahin"
@@ -2346,7 +2337,7 @@ msgid "TAG_TALISMANBLUE"
 msgstr "Mavi Tılsım"
 
 msgid "OB_ACOLYTE"
-msgstr "%o, bir yardımcısı tarafından gayretle vuruldu."
+msgstr "%o bir Mürit tarafından gayretle vuruldu."
 
 msgid "OB_MACIL"
 msgstr "%o, Macil'e karşı asla isyan etmemeliydi."
@@ -2409,7 +2400,7 @@ msgid "OB_MPELECTRICBOLT"
 msgstr "%o, %k tarafından duvara yapıştırıldı."
 
 msgid "OB_MPPOISONBOLT"
-msgstr "%o, %k tarafından zehirlendi."
+msgstr "%o, %k tarafından ölümcül dozda gazaba uğradı."
 
 msgid "OB_MPASSAULTGUN"
 msgstr "%o, %k tarafından delik deşik edildi."
@@ -2427,7 +2418,7 @@ msgid "OB_MPFLAMETHROWER"
 msgstr "%o, %k tarafından mangalda pişirildi."
 
 msgid "OB_MPMAULER1"
-msgstr "%o, %k tarafından zaplandı."
+msgstr "%o, %k tarafından çarpıldı."
 
 msgid "OB_MPMAULER"
 msgstr "%o, %k tarafından acımasızca buharlaştırıldı."
@@ -2439,13 +2430,13 @@ msgid "TXT_STRIFE_EPI"
 msgstr "Sigilin Peşinde"
 
 msgid "TXT_FREED_PRISONERS"
-msgstr "Mahkumları serbest bıraktınız!"
+msgstr "Mahkumları serbest bıraktın!"
 
 msgid "TXT_DESTROYED_CONVERTER"
-msgstr "Dönüştürücüyü yok ettiniz!"
+msgstr "Dönüştürücüyü yok ettin!"
 
 msgid "TXT_COMPLETED_TRAINING"
-msgstr "Tebrikler! Eğitim alanını tamamladınız"
+msgstr "Tebrikler! Eğitim alanını tamamladın"
 
 msgid "TXT_QUEST_14"
 msgstr "Kristali havaya uçurdun"
@@ -2475,7 +2466,7 @@ msgid "TXT_YOUREDEAD"
 msgstr "Sen öldün! Alarmı çalıştırdın."
 
 msgid "TXT_HAVEENOUGH"
-msgstr "Yeterince var gibi görünüyor!"
+msgstr "Sende yeterince var gibi görünüyor!"
 
 msgid "TXT_GOAWAY"
 msgstr "Git başımdan!"
@@ -2484,7 +2475,7 @@ msgid "TXT_COMM0"
 msgstr "Gelen Mesaj…"
 
 msgid "TXT_COMM1"
-msgstr "Gelen Mesaj…"
+msgstr "Karatavuk'tan Gelen Mesaj…"
 
 msgid "TXT_FINDHELP"
 msgstr "Yardım bul"
@@ -2494,70 +2485,70 @@ msgid "TXT_TRADE"
 msgstr "için %u"
 
 msgid "GOTCHEXARMOR"
-msgstr "Chex® Zırhı'nı aldım."
+msgstr "Chex® Zırhı'nı aldın."
 
 msgid "GOTSUPERCHEXARMOR"
-msgstr "Süper Chex® Zırhı'nı aldı!"
+msgstr "Süper Chex® Zırhı'nı aldın!"
 
 msgid "GOTWATER"
-msgstr "Bir bardak su aldım."
+msgstr "Bir bardak su aldın."
 
 msgid "GOTREPELLENT"
-msgstr "Balçık kovucu aldım."
+msgstr "Balçık kovucu aldın."
 
 msgid "GOTBREAKFAST"
 msgstr "Süper Şarjlı Kahvaltı!"
 
 msgid "GOTCBLUEKEY"
-msgstr "Mavi bir anahtar aldı."
+msgstr "Mavi bir anahtar aldın."
 
 msgid "GOTCYELLOWKEY"
-msgstr "Sarı bir anahtar aldı."
+msgstr "Sarı bir anahtar aldın."
 
 msgid "GOTCREDKEY"
-msgstr "Kırmızı bir anahtar aldı."
+msgstr "Kırmızı bir anahtar aldın."
 
 msgid "GOTFRUIT"
-msgstr "Bir kase meyve al."
+msgstr "Bir kase meyve aldın."
 
 msgid "GOTVEGETABLESNEED"
-msgstr "Sebzeler sizin için GERÇEKTEN iyidir!"
+msgstr "Sebzeler senin için GERÇEKTEN faydalı!"
 
 msgid "GOTVEGETABLES"
-msgstr "Bir kase sebze aldı."
+msgstr "Bir kase sebze aldın."
 
 msgid "GOTSLIMESUIT"
-msgstr "Balçık Geçirmez Takım Elbise Buldum"
+msgstr "Balçık Geçirmez Giysi buldun"
 
 msgid "GOTCHEXMAP"
-msgstr "Bilgisayar Alanı Haritası Bulundu"
+msgstr "Bilgisayar Alanı Haritası buldun"
 
 msgid "GOTZORCHRECHARGE"
-msgstr "Mini bir Zorch şarjı aldım."
+msgstr "Bir mini zorch şarjı aldın."
 
 msgid "GOTMINIZORCHPACK"
-msgstr "Mini bir Zorch paketi aldım."
+msgstr "Bir mini zorch paketi aldın."
 
 msgid "GOTPROPULSORRECHARGE"
-msgstr "Bir Zorch itici şarjı aldı."
+msgstr "Bir zorch itici şarjı aldın."
 
 msgid "GOTPROPULSORPACK"
-msgstr "Bir Zorch itici paketi aldı."
+msgstr "Bir zorch itici paketi aldın."
 
 msgid "GOTPHASINGZORCHERRECHARGE"
-msgstr "Bir faz zorcher şarjı aldı"
+msgstr "Bir fazlama zorcher şarjı aldın"
 
 msgid "GOTPHASINGZORCHERPACK"
-msgstr "Bir faz zorcher paketi aldım."
+msgstr "Bir fazlama zorcher paketi aldın."
 
 msgid "GOTLARGEZORCHERRECHARGE"
-msgstr "Büyük bir zorcher şarjı aldım."
+msgstr "Bir büyük zorcher şarjı aldın."
 
 msgid "GOTLARGEZORCHERPACK"
-msgstr "Büyük bir zorcher paketi aldı."
+msgstr "Bir büyük zorcher paketi aldın."
 
 msgid "GOTZORCHPACK"
-msgstr "Bir Zorchpak aldım!"
+msgstr "Bir Zorchpak aldın!"
 
 msgid "GOTLAZDEVICE"
 msgstr "LAZ cihazını aldın! Woot!"
@@ -2569,13 +2560,13 @@ msgid "GOTSUPERBOOTSPORK"
 msgstr "Süper Bootspork'u aldın!"
 
 msgid "GOTZORCHPROPULSOR"
-msgstr "Zorch Propulsor'u aldın!"
+msgstr "Zorch İtici'yi aldın!"
 
 msgid "GOTPHASINGZORCHER"
 msgstr "Fazlama Zorcher'ı aldın!"
 
 msgid "GOTLARGEZORCHER"
-msgstr "Büyük Zorcher'ı aldınız!"
+msgstr "Büyük Zorcher'ı aldın!"
 
 msgid "GOTSUPERLARGEZORCHER"
 msgstr "Mega Zorcher'ı aldın!"
@@ -2590,7 +2581,7 @@ msgid "TAG_SPORK"
 msgstr "Süper Bootspork"
 
 msgid "TAG_MINIZORCHER"
-msgstr ""
+msgstr "Mini Zorcher"
 
 msgid "TAG_LARGEZORCHER"
 msgstr "Büyük Zorcher"
@@ -2602,7 +2593,7 @@ msgid "TAG_RAPIDZORCHER"
 msgstr "Hızlı Zorcher"
 
 msgid "TAG_ZORCHPROPULSOR"
-msgstr ""
+msgstr "Zorch İtici"
 
 msgid "TAG_PHASINGZORCHER"
 msgstr "Fazlama Zorcher"
@@ -2629,7 +2620,7 @@ msgid "OB_MPSPOON"
 msgstr "%o, %k tarafından kaşıkla beslendi."
 
 msgid "OB_MPBOOTSPORK"
-msgstr "%o iyice karıştırıldı."
+msgstr "%o, %k tarafından süper çatal kaşıkla iyice karıştırıldı."
 
 msgid "OB_MPZORCH"
 msgstr "%o, %k tarafından yenildi."
@@ -2650,7 +2641,7 @@ msgid "OB_MPPHASEZORCH"
 msgstr "%o, %k tarafından yenildi."
 
 msgid "OB_MPLAZ_BOOM"
-msgstr "%o, %k tarafından lazzlandı."
+msgstr "%o, %k tarafından LAZ cihazına kurban edildi."
 
 msgctxt "chex"
 msgid "OB_MPBFG_SPLASH"
@@ -2666,7 +2657,7 @@ msgid "CHUSTR_E1M3"
 msgstr "E1M3: Deneysel Laboratuvar"
 
 msgid "CHUSTR_E1M4"
-msgstr ""
+msgstr "E1M4: Arboretum"
 
 msgid "CHUSTR_E1M5"
 msgstr "E1M5: Bazoik Mağaraları"
@@ -2675,17 +2666,17 @@ msgid "CE1TEXT"
 msgstr ""
 "Görev tamamlandı.\n"
 "\n"
-"Bir sonraki görev için hazır mısınız?\n"
+"Bir sonraki göreve hazır mısın?\n"
 "\n"
 "\n"
 "\n"
 "\n"
 "\n"
 "\n"
-"Devam etmek için kaçış tuşuna basın…"
+"Devam etmek için Esc tuşuna bas…"
 
 msgid "CE2TEXT"
-msgstr "Başardınız!"
+msgstr "Başardın!"
 
 msgid "CE3TEXT"
 msgstr "Harika bir iş!"
@@ -2693,28 +2684,27 @@ msgstr "Harika bir iş!"
 msgid "CE4TEXT"
 msgstr "Fantastik"
 
-#, fuzzy
 msgid "CLOADNET"
 msgstr ""
-"Bir ağ görevindeyken yükleme yapamazsınız!\n"
+"Bir ağ görevindeyken kayıt yükleyemezsiniz!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgctxt "chex"
 msgid "QSPROMPT"
 msgstr ""
-"'%s'\n"
+"'%s' adlı görevinizin üzerine\n"
 "\n"
-"adlı görevinizin üzerine hızlı kaydetme?\n"
+"hızlı kayıt yapılsın mı?\n"
 "\n"
 "Y veya N tuşuna basın."
 
 msgctxt "chex"
 msgid "QLOADNET"
 msgstr ""
-"Bir ağ görevi sırasında hızlı yükleme yapamazsınız!\n"
+"Ağ görevi sırasında hızlı yükleme yapamazsınız!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgctxt "chex"
 msgid "QLPROMPT"
@@ -2727,32 +2717,32 @@ msgstr ""
 
 msgid "CNEWGAME"
 msgstr ""
-"Yeni bir görev başlatamazsınız\n"
-"bir ağ görevindeyken.\n"
+"Ağ görevindeyken yeni\n"
+"bir görev başlatamazsınız.\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "CNIGHTMARE"
 msgstr ""
-"Dikkatli ol, bu zor olacak.\n"
+"Dikkat, bu zor olacak.\n"
 "Devam etmek istiyor musunuz?\n"
 "\n"
 "Y veya N tuşuna basın."
 
 msgid "CSWSTRING"
 msgstr ""
-"Bu Chex® Görevi.\n"
+"Bu, Chex® Quest. Gelecek bölümler için\n"
 "\n"
-"www.chexquest.com adresinde gelecekteki seviyeler.\n"
+"www.chexquest.com adresine göz atın.\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgctxt "chex"
 msgid "NETEND"
 msgstr ""
-"Bir netquest'i sonlandıramazsınız!\n"
+"Ağ görevini sonlandıramazsınız!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgctxt "chex"
 msgid "ENDGAME"
@@ -2787,7 +2777,7 @@ msgstr "İtici Şarjı"
 
 msgctxt "chex"
 msgid "AMMO_CELLS"
-msgstr "Zorcher Yükünün Aşamalandırılması"
+msgstr "Fazlama Zorcher Şarjı"
 
 msgid "MNU_NEWGAME"
 msgstr "Yeni Oyun"
@@ -2812,10 +2802,10 @@ msgid "SKILL_BABY"
 msgstr "Ölmek için çok gencim."
 
 msgid "SKILL_EASY"
-msgstr "Çok sert değil."
+msgstr "Hey, çok sert olmasın."
 
 msgid "SKILL_NORMAL"
-msgstr "Beni çok incittin."
+msgstr "Canımı epey yak."
 
 msgid "SKILL_HARD"
 msgstr "Ultra Şiddet."
@@ -2854,7 +2844,7 @@ msgid "SSKILL_NIGHTMARE"
 msgstr "Kan banyosu"
 
 msgid "MNU_WETNURSE"
-msgstr "Islak bir hemşireye ihtiyacın var"
+msgstr "Sana Bir Sütanne Lazım"
 
 msgid "MNU_YELLOWBELLIES"
 msgstr "Birleşik Korkak Kediler"
@@ -2863,13 +2853,13 @@ msgid "MNU_BRINGEST"
 msgstr "Onları Getir"
 
 msgid "MNU_SMITE"
-msgstr "Sen baş sihirbazsın"
+msgstr "Sen Bir Kıyım Ustasısın"
 
 msgid "MNU_BLACKPLAGUE"
 msgstr "Kara Veba Seni Ele Geçirdi"
 
 msgid "MNU_SQUIRE"
-msgstr "Beyefendi"
+msgstr "Silahtar"
 
 msgid "MNU_KNIGHT"
 msgstr "Şövalye"
@@ -2878,16 +2868,16 @@ msgid "MNU_WARRIOR"
 msgstr "Savaşçı"
 
 msgid "MNU_BERSERKER"
-msgstr ""
+msgstr "Gözü Dönmüş"
 
 msgid "MNU_TITAN"
-msgstr ""
+msgstr "Titan"
 
 msgid "MNU_ALTARBOY"
 msgstr "Sunak Çocuğu"
 
 msgid "MNU_ACOLYTE"
-msgstr "Yardımcı"
+msgstr "Mürit"
 
 msgid "MNU_PRIEST"
 msgstr "Rahip"
@@ -2902,7 +2892,7 @@ msgid "MNU_APPRENTICE"
 msgstr "Çırak"
 
 msgid "MNU_ENCHANTER"
-msgstr "Sihirbaz"
+msgstr "Tılsımcı"
 
 msgid "MNU_SORCERER"
 msgstr "Büyücü"
@@ -2910,7 +2900,6 @@ msgstr "Büyücü"
 msgid "MNU_WARLOCK"
 msgstr "Efsuncu"
 
-#, fuzzy
 msgid "MNU_ARCHMAGE"
 msgstr "Başbüyücü"
 
@@ -2958,7 +2947,7 @@ msgid "GMPLYMNU_TEAMDAMAGE"
 msgstr "Takım hasar skalası"
 
 msgid "GMPLYMNU_SMARTAUTOAIM"
-msgstr "Akıllı Autoaim"
+msgstr "Akıllı otomatik nişan"
 
 msgid "GMPLYMNU_FALLINGDAMAGE"
 msgstr "Düşme hasarı"
@@ -2979,7 +2968,7 @@ msgid "GMPLYMNU_NOMONSTERS"
 msgstr "Canavar yok"
 
 msgid "GMPLYMNU_NOMONSTERSTOEXIT"
-msgstr "Çıkacak canavar yok"
+msgstr "Çıkmak için canavar kalmamalı"
 
 msgid "GMPLYMNU_MONSTERSRESPAWN"
 msgstr "Canavarlar yeniden doğar"
@@ -2997,13 +2986,13 @@ msgid "GMPLYMNU_FASTMONSTERS"
 msgstr "Hızlı canavarlar"
 
 msgid "GMPLYMNU_INSTANTREACTION"
-msgstr "Canavarlar Kabus Refleksleri"
+msgstr "Canavarlarda Kabus refleksleri"
 
 msgid "GMPLYMNU_DEGENERATION"
 msgstr "Dejenerasyon"
 
 msgid "GMPLYMNU_NOAUTOAIM"
-msgstr "Autoaim'e İzin Ver"
+msgstr "Otomatik nişana izin ver"
 
 msgid "GMPLYMNU_ALLOWSUICIDE"
 msgstr "İntihara İzin Ver"
@@ -3015,7 +3004,7 @@ msgid "GMPLYMNU_ALLOWCROUCH"
 msgstr "Çömelmeye izin ver"
 
 msgid "GMPLYMNU_ALLOWFREELOOK"
-msgstr "Freelook'a izin ver"
+msgstr "Serbest bakışa izin ver"
 
 msgid "GMPLYMNU_ALLOWFOV"
 msgstr "FOV'a İzin Ver"
@@ -3024,10 +3013,10 @@ msgid "GMPLYMNU_BFGFREEAIM"
 msgstr "BFG hedeflemesine izin ver"
 
 msgid "GMPLYMNU_ALLOWAUTOMAP"
-msgstr "Otomatik eşlemeye izin ver"
+msgstr "Otomatik haritaya izin ver"
 
 msgid "GMPLYMNU_AUTOMAPALLIES"
-msgstr "Automap müttefikleri"
+msgstr "Otomatik haritada müttefikler"
 
 msgid "GMPLYMNU_ALLOWSPYING"
 msgstr "Casusluğa izin ver"
@@ -3036,13 +3025,13 @@ msgid "GMPLYMNU_CHASECAM"
 msgstr "Chasecam hilesi"
 
 msgid "GMPLYMNU_DONTCHECKAMMO"
-msgstr "Silah anahtarı için cephaneyi kontrol edin"
+msgstr "Silah değiştirirken cephaneyi kontrol et"
 
 msgid "GMPLYMNU_KILLBOSSSPAWNS"
-msgstr "İkon'un ölümü yumurtalarını öldürür"
+msgstr "İkon ölünce yarattıkları da ölür"
 
 msgid "GMPLYMNU_NOCOUNTENDMONSTER"
-msgstr "Öldürme %'si için son sektör sayıları"
+msgstr "Bitiş sektörü öldürme %'sine sayılır"
 
 msgid "GMPLYMNU_DEATHMATCH"
 msgstr "Ölüm Maçı Ayarları"
@@ -3060,7 +3049,7 @@ msgid "GMPLYMNU_ALLOWARMOR"
 msgstr "Zırha izin ver"
 
 msgid "GMPLYMNU_SPAWNFARTHEST"
-msgstr "En uzakta yumurtla"
+msgstr "En uzakta doğ"
 
 msgid "GMPLYMNU_SAMEMAP"
 msgstr "Aynı harita"
@@ -3078,28 +3067,28 @@ msgid "GMPLYMNU_RESPAWNPROTECTION"
 msgstr "Yeniden doğma koruması"
 
 msgid "GMPLYMNU_LOSEFRAG"
-msgstr "Parçalanırsa parça kaybeder"
+msgstr "Öldürülünce frag kaybet"
 
 msgid "GMPLYMNU_KEEPFRAGS"
-msgstr "Kırıntıları kazanmaya devam edin"
+msgstr "Kazanılan fragları koru"
 
 msgid "GMPLYMNU_NOTEAMSWITCH"
 msgstr "Takım değiştirme yok"
 
 msgid "GMPLYMNU_COOPERATIVE"
-msgstr "Kooperatif Ayarları"
+msgstr "Co-op Ayarları"
 
 msgid "GMPLYMNU_MULTIPLAYERWEAPONS"
-msgstr "Çok oyunculu silahları ortaya çıkarma"
+msgstr "Çok oyunculu silahları oluştur"
 
 msgid "GMPLYMNU_LOSEINVENTORY"
-msgstr "Tüm envanteri kaybetmek"
+msgstr "Tüm envanteri kaybet"
 
 msgid "GMPLYMNU_KEEPKEYS"
 msgstr "Anahtarları sakla"
 
 msgid "GMPLYMNU_KEEPWEAPONS"
-msgstr "Silahları saklayın"
+msgstr "Silahları sakla"
 
 msgid "GMPLYMNU_KEEPARMOR"
 msgstr "Zırhı sakla"
@@ -3114,10 +3103,10 @@ msgid "GMPLYMNU_LOSEHALFAMMO"
 msgstr "Cephanenin yarısını kaybet"
 
 msgid "GMPLYMNU_SPAWNWHEREDIED"
-msgstr "Öldüğü yerde yumurtlama"
+msgstr "Ölünen yerde doğ"
 
 msgid "GMPLYMNU_ALWAYSSPAWNMULTI"
-msgstr "Her zaman çok oyunculu nesneler oluşturun"
+msgstr "Çok oyunculu nesneleri her zaman oluştur"
 
 msgid "GMPLYMNU_NOVERTSPREAD"
 msgstr "Dikey Mermi Yayılımına İzin Ver"
@@ -3147,10 +3136,10 @@ msgid "CMPTMNU_MBFMONSTERMOVE"
 msgstr "Canavar hareketi etkilerden etkilenir"
 
 msgid "CMPTMNU_CROSSDROPOFF"
-msgstr "Canavarlar inişleri geçemez"
+msgstr "Canavarlar uçurum kenarlarını geçemez"
 
 msgid "CMPTMNU_DROPOFF"
-msgstr "Canavarlar inişlerde sıkışıp kalıyor"
+msgstr "Canavarlar uçurum kenarlarında takılır"
 
 msgid "CMPTMNU_INVISIBILITY"
 msgstr "Canavarlar görünmez oyuncuları görür"
@@ -3174,64 +3163,64 @@ msgid "CMPTMNU_MAPACTIONBEHAVIOR"
 msgstr "Harita/Eylem Davranışı"
 
 msgid "CMPTMNU_USEBLOCKING"
-msgstr "Tüm özel hatlar <kullanımı> engelleyebilir"
+msgstr "Tüm özel çizgiler <use> eylemini engelleyebilir"
 
 msgid "CMPTMNU_ANYBOSSDEATH"
-msgstr "Özel seviye için herhangi bir boss ölümüne izin ver"
+msgstr "Bölüm özel eylemi için her boss ölümüne izin ver"
 
 msgid "CMPTMNU_NODOORLIGHT"
 msgstr "BOOM kapı ışığı efektini devre dışı bırak"
 
 msgid "CMPTMNU_LIGHT"
-msgstr "Doom gibi komşu ışık bulun"
+msgstr "Komşu ışığı Doom gibi bul"
 
 msgid "CMPTMNU_SHORTTEX"
-msgstr "Doom gibi en kısa dokuları bulun"
+msgstr "En kısa dokuları Doom gibi bul"
 
 msgid "CMPTMNU_STAIRS"
-msgstr "Daha az doğru merdiven binası kullanın"
+msgstr "Hatalı merdiven oluşturmayı kullan"
 
 msgid "CMPTMNU_FLOORMOVE"
-msgstr "Doom'un zemin hareketi davranışını kullanın"
+msgstr "Doom'un zemin hareketi davranışını kullan"
 
 msgid "CMPTMNU_POINTONLINE"
-msgstr "Doom'un point-on-line algoritmasını kullanın"
+msgstr "Doom'un point-on-line algoritmasını kullan"
 
 msgid "CMPTMNU_MULTIEXIT"
-msgstr "Seviye çıkışı birden fazla kez tetiklenebilir"
+msgstr "Bölüm çıkışı birden fazla kez tetiklenebilir"
 
 msgid "CMPTMNU_PHYSICSBEHAVIOR"
 msgstr "Fiziksel Davranış"
 
 msgid "CMPTMNU_NOPASSOVER"
-msgstr "Aktörler sonsuz uzunlukta"
+msgstr "Aktörler sonsuz yükseklikte"
 
 msgid "CMPTMNU_BOOMSCROLL"
-msgstr "Boom kaydırıcıları katkı maddelidir"
+msgstr "Boom kaydırıcıları birikimlidir"
 
 msgid "CMPTMNU_BADANGLES"
-msgstr "Düz seyahat edemez KGDB"
+msgstr "Tam K/G/D/B yönünde düz gidilemez"
 
 msgid "CMPTMNU_WALLRUN"
-msgstr "Duvar çalışmasını etkinleştirin"
+msgstr "Duvar koşusunu etkinleştir"
 
 msgid "CMPTMNU_RAVENSCROLL"
-msgstr "Kuzgun kaydırıcılar orijinal hızı kullanır"
+msgstr "Raven kaydırıcıları orijinal hızı kullanır"
 
 msgid "CMPTMNU_TRACE"
-msgstr "Kendi kendine hakemlik yapan sektörler atışları engellemez"
+msgstr "Kendine referanslı sektörler atışları engellemez"
 
 msgid "CMPTMNU_HITSCAN"
-msgstr "Hitscan kontrolleri için Doom kodunu kullanın"
+msgstr "Anlık atış kontrolleri için Doom kodunu kullan"
 
 msgid "CMPTMNU_MISSILECLIP"
-msgstr "Füze kırpma için Doom yüksekliklerini kullanın"
+msgstr "Mermi kırpma için Doom yüksekliklerini kullan"
 
 msgid "CMPTMNU_RENDERINGBEHAVIOR"
-msgstr "Rendering Davranışı"
+msgstr "Görüntüleme Davranışı"
 
 msgid "CMPTMNU_POLYOBJ"
-msgstr "Hexen gibi çoklu nesneler çizin"
+msgstr "Polinesneleri Hexen gibi çiz"
 
 msgid "CMPTMNU_MASKEDMIDTEX"
 msgstr "Maskelenmiş orta dokularda Y ofsetlerini yoksay"
@@ -3242,39 +3231,38 @@ msgstr "Sprite sıralamasını ters çevir"
 msgid "CMPTMNU_SOUNDBEHAVIOR"
 msgstr "Ses Davranışı"
 
-#, fuzzy
 msgid "CMPTMNU_SOUNDSLOTS"
-msgstr "Sessiz BFG numarası için sesi kısın"
+msgstr "Sessiz BFG hilesi için ses kapasitesini sınırla"
 
 msgid "CMPTMNU_SILENTPICKUP"
-msgstr "Başkalarının manyetiklerinizi duymasına izin vermeyin"
+msgstr "Başkaları eşya alma seslerini duymasın"
 
 msgid "CMPTMNU_SILENTINSTANTFLOORS"
-msgstr "Inst. hareketli zeminler sessiz değildir"
+msgstr "Anında hareket eden zeminler sessiz değil"
 
 msgid "CMPTMNU_SECTORSOUNDS"
 msgstr "Sektör sesleri kaynak olarak merkezi kullanır"
 
 msgid "CMPTMNU_SOUNDTARGET"
-msgstr "Orijinal ses hedefi kullanımını kullanın"
+msgstr "Orijinal ses hedefi işleyişini kullan"
 
 msgid "CMPTMNU_TELEPORT"
-msgstr "Komut dosyası ışınlanmaları sektör eylemlerini tetiklemiyor"
+msgstr "Betikli ışınlanmalar sektör eylemlerini tetiklemez"
 
 msgid "CMPTMNU_PUSHWINDOW"
-msgstr "Engelleyici olmayan hatlar itilebilir"
+msgstr "Engellemeyen çizgiler itilebilir"
 
 msgid "CMPTMNU_CHECKSWITCHRANGE"
-msgstr "Hatalı CheckSwitchRange davranışını etkinleştirin"
+msgstr "Hatalı CheckSwitchRange davranışını etkinleştir"
 
 msgid "CMPTMNU_RAILINGHACK"
-msgstr "Yanlış Strife korkuluğunu etkinleştirin"
+msgstr "Hatalı Strife korkuluklarını etkinleştir"
 
 msgid "CMPTMNU_EXPLODE1"
 msgstr "Patlamalardan kaynaklanan dikey itme yok"
 
 msgid "CMPTMNU_EXPLODE2"
-msgstr "Orijinal Doom patlama davranışını kullanın"
+msgstr "Orijinal Doom patlama davranışını kullan"
 
 msgid "PLYRMNU_RED"
 msgstr "Kırmızı"
@@ -3289,10 +3277,10 @@ msgid "PLYRMNU_PLAYERCLASS"
 msgstr "Sınıf"
 
 msgid "PLYRMNU_PLAYERSKIN"
-msgstr "Cilt"
+msgstr "Görünüm"
 
 msgid "PLYRMNU_SWITCHONPICKUP"
-msgstr "Elinize aldığınızda silahı değiştirin"
+msgstr "Alınca silaha geç"
 
 msgid "PLYRMNU_PRESSSPACE"
 msgstr "\\cjSPACE tuşuna basın"
@@ -3301,7 +3289,7 @@ msgid "PLYRMNU_SEEFRONT"
 msgstr "ön tarafı görmek için"
 
 msgid "PLYRMNU_SEEBACK"
-msgstr "geri görmek için"
+msgstr "arkayı görmek için"
 
 msgid "PLYRMNU_VERTSPREAD"
 msgstr "Dikey Mermi Yayılımı"
@@ -3331,19 +3319,19 @@ msgid "CNTRLMNU_LAND"
 msgstr "Uçmayı bırak"
 
 msgid "CNTRLMNU_KEYBOARDLOOK"
-msgstr "Klavye görünümü"
+msgstr "Klavyeyle bakış"
 
 msgid "CNTRLMNU_POPUPS_TITLE"
 msgstr "Strife Açılır Ekran Kontrolleri"
 
 msgid "CNTRLMNU_TEAMSAY"
-msgstr "Ekip diyor ki"
+msgstr "Takıma söyle"
 
 msgid "CNTRLMNU_DROPITEM"
 msgstr "Eşyayı bırak"
 
 msgid "CNTRLMNU_QUERYITEM"
-msgstr "Sorgu öğesi"
+msgstr "Eşyayı sorgula"
 
 msgid "CNTRLMNU_DROPWEAPON"
 msgstr "Silahı bırak"
@@ -3352,7 +3340,7 @@ msgid "CNTRLMNU_OTHER"
 msgstr "Diğer"
 
 msgid "CNTRLMNU_COOPSPY"
-msgstr "Coop casusu"
+msgstr "Co-op izleme: sonraki"
 
 msgid "CNTRLMNU_POPUPS"
 msgstr "Strife Açılır Ekranları"
@@ -3367,13 +3355,13 @@ msgid "CNTRLMNU_STATS"
 msgstr "Silahlar/mühimmat/istatistikler"
 
 msgid "CNTRLMNU_TOGGLESCOREBOARD"
-msgstr "Skor Tablosunu Değiştir"
+msgstr "Skor Tablosunu Aç/Kapat"
 
 msgid "MOUSEMNU_LOOKSPRING"
-msgstr "Merkez otomatik olarak"
+msgstr "Bakışı otomatik ortala"
 
 msgid "MOUSEMNU_LOOKSTRAFE"
-msgstr "Fare ile yana doğru hareket ettirin"
+msgstr "Fareyle yan adım"
 
 msgid "MAPCOLORMNU_BACKCOLOR"
 msgstr "Arka plan"
@@ -3415,10 +3403,10 @@ msgid "MAPCOLORMNU_SECRETSECTORCOLOR"
 msgstr "Gizli sektör"
 
 msgid "MAPCOLORMNU_UNEXPLOREDSECRETCOLOR"
-msgstr "Keşfedilmemiş sır"
+msgstr "Keşfedilmemiş gizli alan"
 
 msgid "MAPCOLORMNU_SPECIALWALLCOLOR"
-msgstr "Özel tetik hatları"
+msgstr "Özel tetik çizgileri"
 
 msgid "MAPCOLORMNU_CHEATMODE"
 msgstr "Hile Modu"
@@ -3436,7 +3424,7 @@ msgid "MAPCOLORMNU_MONSTERCOLOR"
 msgstr "Canavarlar"
 
 msgid "MAPCOLORMNU_NONCOUNTINGMONSTERCOLOR"
-msgstr "Sayılamayan Canavarlar"
+msgstr "Sayılmayan Canavarlar"
 
 msgid "MAPCOLORMNU_FRIENDCOLOR"
 msgstr "Arkadaşlar"
@@ -3445,7 +3433,7 @@ msgid "MAPCOLORMNU_ITEMCOLOR"
 msgstr "Eşyalar"
 
 msgid "MAPCOLORMNU_COUNTITEMCOLOR"
-msgstr "Sayım Öğeleri"
+msgstr "Sayılan Eşyalar"
 
 msgid "MAPCOLORMNU_OVERLAY"
 msgstr "Kaplama Modu"
@@ -3463,10 +3451,10 @@ msgid "MSGMNU_SHOWMESSAGES"
 msgstr "Mesajları göster"
 
 msgid "MSGMNU_SHOWOBITUARIES"
-msgstr "Ölüm ilanlarını göster"
+msgstr "Ölüm mesajlarını göster"
 
 msgid "MSGMNU_SHOWSECRETS"
-msgstr "Gizli bildirimleri göster"
+msgstr "Gizli alan bildirimlerini göster"
 
 msgid "MSGMNU_MESSAGELEVEL"
 msgstr "Minimum mesaj seviyesi"
@@ -3475,10 +3463,10 @@ msgid "MSGMNU_MESSAGECOLORS"
 msgstr "Mesaj Renkleri"
 
 msgid "MSGMNU_ITEMPICKUP"
-msgstr "Bir eşyayı almak"
+msgstr "Eşya Alma"
 
 msgid "MSGMNU_OBITUARIES"
-msgstr "Ölüm İlanları"
+msgstr "Ölüm Mesajları"
 
 msgid "MSGMNU_CRITICALMESSAGES"
 msgstr "Kritik Mesajlar"
@@ -3487,7 +3475,7 @@ msgid "MSGMNU_CHATMESSAGES"
 msgstr "Sohbet Mesajları"
 
 msgid "MSGMNU_TEAMMESSAGES"
-msgstr "Ekip Mesajları"
+msgstr "Takım Mesajları"
 
 msgid "MSGMNU_CENTEREDMESSAGES"
 msgstr "Merkezli Mesajlar"
@@ -3508,25 +3496,25 @@ msgid "AUTOMAPMNU_CUSTOMCOLORS"
 msgstr "Harita tanımlı renklere izin ver"
 
 msgid "AUTOMAPMNU_SETCUSTOMCOLORS"
-msgstr "Özel renkleri ayarlama"
+msgstr "Özel renkleri ayarla"
 
 msgid "AUTOMAPMNU_CONTROLS"
-msgstr "Harita kontrollerini özelleştirme"
+msgstr "Harita kontrollerini özelleştir"
 
 msgid "AUTOMAPMNU_OVERLAY"
-msgstr "Yerleşim otomatik haritası"
+msgstr "Kaplama otomatik harita"
 
 msgid "AUTOMAPMNU_TEXTURED"
 msgstr "Dokulu ekranı etkinleştir"
 
 msgid "AUTOMAPMNU_SHOWITEMS"
-msgstr "Öğe sayılarını göster"
+msgstr "Eşya sayısını göster"
 
 msgid "AUTOMAPMNU_SHOWMONSTERS"
 msgstr "Canavar sayılarını göster"
 
 msgid "AUTOMAPMNU_SHOWSECRETS"
-msgstr "Gizli sayıları göster"
+msgstr "Gizli alan sayısını göster"
 
 msgid "AUTOMAPMNU_SHOWTIME"
 msgstr "Geçen süreyi göster"
@@ -3541,43 +3529,43 @@ msgid "AUTOMAPMNU_SHOWMAPLABEL"
 msgstr "Harita etiketini göster"
 
 msgid "AUTOMAPMNU_DRAWMAPBACK"
-msgstr "Harita arka planı çizme"
+msgstr "Harita arka planını çiz"
 
 msgid "AUTOMAPMNU_SHOWKEYS"
-msgstr "Tuşları göster (hile)"
+msgstr "Anahtarları göster (hile)"
 
 msgid "AUTOMAPMNU_SHOWTRIGGERLINES"
 msgstr "Tetik çizgilerini göster"
 
 msgid "AUTOMAPMNU_SHOWTHINGSPRITES"
-msgstr "Nesneleri sprite olarak gösterme"
+msgstr "Nesneleri sprite olarak göster"
 
 msgid "AUTOMAPMNU_PTOVERLAY"
-msgstr "Yerleşim portalları"
+msgstr "Portal kaplaması"
 
 msgid "AUTOMAPMNU_EMPTYSPACEMARGIN"
 msgstr "Boş alan marjı"
 
 msgid "AUTOMAPMNU_MARKFONT"
-msgstr "Mark yazı tipi"
+msgstr "İşaret yazı tipi"
 
 msgid "AUTOMAPMNU_MARKCOLOR"
-msgstr "Renk işaretle"
+msgstr "İşaret rengi"
 
 msgid "MAPCNTRLMNU_SETMARK"
 msgstr "İşareti ayarla"
 
 msgid "MAPCNTRLMNU_CLEARMARK"
-msgstr "Açık işaret"
+msgstr "İşareti temizle"
 
 msgid "DSPLYMNU_SCOREBOARD"
-msgstr "Skorbord Seçenekleri"
+msgstr "Skor Tablosu Seçenekleri"
 
 msgid "SCRBRDMNU_TITLE"
-msgstr "Skorbord Seçenekleri"
+msgstr "Skor Tablosu Seçenekleri"
 
 msgid "SCRBRDMNU_COOPERATIVE"
-msgstr "Kooperatif Seçenekleri"
+msgstr "Co-op Seçenekleri"
 
 msgid "SCRBRDMNU_ENABLE"
 msgstr "Skor Tablosunu Etkinleştir"
@@ -3601,19 +3589,19 @@ msgid "ALTHUDMNU_TITLE"
 msgstr "Alternatif HUD"
 
 msgid "ALTHUDMNU_ENABLE"
-msgstr "Alternatif HUD'yi etkinleştirin"
+msgstr "Alternatif HUD'ı etkinleştir"
 
 msgid "ALTHUDMNU_SHOWSECRETS"
-msgstr "Gizli sayımı göster"
+msgstr "Gizli alan sayısını göster"
 
 msgid "ALTHUDMNU_SHOWMONSTERS"
 msgstr "Canavar sayısını göster"
 
 msgid "ALTHUDMNU_SHOWITEMS"
-msgstr "Öğe sayısını göster"
+msgstr "Eşya sayısını göster"
 
 msgid "ALTHUDMNU_SHOWSTATS"
-msgstr "Dayanıklılık ve doğruluk gösterin"
+msgstr "Dayanıklılık ve isabeti göster"
 
 msgid "ALTHUDMNU_SHOWBERSERK"
 msgstr "Berserk'i göster"
@@ -3625,43 +3613,43 @@ msgid "ALTHUDMNU_SHOWAMMO"
 msgstr "Cephane göster"
 
 msgid "ALTHUDMNU_SHOWTIME"
-msgstr "Gösteri zamanı"
+msgstr "Süreyi göster"
 
 msgid "ALTHUDMNU_TIMECOLOR"
-msgstr "Zaman rengi"
+msgstr "Süre rengi"
 
 msgid "ALTHUDMNU_SHOWLAG"
 msgstr "Ağ gecikmesini göster"
 
 msgid "ALTHUDMNU_AMMOORDER"
-msgstr "Cephane teşhir düzeni"
+msgstr "Cephane gösterim sırası"
 
 msgid "ALTHUDMNU_AMMORED"
-msgstr "Aşağıda kırmızı cephane göstergesi %"
+msgstr "Kırmızı cephane göstergesi (% altı)"
 
 msgid "ALTHUDMNU_AMMOYELLOW"
-msgstr "Aşağıda sarı cephane göstergesi %"
+msgstr "Sarı cephane göstergesi (% altı)"
 
 msgid "ALTHUDMNU_HEALTHRED"
-msgstr "Aşağıdaki kırmızı sağlık göstergesi"
+msgstr "Kırmızı sağlık göstergesi eşiği"
 
 msgid "ALTHUDMNU_HEALTHYELLOW"
-msgstr "Aşağıdaki sarı sağlık göstergesi"
+msgstr "Sarı sağlık göstergesi eşiği"
 
 msgid "ALTHUDMNU_HEALTHGREEN"
-msgstr "Aşağıdaki yeşil sağlık göstergesi"
+msgstr "Yeşil sağlık göstergesi eşiği"
 
 msgid "ALTHUDMNU_ARMORRED"
-msgstr "Kırmızı zırh ekranı aşağıda"
+msgstr "Kırmızı zırh göstergesi eşiği"
 
 msgid "ALTHUDMNU_ARMORYELLOW"
-msgstr "Aşağıdaki sarı zırh ekranı"
+msgstr "Sarı zırh göstergesi eşiği"
 
 msgid "ALTHUDMNU_ARMORGREEN"
-msgstr "Aşağıdaki yeşil zırh ekranı"
+msgstr "Yeşil zırh göstergesi eşiği"
 
 msgid "ALTHUDMNU_AUTOMAPHUD"
-msgstr "Alternatif Automap HUD"
+msgstr "Alternatif Otomatik Harita HUD'ı"
 
 msgid "ALTHUDMNU_TITLECOLOR"
 msgstr "Harita başlık rengi"
@@ -3682,10 +3670,10 @@ msgid "ALTHUDMNU_COORDINATEMODE"
 msgstr "Koordinat modu"
 
 msgid "ALTHUDMNU_STATSNAMECOLOR"
-msgstr "İstatistik adı renk"
+msgstr "İstatistik adı rengi"
 
 msgid "ALTHUDMNU_STATSCOLOR"
-msgstr "İstatistik renk"
+msgstr "İstatistik rengi"
 
 msgid "DSPLYMNU_CAPFPS"
 msgstr "Rendering Enterpolasyonu"
@@ -3694,16 +3682,16 @@ msgid "DSPLYMNU_BLENDMETHOD"
 msgstr "Şeffaflık render modu"
 
 msgid "DSPLYMNU_WIPETYPE"
-msgstr "Ekran silme stili"
+msgstr "Ekran geçiş stili"
 
 msgid "DSPLYMNU_SHOWENDOOM"
 msgstr "ENDOOM ekranını göster"
 
 msgid "DSPLYMNU_BLOODFADE"
-msgstr "Kan Flaş Yoğunluğu"
+msgstr "Kan Parlaması Yoğunluğu"
 
 msgid "DSPLYMNU_PICKUPFADE"
-msgstr "Pikap Flaş Yoğunluğu"
+msgstr "Eşya Alma Parlaması Yoğunluğu"
 
 msgid "DSPLYMNU_WATERFADE"
 msgstr "Sualtı Karışım Yoğunluğu"
@@ -3718,25 +3706,25 @@ msgid "DSPLYMNU_GZDFULLBRIGHT"
 msgstr "Fullbright sektör rengini geçersiz kılar"
 
 msgid "DSPLYMNU_SCALEFUZZ"
-msgstr "Ölçekli fuzz efekti"
+msgstr "Fuzz efektini ölçekle"
 
 msgid "DSPLYMNU_DRAWFUZZ"
-msgstr "Fuzz efekti kullanın"
+msgstr "Fuzz efekti kullan"
 
 msgid "DSPLYMNU_OLDTRANS"
 msgstr "Klasik Şeffaflık"
 
 msgid "DSPLYMNU_FAKECONTRAST"
-msgstr "Sahte kontrast kullanın"
+msgstr "Sahte kontrast kullan"
 
 msgid "DSPLYMNU_ROCKETTRAILS"
-msgstr "Roket Parkurları"
+msgstr "Roket İzleri"
 
 msgid "DSPLYMNU_BLOODTYPE"
-msgstr "Kan Grubu"
+msgstr "Kan Türü"
 
 msgid "DSPLYMNU_PUFFTYPE"
-msgstr "Mermi Puf Tipi"
+msgstr "Mermi Dumanı Türü"
 
 msgid "DSPLYMNU_MAXPARTICLES"
 msgstr "Parçacık sayısı"
@@ -3760,19 +3748,19 @@ msgid "DSPLYMNU_NOMONSTERINTERPOLATION"
 msgstr "Canavar hareketini enterpole et"
 
 msgid "DSPLYMNU_MENUDIM"
-msgstr "Menü loş"
+msgstr "Menü karartma"
 
 msgid "DSPLYMNU_DIMCOLOR"
-msgstr "Loş renk"
+msgstr "Karartma rengi"
 
 msgid "DSPLYMNU_MOVEBOB"
-msgstr "Hareket halindeyken bob miktarını görüntüleme"
+msgstr "Hareket ederken görüş sallanması"
 
 msgid "DSPLYMNU_STILLBOB"
-msgstr "Hareket etmiyorken bob miktarını görüntüleme"
+msgstr "Dururken görüş sallanması"
 
 msgid "DSPLYMNU_BOBSPEED"
-msgstr "Silah bob hızı"
+msgstr "Silah sallanma hızı"
 
 msgid "SCALEMNU_TITLE"
 msgstr "Ölçeklendirme Seçenekleri"
@@ -3805,7 +3793,7 @@ msgid "SCALEMNU_USEFS"
 msgstr "Tam ekrana ölçeklendir"
 
 msgid "SCALEMNU_ADAPT"
-msgstr "Ekran boyutuna uyum sağlayın"
+msgstr "Ekran boyutuna uyarla"
 
 msgid "HUDMNU_TITLE"
 msgstr "HUD Seçenekleri"
@@ -3820,19 +3808,19 @@ msgid "HUDMNU_UISCALE"
 msgstr "Kullanıcı arayüzü ölçeği"
 
 msgid "HUDMNU_FORCECROSSHAIR"
-msgstr "Varsayılan artı işaretini zorla"
+msgstr "Varsayılan nişangahı zorla"
 
 msgid "HUDMNU_GROWCROSSHAIR"
-msgstr "Eşyaları alırken artı işaretini büyütün"
+msgstr "Eşya alınca nişangahı büyüt"
 
 msgid "HUDMNU_NAMETAGS"
-msgstr "İsim etiketlerini gösterin"
+msgstr "İsim etiketlerini göster"
 
 msgid "HUDMNU_NAMETAGCOLOR"
 msgstr "İsim etiketi rengi"
 
 msgid "HUDMNU_OLDOUCH"
-msgstr "Eski ouch oyuncu yüzü formülünü kullanın"
+msgstr "Eski 'ouch' yüz ifadesi formülünü kullan"
 
 msgid "HUDMNU_HEXENFLASHES"
 msgstr "Hexen silah flaşları"
@@ -3844,7 +3832,7 @@ msgid "HUDMNU_ICEFLASHES"
 msgstr "Buz ölüm flaşları"
 
 msgid "HUDMNU_HAZARDFLASHES"
-msgstr "Zehir Birikimi yanıp söner"
+msgstr "Zehir birikimi parlamaları"
 
 msgid "HUDMNU_SCALEOPT"
 msgstr "Ölçeklendirme Seçenekleri"
@@ -3853,16 +3841,16 @@ msgid "MISCMNU_QUERYIWAD"
 msgstr "IWAD seçim iletişim kutusunu göster"
 
 msgid "MISCMNU_ALLCHEATS"
-msgstr "Tüm oyunlardan hileleri etkinleştirin"
+msgstr "Tüm oyunların hilelerini etkinleştir"
 
 msgid "MISCMNU_ENABLESCRIPTSCREENSHOTS"
-msgstr "Komut dosyalarıyla ekran görüntüsü almayı etkinleştirme"
+msgstr "Betiklerin ekran görüntüsü almasına izin ver"
 
 msgid "MISCMNU_DEHLOAD"
-msgstr ".deh/*.bex topaklarını yükle"
+msgstr "*.deh/*.bex lump'larını yükle"
 
 msgid "MISCMNU_CACHENODES"
-msgstr "Önbellek düğümleri"
+msgstr "Düğümleri önbelleğe al"
 
 msgid "MISCMNU_CACHETIME"
 msgstr "Düğüm önbelleğe alma için zaman eşiği"
@@ -3880,7 +3868,7 @@ msgid "NETMNU_LOCALOPTIONS"
 msgstr "Yerel seçenekler"
 
 msgid "NETMNU_LINESPECIALPREDICTION"
-msgstr "Hat eylemlerini tahmin edin"
+msgstr "Çizgi eylemlerini öngör"
 
 msgid "NETMNU_PREDICTIONLERPSCALE"
 msgstr "Tahmin Lerp Ölçeği"
@@ -3889,7 +3877,7 @@ msgid "NETMNU_LERPTHRESHOLD"
 msgstr "Lerp Eşiği"
 
 msgid "NETMNU_HOSTOPTIONS"
-msgstr "Ev sahibi seçenekleri"
+msgstr "Sunucu seçenekleri"
 
 msgid "NETMNU_EXTRATICS"
 msgstr "Ekstra Tikler"
@@ -3898,7 +3886,7 @@ msgid "OPTVAL_CLASSIC"
 msgstr "Klasik (Daha Hızlı)"
 
 msgid "OPTVAL_PRECISE"
-msgstr "Kesin"
+msgstr "Hassas"
 
 msgid "OPTVAL_CAPPED"
 msgstr "Sınırlı"
@@ -3913,10 +3901,10 @@ msgid "OPTVAL_SPRITESPARTICLES"
 msgstr "Sprite'lar ve Parçacıklar"
 
 msgid "OPTVAL_MELT"
-msgstr "Eriyik"
+msgstr "Erime"
 
 msgid "OPTVAL_BURN"
-msgstr "Yanmak"
+msgstr "Yanma"
 
 msgid "OPTVAL_CROSSFADE"
 msgstr "Crossfade"
@@ -3926,10 +3914,10 @@ msgstr "Crossfade"
 # on a grammatical gender system). In English, due to the lack of a
 # grammatical gender system, both option values are the same.
 msgid "OPTVAL_SMOOTH_1"
-msgstr "Pürüzsüz"
+msgstr "Yumuşak"
 
 msgid "OPTVAL_SMOOTH_2"
-msgstr "Pürüzsüz"
+msgstr "Yumuşak"
 
 msgid "OPTVAL_TRANSLUCENT"
 msgstr "Yarı Saydam"
@@ -3971,19 +3959,19 @@ msgid "OPTVAL_ALLWEAPONS"
 msgstr "Tüm silahlar"
 
 msgid "OPTVAL_LEVELMILLISECONDS"
-msgstr "Seviye, milisaniye"
+msgstr "Bölüm, milisaniye"
 
 msgid "OPTVAL_LEVELSECONDS"
-msgstr "Seviye, saniye"
+msgstr "Bölüm, saniye"
 
 msgid "OPTVAL_LEVEL"
-msgstr "Seviye"
+msgstr "Bölüm"
 
 msgid "OPTVAL_HUBSECONDS"
 msgstr "Hub, saniye"
 
 msgid "OPTVAL_HUB"
-msgstr ""
+msgstr "Hub"
 
 msgid "OPTVAL_TOTALSECONDS"
 msgstr "Toplam, saniye"
@@ -4004,10 +3992,10 @@ msgid "OPTVAL_AMMOIMAGETEXT"
 msgstr "Resim ve Metin"
 
 msgid "OPTVAL_AMMOTEXTIMAGE"
-msgstr "Metin ve Görüntü"
+msgstr "Metin ve Resim"
 
 msgid "OPTVAL_SCRIPTSONLY"
-msgstr "Sadece Senaryolar"
+msgstr "Yalnızca Betikler"
 
 msgid "OPTVAL_ALL"
 msgstr "Tümü"
@@ -4031,7 +4019,7 @@ msgid "OPTVAL_ONFOROVERLAYONLY"
 msgstr "Yalnızca kaplama için etkin"
 
 msgid "OPTVAL_OVERLAYNORMAL"
-msgstr "Yer Kaplama+Normal"
+msgstr "Kaplama+Normal"
 
 msgid "OPTVAL_OVERLAYONLY"
 msgstr "Yalnızca Kaplama"
@@ -4055,16 +4043,16 @@ msgid "OPTVAL_NODOORS"
 msgstr "Kapılar hariç hepsi"
 
 msgid "OPTVAL_ITEMPICKUP"
-msgstr "Bir eşyayı almak"
+msgstr "Eşya Alma"
 
 msgid "OPTVAL_OBITUARIES"
-msgstr "Ölüm İlanları"
+msgstr "Ölüm Mesajları"
 
 msgid "OPTVAL_CRITICALMESSAGES"
 msgstr "Kritik Mesajlar"
 
 msgid "OPTVAL_NEVERFRIENDS"
-msgstr "Asla arkadaş değil"
+msgstr "Dostlar hariç"
 
 msgid "OPTVAL_ONLYMONSTERS"
 msgstr "Sadece canavarlar"
@@ -4100,7 +4088,7 @@ msgid "OPTVAL_MBF21STRICT"
 msgstr "MBF21 (katı)"
 
 msgid "OPTVAL_ZDOOM2063"
-msgstr ""
+msgstr "ZDoom 2.0.63"
 
 msgid "OPTVAL_ERRORS"
 msgstr "Hatalar"
@@ -4115,7 +4103,7 @@ msgid "OPTVAL_EVERYTHING"
 msgstr "Her şey"
 
 msgid "OPTVAL_HWPOLY"
-msgstr "Hızlandırılmış donanım"
+msgstr "Donanım hızlandırmalı"
 
 msgid "OPTVAL_SWDOOM"
 msgstr "Doom Yazılım Oluşturucu"
@@ -4124,13 +4112,13 @@ msgid "OPTVAL_SWDOOMTC"
 msgstr "Gerçek Renk SW Oluşturucu"
 
 msgid "OPTVAL_VANILLA"
-msgstr "Vanilya"
+msgstr "Vanilla"
 
 msgid "OPTVAL_VTFZDOOM"
-msgstr "ZDoom (Zorla)"
+msgstr "ZDoom (Zorunlu)"
 
 msgid "OPTVAL_VTFVANILLA"
-msgstr "Vanilya (Zorlanmış)"
+msgstr "Vanilla (Zorunlu)"
 
 msgid "OPTVAL_SMALL"
 msgstr "Küçük"
@@ -4145,7 +4133,7 @@ msgid "C_BRICK"
 msgstr "\\caTuğla"
 
 msgid "C_TAN"
-msgstr ""
+msgstr "\\cbTen rengi"
 
 msgid "C_GRAY"
 msgstr "\\ccGri"
@@ -4205,13 +4193,13 @@ msgid "C_DARKGRAY"
 msgstr "\\cuKoyu gri"
 
 msgid "C_CYAN"
-msgstr ""
+msgstr "\\cvCamgöbeği"
 
 msgid "C_ICE"
 msgstr "\\cwBuz"
 
 msgid "C_FIRE"
-msgstr "\\cxYangın"
+msgstr "\\cxAteş"
 
 msgid "C_SAPPHIRE"
 msgstr "\\cySafir"
@@ -4229,7 +4217,7 @@ msgid "OPTSTR_NOINTERPOLATION"
 msgstr "Enterpolasyon yok"
 
 msgid "OPTSTR_SPLINE"
-msgstr ""
+msgstr "Spline"
 
 msgid "DSPLYMNU_GLOPT"
 msgstr "Donanım Oluşturucu"
@@ -4244,14 +4232,13 @@ msgid "GLMNU_DYNLIGHT"
 msgstr "Dinamik Işık Seçenekleri"
 
 msgid "GLTEXMNU_SORTDRAWLIST"
-msgstr "Çizim listelerini dokuya göre sıralama"
+msgstr "Çizim listelerini dokuya göre sırala"
 
 msgid "GLLIGHTMNU_TITLE"
 msgstr "Dinamik Işıklar"
 
-#, fuzzy
 msgid "GLLIGHTMNU_LIGHTSENABLED"
-msgstr "Dinamik Işıklar (Donanım)"
+msgstr "Dinamik Işıklar"
 
 msgid "GLLIGHTMNU_LIGHTSPRITES"
 msgstr "Işıklar sprite'ları etkiler"
@@ -4299,7 +4286,7 @@ msgid "GLPREFMNU_PARTICLESTYLE"
 msgstr "Parçacık stili"
 
 msgid "GLPREFMNU_VRMODE"
-msgstr ""
+msgstr "Stereo 3D VR"
 
 msgid "GLPREFMNU_VRQUADSTEREO"
 msgstr "Dörtlü Stereoyu Etkinleştir"
@@ -4329,7 +4316,7 @@ msgid "OPTVAL_ANYFIXEDCOLORMAP"
 msgstr "Herhangi bir sabit renk haritası"
 
 msgid "OPTVAL_USEASPALETTE"
-msgstr "Palet olarak kullanın"
+msgstr "Palet olarak kullan"
 
 msgid "OPTVAL_BLEND"
 msgstr "Karışım"
@@ -4342,7 +4329,7 @@ msgstr "Karanlık"
 
 # This refers to the Doom Legacy port, not a legacy lighting style!
 msgid "OPTVAL_LEGACY"
-msgstr ""
+msgstr "Doom Legacy"
 
 msgid "OPTVAL_SOFTWARE"
 msgstr "Yazılım"
@@ -4363,7 +4350,7 @@ msgid "OPTVAL_PIXELFUZZ"
 msgstr "Piksel fuzz"
 
 msgid "OPTVAL_SMOOTHFUZZ"
-msgstr "Pürüzsüz fuzz"
+msgstr "Yumuşak fuzz"
 
 msgid "OPTVAL_SWIRLYFUZZ"
 msgstr "Girdaplı fuzz"
@@ -4384,7 +4371,7 @@ msgid "OPTVAL_GREENMAGENTA"
 msgstr "Yeşil/Macenta"
 
 msgid "OPTVAL_REDCYAN"
-msgstr "Kırmızı/Mavi"
+msgstr "Kırmızı/Camgöbeği"
 
 msgid "OPTVAL_AMBERBLUE"
 msgstr "Kehribar/Mavi"
@@ -4429,7 +4416,7 @@ msgid "TCMNU_MAGFILTER"
 msgstr "Yükseltme sırasında doğrusal filtre"
 
 msgid "TCMNU_MIPMAP"
-msgstr "Eşlenmiş dokular kullanın"
+msgstr "Mipmap'li dokuları kullan"
 
 msgid "AUTOMAPMNU_SHOWKEYS_ALWAYS"
 msgstr "Her zaman anahtarları göster"
@@ -4451,41 +4438,37 @@ msgid "TXT_LEFTTHEGAME"
 msgstr "%s oyundan ayrıldı"
 
 msgid "TXT_COULDNOTREAD"
-msgstr "%s' kayıt oyunu okunamadı."
+msgstr "'%s' kaydı okunamadı."
 
 msgid "TXT_NOINFOJSON"
-msgstr "%s' geçerli bir kayıt oyunu değil: Eksik 'info.json'."
+msgstr "%s' geçerli bir kayıt değil: 'info.json' eksik."
 
 msgid "TXT_FAILEDTOREADSG"
-msgstr "%s' içindeki kayıt oyunu bilgilerine erişilemedi."
+msgstr "'%s' içindeki kayıt bilgilerine erişilemedi."
 
 msgid "TXT_INCOMPATIBLESG"
-msgstr "%s' kayıt oyunu uyumsuz bir sürüme ait."
+msgstr "'%s' kaydı uyumsuz bir sürüme ait."
 
 msgid "TXT_OTHERENGINESG"
-msgstr "%s' kayıt oyunu başka bir ZDoom tabanlı motordan:"
+msgstr "'%s' kaydı başka bir ZDoom tabanlı motora ait:"
 
 msgid "TXT_TOOOLDSG"
-msgstr ""
-"%s' kayıt oyunu daha eski bir sürümden: %d (%e desteklenen en eski "
-"sürümdür)."
+msgstr "'%s' kaydı daha eski bir sürüme ait (%d). Desteklenen en eski sürüm: %e."
 
 # Shouldn’t this say “%e is the newest supported”?
 # — Undead
 # Ask Randi: The text is old. I won't change it.
 msgid "TXT_TOONEWSG"
-msgstr ""
-"%s' kayıt oyunu daha yeni bir sürümden: %d (%e desteklenen en yüksek "
-"sürümdür)."
+msgstr "'%s' kaydı daha yeni bir sürüme ait (%d). Desteklenen en yeni sürüm: %e."
 
 msgid "TXT_NOMAPSG"
-msgstr "%s' kayıt oyununda geçerli harita eksik."
+msgstr "'%s' kaydında geçerli harita eksik."
 
 msgid "TXT_NOGLOBALSJSON"
-msgstr "%s' geçerli bir kayıt oyunu değil: Eksik 'globals.json'."
+msgstr "%s' geçerli bir kayıt değil: 'globals.json' eksik."
 
 msgid "TXT_SGINFOERR"
-msgstr "%s' içindeki savegame bilgisine erişilemedi"
+msgstr "'%s' içindeki kayıt bilgilerine erişilemedi"
 
 msgid "TXT_SAVEPENDING"
 msgstr "Bir oyun kaydı hala beklemede."
@@ -4494,7 +4477,7 @@ msgid "TXT_NOTSAVEABLE"
 msgstr "Kaydedilebilir bir oyunda değil."
 
 msgid "TXT_NOTINLEVEL"
-msgstr "Bir seviyede değil"
+msgstr "Bir bölümde değil"
 
 msgid "TXT_SPPLAYERDEAD"
 msgstr "Oyuncu tek oyunculu bir oyunda öldü"
@@ -4507,7 +4490,7 @@ msgstr "Ekran görüntüsü oluşturulamadı."
 
 # As in paused by player %s.
 msgid "TXT_BY"
-msgstr "Tarafından %s"
+msgstr "Yapan: %s"
 
 msgid "HUDMNU_FLASH"
 msgstr "Ekran Karışım Seçenekleri"
@@ -4516,7 +4499,7 @@ msgid "GLMNU_3DMODE"
 msgstr "3D modu"
 
 msgid "HUDMNU_CROSSHAIRON"
-msgstr ""
+msgstr "Nişangah"
 
 msgid "MSGMNU_SUBTITLES"
 msgstr "Altyazılar"
@@ -4525,10 +4508,10 @@ msgid "HUDMNU_FONTOPTIONS"
 msgstr "Yazı Tipi Seçenekleri"
 
 msgid "FONTMNU_LOG"
-msgstr "Günlük ekranı için standart yazı tipi kullanın"
+msgstr "Günlük ekranında standart yazı tipini kullan"
 
 msgid "FONTMNU_DLG"
-msgstr "Diyaloglar için standart yazı tipi kullanın"
+msgstr "Diyaloglarda standart yazı tipini kullan"
 
 msgid "MISCMNU_QUICKEXIT"
 msgstr "Hızlı Çıkış"
@@ -4540,17 +4523,17 @@ msgid "DSPLYMNU_CUSTOMINVERTC1"
 msgstr "Özel Ters Renk Koyu"
 
 msgid "DSPLYMNU_CUSTOMINVERTC2"
-msgstr "Özel Ters Renkli Işık"
+msgstr "Özel Ters Renk Açık"
 
 msgid "DSPLYMNU_BOBFIRE"
-msgstr "Ateşleme sırasında bob miktarını görüntüleme"
+msgstr "Ateş ederken silah sallanması"
 
 # HUD->Scaling Options
 msgid "SCALEMNU_SCALECLASSIC"
-msgstr "Ara ve Ekran Kenarlığı Klasik Ölçeklendirme"
+msgstr "Ara Ekran ve Ekran Kenarlığında Klasik Ölçekleme"
 
 msgid "SCALEMNU_INTER"
-msgstr "Devre arası arka planı"
+msgstr "Ara ekran arka planı"
 
 msgid "SCALEMNU_BORDER"
 msgstr "Ekran kenarlığı"
@@ -4563,7 +4546,7 @@ msgstr "En boy oranı"
 
 # sv_alwaystally
 msgid "MISCMNU_ALWAYSTALLY"
-msgstr "Seviye Çıkışında Çetele Ekranını Göster"
+msgstr "Bölüm Çıkışında Sonuç Ekranını Göster"
 
 # this is '==0'
 msgid "OPTVAL_MODDEFINED"
@@ -4573,7 +4556,7 @@ msgid "OPTVAL_NOTHUBS"
 msgstr "Her zaman, hub'lar hariç"
 
 msgid "OPTVAL_WITHHUBS"
-msgstr "Her zaman, merkezler içinde bile"
+msgstr "Her zaman, hub'lar içinde de"
 
 msgid "CNTRLMNU_LAYOUT"
 msgstr "Tercih edilen klavye düzeni"
@@ -4582,17 +4565,16 @@ msgid "OPTVAL_CLASSICZ"
 msgstr "Klasik ZDoom"
 
 msgid "OPTVAL_MODERN"
-msgstr ""
+msgstr "Modern (WASD)"
 
-#, fuzzy
 msgid "OPTVAL_MODERNLEFT"
-msgstr "Modern (Tuş Takımı)"
+msgstr "Modern (Solak / Tuş Takımı)"
 
 msgid "MISCMNU_SETSLOTSTRICT"
 msgstr "Sıkı KEYCONF Silahlar/Oyuncular"
 
 msgid "MISCMNU_WIPERCENT"
-msgstr "Özet ekranında yüzdeleri kullanma"
+msgstr "Özet ekranında yüzde kullan"
 
 msgid "MISCMNU_CLEANSTAT"
 msgstr "Özet ekranında klasik ZDoom ölçeklendirme"
@@ -4639,7 +4621,7 @@ msgid "TAG_KNEELINGGUY"
 msgstr "Diz Çökmüş Adam"
 
 msgid "GMPLYMNU_MULTIPLAYERTHINGS"
-msgstr "Coop'ta çok oyunculu şeyler ortaya çıkarma"
+msgstr "Co-op'ta çok oyunculu nesneleri oluştur"
 
 msgid "DSPLYMNU_SPRITESHADOW"
 msgstr "Sprite gölgeleri"
@@ -4650,10 +4632,10 @@ msgstr "Canavarlar ve oyuncular"
 
 # the FOV slider
 msgid "DSPLYMNU_FOV"
-msgstr ""
+msgstr "Görüş Alanı"
 
 msgid "CMPTMNU_NOMBF21"
-msgstr "MBF21 özelliklerini devre dışı bırakma"
+msgstr "MBF21 özelliklerini kapat"
 
 msgid "ALTHUDMNU_SHOWTIMESTAT"
 msgstr "Zaman widget'ını göster"
@@ -4662,29 +4644,29 @@ msgid "CMPTMNU_VILEGHOSTS"
 msgstr "Ezilmiş canavarlar hayalet olarak dirilir"
 
 msgid "MISCMNU_FVIEWBOB"
-msgstr "Uçarken sallanmayı görüntüle"
+msgstr "Uçarken görüş sallanması"
 
 msgid "OB_DEMON1HIT"
 msgstr "%o, bir yılan tarafından sakat bırakıldı."
 
 msgid "AUTOMAPMNU_LINEANTIALIASING"
-msgstr "Antialias Hatları"
+msgstr "Çizgilerde kenar yumuşatma"
 
 msgid "GMPLYMNU_NOPLAYERCLIP"
-msgstr "Diğer oyuncuların arasından geçin ve ateş edin"
+msgstr "Diğer oyuncuların içinden geç ve ateş et"
 
 msgid "GMPLYMNU_SHAREKEYS"
-msgstr "Anahtarları tüm oyuncularla paylaşın"
+msgstr "Anahtarları tüm oyuncularla paylaş"
 
 msgid "GLPREFMNU_SPRBILLFACECAMERAFORCE"
 msgstr "Kameraya bakma modunun geçersiz kılınmasına izin verme"
 
 msgid "ALTHUDMNU_SWAPHEALTHARMOR"
-msgstr "Sağlık ve zırhı değiştir"
+msgstr "Sağlık ve zırhın yerini değiştir"
 
 # hud_oldscale
 msgid "SCALEMNU_HUD_OLDSCALE"
-msgstr "Klasik HUD ölçeklendirmesini kullanın"
+msgstr "Klasik HUD ölçeklemesini kullan"
 
 # hud_scalefactor
 msgid "SCALEMNU_HUD_SCALEFACTOR"
@@ -4692,11 +4674,11 @@ msgstr "HUD ölçek faktörü"
 
 # Any Actor that only appears in co-op is disabled
 msgid "GMPLYMNU_COOPTHINGS"
-msgstr "Çok oyunculu modda ortak nesneler oluşturun"
+msgstr "Çok oyunculuda yalnızca co-op nesnelerini oluştur"
 
 # Items that only appear in co-op are disabled
 msgid "GMPLYMNU_COOPITEMS"
-msgstr "Çok oyunculu modda ortak pikaplar oluşturun"
+msgstr "Çok oyunculuda yalnızca co-op eşyalarını oluştur"
 
 # Items are picked up client-side rather than fully taken by the client who
 # picked it up
@@ -4705,341 +4687,339 @@ msgstr "Oyuncular çok oyunculu modda eşyaların kendi kopyalarını alırlar"
 
 # Drops from Actors aren't picked up locally
 msgid "GMPLYMNU_NOLOCALDROP"
-msgstr "Düşen öğeleri istemci tarafında almayı devre dışı bırakma"
+msgstr "Düşen eşyaları istemci tarafında almayı kapat"
 
 # Disables autoloading save on death
-#, fuzzy
 msgid "MISCMNU_RESTARTONDEATH"
-msgstr "Ölüm halinde seviyeyi yeniden başlat"
+msgstr "Ölünce tabancayla baştan başla"
 
 # Resets inventory on every map
-#, fuzzy
 msgid "GMPLYMNU_PISTOLSTART"
-msgstr "Tabanca ile başlayın"
+msgstr "Her haritaya tabancayla başla"
 
 msgid "CMPTMNU_VOODOOZOMBIES"
-msgstr ""
+msgstr "Zombi oyuncu oluşumuna izin ver"
 
 msgid "CMPTMNU_FDTELEPORT"
-msgstr ""
+msgstr "Işınlanırken zemin Z'sini yok say"
 
 # Hardware Sprite Clipping mode that gives the illusion of a sprite being in a
 # different position than it really is, allowing it to be rendered under the
 # floor despite clipping
 msgid "OPTVAL_ANAMORPHIC"
-msgstr ""
+msgstr "Zorlanmış Perspektif"
 
 msgid "SNDMNU_FOOTSTEPVOLUME"
-msgstr ""
+msgstr "Ayak Sesi Seviyesi"
 
 msgid "ID24_GOTINCINERATOR"
-msgstr ""
+msgstr "Yakıcıyı aldın!"
 
 # Also known as Heatwave Generator.
 msgid "ID24_GOTCALAMITYBLADE"
-msgstr ""
+msgstr "Felaket Kılıcı'nı aldın! Vay be!"
 
 msgid "ID24_GOTFUELCAN"
-msgstr ""
+msgstr "Bir yakıt bidonu aldın."
 
 msgid "ID24_GOTFUELTANK"
-msgstr ""
+msgstr "Bir yakıt tankı aldın."
 
 msgid "TAG_ID24INCINERATOR"
-msgstr ""
+msgstr "Yakıcı"
 
 msgid "TAG_ID24CALAMITYBLADE"
-msgstr ""
+msgstr "Felaket Kılıcı"
 
 msgid "AMMO_ID24FUEL"
-msgstr ""
+msgstr "Yakıt Bidonu"
 
 msgid "AMMO_ID24FUELTANK"
-msgstr ""
+msgstr "Yakıt Tankı"
 
 msgid "ID24_CC_GHOUL"
-msgstr ""
+msgstr "Gulyabani"
 
 msgid "ID24_CC_BANSHEE"
-msgstr ""
+msgstr "Banshee"
 
 # Also known as Plasmaguy.
 msgid "ID24_CC_SHOCKTROOPER"
-msgstr ""
+msgstr "Şok Askeri"
 
 msgid "ID24_CC_MINDWEAVER"
-msgstr ""
+msgstr "Zihin Dokuyucu"
 
 msgid "ID24_CC_VASSAGO"
-msgstr ""
+msgstr "Vassago"
 
 msgid "ID24_CC_TYRANT"
-msgstr ""
+msgstr "Tiran"
 
 msgid "ID24_OB_GHOUL"
-msgstr ""
+msgstr "%o bir gulyabaninin enerji topunu yedi."
 
 msgid "ID24_OB_BANSHEE"
-msgstr ""
+msgstr "%o bir banshee tarafından yok edildi."
 
 msgid "ID24_OB_SHOCKTROOPER"
-msgstr ""
+msgstr "%o bir şok askeri tarafından eritildi."
 
 msgid "ID24_OB_MINDWEAVER"
-msgstr ""
+msgstr "%o bir zihin dokuyucu tarafından biçildi."
 
 msgid "ID24_OB_VASSAGO"
-msgstr ""
+msgstr "%o bir vassago tarafından kavruldu."
 
 msgid "ID24_OB_TYRANT"
-msgstr ""
+msgstr "%o bir tiran tarafından paramparça edildi."
 
 msgid "AUTOMAPMNU_SHOWLEVELNAME"
-msgstr ""
+msgstr "Bölüm adını göster"
 
 # As seen in Options - Customize Controls - Inventory for Heretic, Hexen and
 # Strife
 msgid "CNTRLMNU_INVENTORY_HOTKEYS"
-msgstr ""
+msgstr "Envanter Kısayol Tuşları"
 
 msgid "JOYMNU_HAPTICS"
-msgstr ""
+msgstr "Dokunsal geri bildirim gücü"
 
 msgid "JOYMNU_CURVE"
-msgstr ""
+msgstr "Tepki Eğrisi"
 
 msgid "JOYMNU_THRESHOLD"
-msgstr ""
+msgstr "Dijital Eşik"
 
 msgid "OPTVAL_LINEAR"
 msgstr "Doğrusal"
 
 msgid "OPTVAL_QUADRATIC"
-msgstr ""
+msgstr "Karesel"
 
 # The type of chat messages the player wants to be visible to them.
 msgid "NETMNU_CHATTYPE"
-msgstr ""
+msgstr "Sohbet Türü"
 
 msgid "OPTVAL_DISABLECHAT"
-msgstr ""
+msgstr "Kapalı"
 
 msgid "OPTVAL_TEAMONLYCHAT"
-msgstr ""
+msgstr "Yalnızca Takım"
 
 msgid "OPTVAL_GLOBALCHAT"
-msgstr "Küresel"
+msgstr "Genel"
 
 # Disables /me functionality in chat when displaying.
 msgid "NETMNU_NOBOLDCHAT"
-msgstr ""
+msgstr "Sohbette Kalın Yazıyı Kapat"
 
 # Turns off the sound that plays when someone receives a message.
 msgid "NETMNU_NOCHATSND"
-msgstr ""
+msgstr "Sohbet Sesini Kapat"
 
 # Tries to make online games less stuttery.
 msgid "NETMNU_BALANCETICS"
-msgstr ""
+msgstr "Bağlantıları Dengele"
 
 msgid "NETMNU_LIMITCONVO"
-msgstr ""
+msgstr "Konuşmaları Sunucuyla Sınırla"
 
 # Helps stop things like e.g. door open/close spam when playing online.
 msgid "NETMNU_REPEATCOOLDOWN"
-msgstr ""
+msgstr "Tekrarlanabilir Eylemlerde Bekleme Süresi"
 
 msgid "NETMNU_DISABLEPAUSE"
-msgstr ""
+msgstr "Duraklatmayı Kapat"
 
 msgid "OPTVAL_HOSTONLY"
-msgstr ""
+msgstr "Yalnızca Sunucu"
 
 # Type of vote system to use to bypass intermissions when playing online.
 msgid "NETMNU_READYTYPE"
-msgstr ""
+msgstr "Ara Ekranı Geçme Türü"
 
 msgid "OPTVAL_VOTE"
-msgstr ""
+msgstr "Oylama"
 
 msgid "OPTVAL_ANYONE"
-msgstr ""
+msgstr "Herkes"
 
 # If this percent of players or more are ready, starts a countdown when in
 # Vote intermission skip mode.
 msgid "NETMNU_READYPERCENT"
-msgstr ""
+msgstr "Geçme Oyu Yüzdesi"
 
 msgid "NETMNU_READYCOUNTDOWN"
-msgstr ""
+msgstr "Oylama Geri Sayımı (Saniye)"
 
 # Forces a cool down between chat messages for all players when playing
 # online.
 msgid "NETMNU_CHATSLOMO"
-msgstr ""
+msgstr "Sohbet Yavaş Modu (Saniye)"
 
 msgid "OPTMNU_HAPTICS"
-msgstr ""
+msgstr "Dokunsal geri bildirim seçenekleri"
 
 # How the engine should handle haptics in old mods
 msgid "HAPMNU_COMPAT"
-msgstr ""
+msgstr "Dokunsal geri bildirim uyumluluk düzeyi"
 
 msgid "OPTVAL_MATCH"
-msgstr ""
+msgstr "Eşleştir"
 
 msgid "OPTVAL_WARN"
-msgstr ""
+msgstr "Uyar"
 
 msgid "HAPMNU_OPTIONS"
-msgstr ""
+msgstr "Dokunsal geri bildirim kaynaklarını özelleştir"
 
 # Rumble when using ui elements
 msgid "HAPMNU_OPT_MENU"
-msgstr ""
+msgstr "Menü kullanımından"
 
 # Rumble when doing things such as pressing buttons and firing weapon
 msgid "HAPMNU_OPT_ACTION"
-msgstr ""
+msgstr "Eylemlerden"
 
 # Rumble when dying and getting hurt
 msgid "HAPMNU_OPT_DAMAGE"
-msgstr ""
+msgstr "Hasar alınca"
 
 # Rumble from bumping into things, crossing lines, and quakes
 msgid "HAPMNU_OPT_WORLD"
-msgstr ""
+msgstr "Dünyayla etkileşimden"
 
 msgid "PAUSE_STRING"
 msgstr "Duraklat"
 
 msgid "TAG_BACKPACK"
-msgstr ""
+msgstr "Sırt Çantası"
 
 msgid "TAG_ARMORBONUS"
-msgstr ""
+msgstr "Ruhani Zırh"
 
 msgid "TAG_GREENARMOR"
-msgstr ""
+msgstr "Güvenlik Zırhı"
 
 msgid "TAG_BLUEARMOR"
-msgstr ""
+msgstr "Savaş Zırhı"
 
 msgid "TAG_INVULSPHERE"
-msgstr ""
+msgstr "Dokunulmazlık Eseri"
 
 msgid "TAG_SOULSPHERE"
-msgstr ""
+msgstr "Ruh Küresi"
 
 msgid "TAG_MEGAPSHERE"
-msgstr ""
+msgstr "Mega Küre"
 
 msgid "TAG_INVISSPHERE"
-msgstr ""
+msgstr "Bulanıklık Eseri"
 
 msgid "TAG_RADSUIT"
-msgstr ""
+msgstr "Radyasyon Giysisi"
 
 msgid "TAG_VISOR"
-msgstr ""
+msgstr "Işık Yükseltici Vizör"
 
 msgid "TAG_ALLMAP"
-msgstr ""
+msgstr "Bilgisayar Haritası"
 
 msgid "TAG_BERSERK"
-msgstr ""
+msgstr "Berserk Paketi"
 
 msgid "TAG_HEALTHBONUS"
-msgstr ""
+msgstr "Sağlık İksiri"
 
 msgid "TAG_STIMPACK"
-msgstr ""
+msgstr "Uyarıcı"
 
 msgid "TAG_MEDIKIT"
-msgstr ""
+msgstr "Medikit"
 
 msgid "TAG_BLUECARD"
-msgstr ""
+msgstr "Mavi Anahtar Kartı"
 
 msgid "TAG_YELLOWCARD"
-msgstr ""
+msgstr "Sarı Anahtar Kartı"
 
 msgid "TAG_REDCARD"
-msgstr ""
+msgstr "Kırmızı Anahtar Kartı"
 
 msgid "TAG_BLUESKULL"
-msgstr ""
+msgstr "Mavi Kafatası Anahtarı"
 
 msgid "TAG_YELLOWSKULL"
-msgstr ""
+msgstr "Sarı Kafatası Anahtarı"
 
 msgid "TAG_REDSKULL"
-msgstr ""
+msgstr "Kırmızı Kafatası Anahtarı"
 
 msgid "TAG_GLASSOFWATER"
-msgstr ""
+msgstr "Bir Bardak Su"
 
 msgid "TAG_BOWLOFFRUIT"
-msgstr ""
+msgstr "Bir Kase Meyve"
 
 msgid "TAG_BOWLOFVEGETABLES"
-msgstr ""
+msgstr "Bir Kase Sebze"
 
 msgid "TAG_BREAKFAST"
-msgstr ""
+msgstr "Süper Şarjlı Kahvaltı"
 
 msgid "TAG_REPELLENT"
-msgstr ""
+msgstr "Balçık Kovucu"
 
 msgid "TAG_CHEXARMOR"
-msgstr ""
+msgstr "Chex® Zırhı"
 
 msgid "TAG_SUPERCHEXARMOR"
-msgstr ""
+msgstr "Süper Chex® Zırhı"
 
 msgid "TAG_CHEXMAP"
-msgstr ""
+msgstr "Bilgisayar Alanı Haritası"
 
 msgid "TAG_SLIMESUIT"
-msgstr ""
+msgstr "Balçık Geçirmez Giysi"
 
 msgid "TAG_ZORCHPACK"
-msgstr ""
+msgstr "Zorch Paketi"
 
 msgid "TAG_CBLUEKEY"
-msgstr ""
+msgstr "Mavi Anahtar"
 
 msgid "TAG_CYELLOWKEY"
-msgstr ""
+msgstr "Sarı Anahtar"
 
 msgid "TAG_CREDKEY"
-msgstr ""
+msgstr "Kırmızı Anahtar"
 
 # Option to make the view weapon sprites be lit exactly as the sector's
 # brightness. Without this option, weapon sprites are generally brighter
 # compared to the sector's brightness
 msgid "GLPREFMNU_WPNPURELIGHT"
-msgstr ""
+msgstr "Silah sprite'larında sektör parlaklığını kullan"
 
 # Mark the player as ready to advance during the intermission in multiplayer
 # games
 msgid "NET_CONTINUE_MKB"
-msgstr ""
+msgstr "Hazır olmak için Boşluk'a veya sol fare tuşuna bas"
 
 msgid "NET_CONTINUE_CONTROLLER"
-msgstr ""
+msgstr "Hazır olmak için A'ya bas"
 
 msgid "NET_CONTINUE_JOYSTICK"
-msgstr ""
+msgstr "Hazır olmak için Joy 1'e bas"
 
 msgid "GMPLYMNU_REMEMBERWEAP"
-msgstr ""
+msgstr "Yeniden doğunca seçili silahı hatırla"
 
 msgid "CNTRLMNU_COOPSPYPREV"
-msgstr ""
+msgstr "Co-op izleme: önceki"
 
 msgid "CNTRLMNU_COOPSPYCANCEL"
-msgstr ""
+msgstr "Co-op izlemeyi bitir"
 
 msgid "DSPLYMNU_BRIGHTNESS"
 msgstr "Parlaklık"
@@ -5054,31 +5034,25 @@ msgid "DSPLYMNU_SATURATION"
 msgstr "Doygunluk"
 
 msgid "OPTMNU_ACCESSIBILITY"
-msgstr "Erişebilirlik Seçenekleri"
+msgstr "Erişilebilirlik Seçenekleri"
 
-#, fuzzy
 msgid "OPTVAL_SMOOTH"
-msgstr "Pürüzsüz"
+msgstr "Yumuşak"
 
-#, fuzzy
 msgid "TAG_MACIL"
 msgstr "Macil"
 
-#, fuzzy
 msgid "TAG_MAULER"
 msgstr "Parçalayıcı"
 
-#, fuzzy
 msgid "TAG_GLAUNCHER"
 msgstr "El Bombası Fırlatıcı"
 
-#, fuzzy
 msgid "OPTVAL_VTAVANILLA"
-msgstr "Otomatik (Vanilya Tercihli)"
+msgstr "Otomatik (Vanilla Tercihli)"
 
-#, fuzzy
 msgid "OPTVAL_VTAZDOOM"
-msgstr "Otomatik (ZDoom Tercih Edilir)"
+msgstr "Otomatik (ZDoom Tercihli)"
 
 msgid "STSTR_DQD{ON|OFF}"
 msgstr "Dokunulmazlık Modu: {AÇIK|KAPALI}"
@@ -5087,11 +5061,10 @@ msgid "STSTR_DQD2{ON|OFF}"
 msgstr "Nihai Dokunulmazlık Modu: {AÇIK|KAPALI}"
 
 msgid "STSTR_NC{ON|OFF}"
-msgstr "Klipsleme Yok Modu: {AÇIK|KAPALI}"
+msgstr "Duvardan Geçme Modu: {AÇIK|KAPALI}"
 
-#, fuzzy
 msgid "STSTR_NC2{ON|OFF}"
-msgstr "Klipsleme Yok Modu 2: {AÇIK|KAPALI}"
+msgstr "3D Duvardan Geçme Modu: {AÇIK|KAPALI}"
 
 msgid "TXT_BUDDHA{ON|OFF}"
 msgstr "Buda modu: {AÇIK|KAPALI}"
@@ -5131,7 +5104,426 @@ msgstr "Doku Modu: {AÇIK|KAPALI}"
 
 msgctxt "chex"
 msgid "STSTR_DQD{ON|OFF}"
-msgstr "Yenilmez {Mod: AÇIK|Modu: KAPALI}"
+msgstr "Yenilmezlik Modu: {AÇIK|KAPALI}"
 
 msgid "MSG{ON|OFF}"
 msgstr "Mesajlar: {AÇIK|KAPALI}"
+
+msgid "AUTOMAPMNU_MATCHSTATUSBAR"
+msgstr "HUD durum çubuğuyla eşleştir"
+
+msgid "AUTOMAPMNU_SHOWSEENITEMS"
+msgstr "Eşyaları göster"
+
+msgid "AUTOMAPMNU_SHOWSEENMONSTERS"
+msgstr "Canavarları göster"
+
+msgid "AUTOMAPMNU_SHOWSEENCORPSES"
+msgstr "Cesetleri göster"
+
+msgid "AUTOMAPMNU_SHOWSEENFRIENDLIES"
+msgstr "Dost karakterleri göster"
+
+msgid "AUTOMAPMNU_SHOWSEENDECORATIONS"
+msgstr "Dekorları göster"
+
+msgid "OPTVAL_MONSTERS"
+msgstr "Canavarlar"
+
+msgid "JOYMNU_ANALOGRUN"
+msgstr "Analog Koşma"
+
+msgid "ACCMNU_TOOLTIP_LINES"
+msgstr "İpucu Satır Sayısı"
+
+msgid "ACCMNU_TOOLTIP_SPEED"
+msgstr "İpucu Kaydırma Hızı"
+
+msgid "ACCMNU_TOOLTIP_DELAY"
+msgstr "İpucu Kaydırma Gecikmesi"
+
+msgid "ACCMNU_TOOLTIP_ALPHA"
+msgstr "İpucu Arka Plan Saydamlığı"
+
+msgid "ACCMNU_TOOLTIP_CAP"
+msgstr "İpucu Genişliğini Sınırla"
+
+msgid "ACCMNU_TOOLTIP_SCALE"
+msgstr "Büyük İpucu Metni"
+
+msgid "ACCMNU_TOOLTIP_EXAMPLE"
+msgstr ""
+"Bu örnek bir ipucudur.\n"
+"Burada bazı ek bilgiler var.\n"
+"…\n"
+"Burada da hiç bitmeyecekmiş gibi uzayıp giden, söyleyecek ilginç hiçbir şeyi olmayan ve görünüşe göre yalnızca geliştiriciler bir seçeneğin ne işe yaradığını anlatmakta zorlandığı için bu kadar uzun olan bir metin satırı var."
+
+msgid "ACCMNU_TOOLTIP"
+msgstr "İpuçları"
+
+msgid "ACCMNU_LIGHT_EXTRA"
+msgstr "Ek Aydınlatma"
+
+msgid "ACCMNU_TOOLTIP_LIGHT_RADIUS"
+msgstr "Oyuncunun çevresindeki ışık yarıçapını harita birimi cinsinden belirler. Daha yüksek değerler sahneyi aydınlatır."
+
+msgid "ACCMNU_TOOLTIP_LIGHT_EXTRA"
+msgstr "Mevcut aydınlatma modunu koruyarak sektör ışık seviyelerine eklenecek ışık miktarı."
+
+msgid "ACCMNU_LIGHT_RADIUS"
+msgstr "Oyuncu Işık Yarıçapı"
+
+msgid "ACCMNU_LIGHT"
+msgstr "Aydınlatma"
+
+msgid "DSPLYMNU_ROCKETEXPSTYLE"
+msgstr "Patlama Görünüm Stili"
+
+msgid "OPTVAL_ROCKETEXP_STYLE_ADD"
+msgstr "Toplamalı"
+
+msgid "OPTVAL_ROCKETEXP_STYLE_TRANS"
+msgstr "Saydam"
+
+msgid "OPTVAL_LAX"
+msgstr "Esnek"
+
+msgid "OPTVAL_STRICT"
+msgstr "Katı"
+
+msgid "PICKER_FILELOADING"
+msgstr "Dosya Yükleme"
+
+msgid "DSPLYMNU_IMAGEADJUST"
+msgstr "Görüntü Kalibrasyonu"
+
+msgid "DSPLYMNU_IMAGEADJUST_TOP1"
+msgstr "Normal izleme mesafesinden bu kaydırıcıları ayarlayın."
+
+msgid "DSPLYMNU_IMAGEADJUST_TOP2"
+msgstr "Ölçek büyütme/süper örnekleme hatalı sonuç verebilir."
+
+msgid "DSPLYMNU_IMAGEADJUST_TOP3"
+msgstr "Ayarlamadan önce lütfen bunları kapatın."
+
+msgid "DSPLYMNU_TOOLTIP_GAMMA"
+msgstr "Monitörünüzün sınırlamalarını telafi eder. Dikey gri bloklar kaybolana kadar ayarlayın. Bunu oyunu aydınlatmak için değil, yalnızca görüntünün kurulumunuza göre kalibre edilmesi için kullanın."
+
+msgid "DSPLYMNU_BLACKPOINT"
+msgstr "Siyah nokta telafisi"
+
+msgid "DSPLYMNU_TOOLTIP_BLACKPOINT"
+msgstr "Koyu pikselleri doğru gösteremeyen monitörleri telafi eder. Çapraz beyaz bloklar kaybolana kadar ayarlayın. Bunu oyunu aydınlatmak için değil, yalnızca görüntünün kurulumunuza göre kalibre edilmesi için kullanın."
+
+msgid "DSPLYMNU_TOOLTIP_IMAGEADJUST_RESET"
+msgstr "Bu menüdeki tüm seçenekleri varsayılan ayarlara sıfırlar."
+
+msgid "DSPLYMNU_TOOLTIP_BRIGHTNESS"
+msgstr "Doğrusal parlaklık ayarı uygular. Kişisel zevkinize göre ya da karanlıkta görmek için ayarlayın."
+
+msgid "DSPLYMNU_TOOLTIP_CONTRAST"
+msgstr "Benzer renkler arasındaki algılanan farkı ayarlar. Görüntünün ne kadar keskin ya da soluk görüneceğini belirler. Kişisel zevkinize göre ayarlayın."
+
+msgid "DSPLYMNU_TOOLTIP_SATURATION"
+msgstr "Renklerin yoğunluğunu ayarlar; görüntüyü daha canlı ya da daha soluk gösterir. Kişisel zevkinize göre ayarlayın."
+
+msgid "DSPLYMNU_IMAGEADJUST_BOTTOM"
+msgstr "Bu alan düz bir gri renk gibi görünene kadar ayarlayın."
+
+msgid "ACTION_COPYTOCLIPBOARD"
+msgstr "Panoya kopyala"
+
+msgid "ACTION_RESTART"
+msgstr "Yeniden Başlat"
+
+msgid "ACTION_ABORT"
+msgstr "İptal Et"
+
+msgid "ACTION_STARTGAME"
+msgstr "Oyunu Başlat"
+
+msgid "ACTION_KICK"
+msgstr "At"
+
+msgid "ACTION_BAN"
+msgstr "Yasakla"
+
+msgid "ERRORMNU_SAVE"
+msgstr "Raporu Kaydet"
+
+msgid "ERROR_FATAL"
+msgstr "Kritik Hata"
+
+msgid "ERROR_ABORT"
+msgstr "Çalışma devam edemedi."
+
+msgid "FILEPICKER_ANY"
+msgstr "Tüm Dosyalar"
+
+msgid "FILEPICKER_REPORTS"
+msgstr "Çökme Raporu Zip Dosyaları"
+
+msgid "HAPMNU_TITLE"
+msgstr "Dokunsal Geri Bildirim Seçenekleri"
+
+msgid "CMPTMNU_AUTO"
+msgstr "Uyumluluk ayarlarını otomatik algıla"
+
+msgid "CMPTMNU_IGNOREWAD"
+msgstr "WAD uyumluluk ayarlarını yok say"
+
+msgid "CMPTMNU_MAP_YES"
+msgstr "(WAD: Evet)"
+
+msgid "CMPTMNU_MAP_NO"
+msgstr "(WAD: Hayır)"
+
+msgid "CMPTMNU_AUTO_YES"
+msgstr "(Otomatik: Evet)"
+
+msgid "CMPTMNU_MAP_YES_IGN"
+msgstr "(WAD: Evet, yok sayıldı)"
+
+msgid "CMPTMNU_MAP_NO_IGN"
+msgstr "(WAD: Hayır, yok sayıldı)"
+
+msgid "DSPLYMNU_POWERUPFADE"
+msgstr "Güçlendirici renk tonu yoğunluğu"
+
+msgid "PICKER_PLAYERCLASS"
+msgstr "Oyuncu Sınıfı"
+
+msgid "OPTVAL_SBSLETTERBOX"
+msgstr "Yan Yana, Siyah Şeritli"
+
+msgid "CMPTMNU_NOCOUNTLOST"
+msgstr "Kayıp Ruhları canavar sayısına katma"
+
+msgid "OPTVAL_DIRECTMIX"
+msgstr "Doğrudan Karışım"
+
+msgid "OPTVAL_SUPERSTEREO"
+msgstr "Süper Stereo"
+
+msgid "OPENALMNU_MUSICMODE"
+msgstr "Müzik Modu"
+
+msgid "OPENALMNU_SUPERSTEREOWIDTH"
+msgstr "Süper Stereo Genişliği"
+
+msgid "CNTRLMNU_ADJUST_LIGHTS"
+msgstr "Aydınlatma Ayarı"
+
+msgid "ACTION_OPENWADDIR"
+msgstr "WAD'lara Göz At"
+
+msgid "ACTION_OPENCONFIGDIR"
+msgstr "Yapılandırmalara Göz At"
+
+msgid "OPTMNU_OPENWADS"
+msgstr "IWAD Klasörüne Göz At"
+
+msgid "SNDMNU_NOMIDIOPTIONS"
+msgstr "MIDI cihazının ayarlanabilir seçeneği yok."
+
+msgid "CMPTMNU_EMULATEMIKOPORTALS"
+msgstr "Mikoportalları taklit et"
+
+msgid "HUDMNU_CROSSHAIRCOLORFULL"
+msgstr "Tam sağlıkta nişangah rengi"
+
+msgid "HUDMNU_CROSSHAIRCOLORMAX"
+msgstr "Maksimum sağlıkta nişangah rengi"
+
+msgid "HUDMNU_CROSSHAIRCOLORS"
+msgstr "Dinamik nişangah renkleri"
+
+msgid "HUDMNU_CROSSHAIRYOFFSET"
+msgstr "Nişangah dikey kayması"
+
+msgid "VALFORMAT_DB"
+msgstr "%s dB"
+
+msgid "VALFORMAT_DB_P_METER"
+msgstr "%s dB/m"
+
+msgid "VALFORMAT_DEGREES"
+msgstr "%s°"
+
+msgid "VALFORMAT_FPS"
+msgstr "%s fps"
+
+msgid "VALFORMAT_HZ"
+msgstr "%s Hz"
+
+msgid "VALFORMAT_METER"
+msgstr "%s m"
+
+msgid "VALFORMAT_MSECOND"
+msgstr "%s ms"
+
+msgid "VALFORMAT_MULTIPLIER"
+msgstr "%s ×"
+
+msgid "VALFORMAT_PERCENT"
+msgstr "%%%s"
+
+msgid "VALFORMAT_SECOND"
+msgstr "%s sn"
+
+msgid "MAPCOLORMNU_SECTORFILLALPHA"
+msgstr "Dolgu Saydamlığı"
+
+msgid "MAPCOLORMNU_SECTORFILLCOLOR"
+msgstr "Dolgu Rengi"
+
+msgid "ACCMNU_DOUBLECLICK_THRESHOLD"
+msgstr "Çift Tıklama Eşiği"
+
+msgid "ACCMNU_TOOLTIP_DOUBLECLICK_THRESHOLD"
+msgstr "Çift tıklama sayılması için art arda iki tuşa basma arasındaki süre"
+
+msgid "UPDATER_CHECK_FOR_UPDATES"
+msgstr "Güncellemeleri Denetle"
+
+msgid "UPDATER_PROMPT_TO_INSTALL"
+msgstr "Yüklemeden önce sor"
+
+msgid "UPDATER_SETTINGS"
+msgstr "Güncelleyici Ayarları"
+
+msgid "UPDATER_INTERVAL"
+msgstr "Denetleme sıklığı:"
+
+msgid "UPDATER_UPDATE_AVAILABLE"
+msgstr "Yeni Güncelleme Var"
+
+msgid "UPDATER_UPDATE_SKIP"
+msgstr "Güncellemeyi Atla"
+
+msgid "UPDATER_TITLE"
+msgstr "Güncelleme Denetleyicisi"
+
+msgid "UPDATER_DISABLE"
+msgstr "Güncelleme Denetleyicisini Kapat"
+
+msgid "UPDATER_CHECK_FAILED"
+msgstr "Güncelleme Denetlenemedi"
+
+msgid "UPDATER_UPDATE_FAILED"
+msgstr "Güncelleme Başarısız"
+
+msgid "UPDATER_YES_PROMPT"
+msgstr "Evet, güncellemeleri yüklemeden önce sor"
+
+msgid "UPDATER_DISMISS_UPDATE"
+msgstr "Güncelleme yok sayılsın mı?"
+
+msgid "UPDATER_ASK_AUTO"
+msgstr ""
+"Güncellemeler otomatik olarak denetlensin mi?\n"
+"(bunu daha sonra seçenekler sekmesinden değiştirebilirsiniz)"
+
+msgid "UPDATER_ASK_INTERVAL"
+msgstr ""
+"Güncellemeler ne sıklıkla denetlensin?\n"
+"(bunu daha sonra seçenekler sekmesinden değiştirebilirsiniz)"
+
+msgid "UPDATER_ZIP_FAIL"
+msgstr "Zip dosyası açılamadı"
+
+msgid "UPDATER_ZIP_ERROR"
+msgstr "Zip çıkarılamadı, hata: '{}', yazılan dosya: '{}'"
+
+msgid "UPDATER_UPDATING"
+msgstr "Güncelleniyor..."
+
+msgid "UPDATER_STARTING"
+msgstr "İndirme Başlıyor..."
+
+msgid "UPDATER_SUCCESS"
+msgstr "Güncelleme başarılı, başlatıcı şimdi yeniden başlayacak."
+
+msgid "UPDATER_UP_TO_DATE"
+msgstr "Güncel!"
+
+msgid "UPDATER_CANCELLED"
+msgstr "Güncelleme iptal edildi"
+
+msgid "UPDATER_INVALID_JSON"
+msgstr "Geçersiz Güncelleme JSON'u"
+
+msgid "UPDATER_NOT_A_DIR"
+msgstr "'{}' bir klasör değil"
+
+msgid "OPTVAL_DISABLE"
+msgstr "Kapalı"
+
+msgid "OPTVAL_NOTIFY"
+msgstr "Bildir"
+
+msgid "OPTVAL_DAILY"
+msgstr "Günlük"
+
+msgid "OPTVAL_WEEKLY"
+msgstr "Haftalık"
+
+msgid "OPTVAL_MONTHLY"
+msgstr "Aylık"
+
+msgid "TXT_DOWNLOADING"
+msgstr "İndiriliyor"
+
+msgid "TXT_EXPERIMENTAL"
+msgstr "Deneysel"
+
+msgid "TXT_UPDATE"
+msgstr "Güncelle"
+
+msgid "TXT_UPDATED"
+msgstr "Güncellendi"
+
+msgid "TXT_CANCELLED"
+msgstr "İptal edildi"
+
+msgid "TXT_BACK"
+msgstr "Geri"
+
+msgid "TXT_DISMISS"
+msgstr "Kapat"
+
+msgid "TXT_SKIP"
+msgstr "Atla"
+
+msgid "TXT_CONFIRM"
+msgstr "Onayla"
+
+msgid "TXT_OK"
+msgstr "Tamam"
+
+msgid "CMPTMNU_TRANSFERSECRET"
+msgstr "BOOM'un zemin değiştiren özel eylemi gizli alanı aktarır"
+
+msgid "CMPTMNU_HITSCANSWITCHES"
+msgstr "Vurulabilir düğmeleri yalnızca anlık atışlar tetikler"
+
+msgid "CMPTMNU_MONSTERPROJLINES"
+msgstr "Doom II'nin canavar mermileri çizgileri tetikler"
+
+msgid "CMPTMNU_INFINITEMELEE"
+msgstr "Sonsuz dikey yakın dövüş menzili"
+
+msgid "CMPTMNU_BOOMUSEBLOCKING"
+msgstr "Özel çizgiler PassUse olmadan <use> eylemini engeller"
+
+msgid "CMPTMNU_BOOMSCROLLSTRICT"
+msgstr "Katı Boom kaydırıcı fiziğini kullan"
+
+msgid "CMPTMNU_NOSOULCEILBOUNCE"
+msgstr "Kayıp Ruhlar tavandan sekmez"
+
+msgid "PICKER_THEME"
+msgstr "Tema"
+
+msgid "OPTVAL_LIGHT"
+msgstr "Açık"

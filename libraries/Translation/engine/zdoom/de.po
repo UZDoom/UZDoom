@@ -2,15 +2,15 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-09-19 22:51+0000\n"
-"Last-Translator: Tim Richter <raymond_fry@users.noreply.hosted.weblate.org>\n"
+"PO-Revision-Date: 2026-12-15 09:51+0000\n"
+"Last-Translator: heiko123abc <heiko123abc@users.noreply.hosted.weblate.org>\n"
 "Language-Team: German <https://hosted.weblate.org/projects/uzdoom/zdoom-engine-strings/de/>\n"
 "Language: de\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 2026.10.dev0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid "PRESSKEY"
 msgstr "Drücke eine Taste."
@@ -2965,7 +2965,7 @@ msgid "GMPLYMNU_INFINITEAMMO"
 msgstr "Unendlich Munition"
 
 msgid "GMPLYMNU_INFINITEINVENTORY"
-msgstr "Unendliche Gegenstände"
+msgstr "Unendlich Gegenstände"
 
 msgid "GMPLYMNU_NOMONSTERS"
 msgstr "Keine Monster"
@@ -2977,7 +2977,7 @@ msgid "GMPLYMNU_MONSTERSRESPAWN"
 msgstr "Monster kehren zurück"
 
 msgid "GMPLYMNU_NORESPAWN"
-msgstr "Kein Zurückkehren"
+msgstr "Monster erscheinen nicht wieder"
 
 msgid "GMPLYMNU_ITEMSRESPAWN"
 msgstr "Gegenstände erscheinen wieder"
@@ -2992,7 +2992,7 @@ msgid "GMPLYMNU_INSTANTREACTION"
 msgstr "Alptraum Monsterreflexe"
 
 msgid "GMPLYMNU_DEGENERATION"
-msgstr "Entartung"
+msgstr "Degeneration"
 
 msgid "GMPLYMNU_NOAUTOAIM"
 msgstr "Zielautomatik zulassen"
@@ -3031,7 +3031,7 @@ msgid "GMPLYMNU_DONTCHECKAMMO"
 msgstr "Munition beim Waffenwechsel prüfen"
 
 msgid "GMPLYMNU_KILLBOSSSPAWNS"
-msgstr "Icons Tod tötet seine Lakaien"
+msgstr "Tod des Zeichens der Sünde tötet seine Lakaien"
 
 msgid "GMPLYMNU_NOCOUNTENDMONSTER"
 msgstr "Monster in Level-Beenden-Sektor zählen"
@@ -3064,7 +3064,7 @@ msgid "GMPLYMNU_ALLOWEXIT"
 msgstr "Verlassen erlauben"
 
 msgid "GMPLYMNU_BARRELSRESPAWN"
-msgstr "Fässer kehren zurück"
+msgstr "Fässer erscheinen wieder"
 
 msgid "GMPLYMNU_RESPAWNPROTECTION"
 msgstr "Respawn-Schutz"
@@ -3172,7 +3172,7 @@ msgid "CMPTMNU_ANYBOSSDEATH"
 msgstr "Jeder Boss-Tod zählt für Spezialaktionen"
 
 msgid "CMPTMNU_NODOORLIGHT"
-msgstr "BOOM-Türlichteffekt deaktivieren"
+msgstr "BOOM Türlichteffekt deaktivieren"
 
 msgid "CMPTMNU_LIGHT"
 msgstr "Finde benachbartes Licht wie in Doom"
@@ -3208,13 +3208,13 @@ msgid "CMPTMNU_WALLRUN"
 msgstr "Ermögliche Wandrennen"
 
 msgid "CMPTMNU_RAVENSCROLL"
-msgstr "Raven-Scroller benutzen originale Geschwindigkeit"
+msgstr "Raven Scroller benutzen originale Geschwindigkeit"
 
 msgid "CMPTMNU_TRACE"
 msgstr "Selbstreferenzierende Sektoren blockieren keine Schüsse"
 
 msgid "CMPTMNU_HITSCAN"
-msgstr "Benutze Original-Doom-Code für Hitscan-Checks"
+msgstr "Ursprünglichen Doom Code für Hitscan Checks benutzen"
 
 msgid "CMPTMNU_MISSILECLIP"
 msgstr "Benutze Doom-Größen für Kollisionen mit Projektilen"
@@ -3232,7 +3232,7 @@ msgid "CMPTMNU_SPRITESORT"
 msgstr "Umgekehrte Spritesortierung"
 
 msgid "CMPTMNU_SOUNDBEHAVIOR"
-msgstr "Sound-Verhalten"
+msgstr "Soundverhalten"
 
 msgid "CMPTMNU_SOUNDSLOTS"
 msgstr "Soundsystem für geräuschlosen BFG Trick einschränken"
@@ -3259,7 +3259,7 @@ msgid "CMPTMNU_CHECKSWITCHRANGE"
 msgstr "Erlaube fehlerhaftes CheckSwitchRange Verhalten"
 
 msgid "CMPTMNU_RAILINGHACK"
-msgstr "Fehlerhafte Strife-Geländer"
+msgstr "Fehlerhafte Strife Geländer"
 
 msgid "CMPTMNU_EXPLODE1"
 msgstr "Keine vertikale Bewegung durch Explosionen"
@@ -3439,7 +3439,7 @@ msgid "MAPCOLORMNU_COUNTITEMCOLOR"
 msgstr "Zähle Gegenstände"
 
 msgid "MAPCOLORMNU_OVERLAY"
-msgstr "Overlay-Modus"
+msgstr "Overlay Modus"
 
 msgid "MAPCOLORMNU_OVCHEATMODE"
 msgstr "Overlay-Cheatmodus"
@@ -3583,7 +3583,7 @@ msgid "SCRBRDMNU_OTHERPLAYERCOLOR"
 msgstr "Andere Spielerfarbe"
 
 msgid "SCRBRDMNU_DEATHMATCH"
-msgstr "Deathmatch-Optionen"
+msgstr "Deathmatch Optionen"
 
 msgid "SCRBRDMNU_TEAMDEATHMATCH"
 msgstr "Team-Deathmatch-Optionen"
@@ -3619,7 +3619,7 @@ msgid "ALTHUDMNU_SHOWTIME"
 msgstr "Zeit anzeigen"
 
 msgid "ALTHUDMNU_TIMECOLOR"
-msgstr "Zeit-Farbe"
+msgstr "Zeit Farbe"
 
 msgid "ALTHUDMNU_SHOWLAG"
 msgstr "Netzwerklatenz anzeigen"
@@ -3658,10 +3658,10 @@ msgid "ALTHUDMNU_TITLECOLOR"
 msgstr "Farbe für Levelnamen"
 
 msgid "ALTHUDMNU_MAPTIMECOLOR"
-msgstr "Farbe für Level-Zeit"
+msgstr "Farbe für Levelzeit"
 
 msgid "ALTHUDMNU_HUBTIMECOLOR"
-msgstr "Farbe für Hub-Zeit"
+msgstr "Farbe für Hubzeit"
 
 msgid "ALTHUDMNU_TOTALTIMECOLOR"
 msgstr "Farbe für Gesamtzeit"
@@ -3673,10 +3673,10 @@ msgid "ALTHUDMNU_COORDINATEMODE"
 msgstr "Koordinatenmodus"
 
 msgid "ALTHUDMNU_STATSNAMECOLOR"
-msgstr "Farbe für Statistik-Namen"
+msgstr "Farbe für Statistik (Namen)"
 
 msgid "ALTHUDMNU_STATSCOLOR"
-msgstr "Farbe für Statistik-Nummern"
+msgstr "Farbe für Statistik (Zahlen)"
 
 msgid "DSPLYMNU_CAPFPS"
 msgstr "Renderinterpolation"
@@ -3709,10 +3709,10 @@ msgid "DSPLYMNU_GZDFULLBRIGHT"
 msgstr "Ignoriere Sektorfarbe bei voller Helligkeit"
 
 msgid "DSPLYMNU_SCALEFUZZ"
-msgstr "Fuzz-Effekt Skalieren"
+msgstr "Unschärfeeffekt Skalieren"
 
 msgid "DSPLYMNU_DRAWFUZZ"
-msgstr "Benutzter Fuzz-Effekt"
+msgstr "Benutzter Unschärfeeffekt"
 
 msgid "DSPLYMNU_OLDTRANS"
 msgstr "Klasssische Transparenz"
@@ -3724,10 +3724,10 @@ msgid "DSPLYMNU_ROCKETTRAILS"
 msgstr "Raketenschweife"
 
 msgid "DSPLYMNU_BLOODTYPE"
-msgstr "Blut-Typ"
+msgstr "Blut"
 
 msgid "DSPLYMNU_PUFFTYPE"
-msgstr "Pistolenrauch-Typ"
+msgstr "Pistolenrauch"
 
 msgid "DSPLYMNU_MAXPARTICLES"
 msgstr "Anzahl Partikel"
@@ -3736,7 +3736,7 @@ msgid "DSPLYMNU_MAXDECALS"
 msgstr "Anzahl Trefferspuren"
 
 msgid "DSPLYMNU_PLAYERSPRITES"
-msgstr "Zeige Spieler-Sprites"
+msgstr "Spieler Sprites Anzeigen"
 
 msgid "DSPLYMNU_DEATHCAM"
 msgstr "Todeskamera"
@@ -3781,7 +3781,7 @@ msgid "SCALEMNU_STATBAR"
 msgstr "Statusleiste"
 
 msgid "SCALEMNU_HUD"
-msgstr "Vollbild-HUD"
+msgstr "Vollbild HUD"
 
 msgid "SCALEMNU_ALTHUD"
 msgstr "Alternatives HUD"
@@ -3841,7 +3841,7 @@ msgid "HUDMNU_SCALEOPT"
 msgstr "Skalierungsoptionen"
 
 msgid "MISCMNU_QUERYIWAD"
-msgstr "Zeige IWAD-Auswahl"
+msgstr "IWAD Auswahl anzeigen"
 
 msgid "MISCMNU_ALLCHEATS"
 msgstr "Ermögliche Cheats aus allen Spielen"
@@ -4220,7 +4220,7 @@ msgid "OPTSTR_SPLINE"
 msgstr "Spline"
 
 msgid "DSPLYMNU_GLOPT"
-msgstr "Hardwarerenderer"
+msgstr "Hardware Renderer"
 
 msgid "DSPLYMNU_SWOPT"
 msgstr "Software Renderer"
@@ -4229,7 +4229,7 @@ msgid "GLMNU_TITLE"
 msgstr "Hardware-Renderer Optionen"
 
 msgid "GLMNU_DYNLIGHT"
-msgstr "Dynamisches-Licht-Optionen"
+msgstr "Optionen für Dynamisches Licht"
 
 msgid "GLTEXMNU_SORTDRAWLIST"
 msgstr "Renderlisten nach Textur sortieren"
@@ -4274,7 +4274,7 @@ msgid "GLPREFMNU_SPRBLEND"
 msgstr "Glätte Spritekanten"
 
 msgid "GLPREFMNU_FUZZSTYLE"
-msgstr "Fuzz Stil"
+msgstr "Unschärfe Stil"
 
 msgid "GLPREFMNU_SPRBILLBOARD"
 msgstr "Spriteausrichtung"
@@ -4870,7 +4870,7 @@ msgid "NETMNU_CHATSLOMO"
 msgstr "Chat-Verlangsamungsmodus (Sekunden)"
 
 msgid "OPTMNU_HAPTICS"
-msgstr "Haptik-Optionen"
+msgstr "Haptikeinstellungen"
 
 # How the engine should handle haptics in old mods
 msgid "HAPMNU_COMPAT"
@@ -5516,10 +5516,34 @@ msgid "AUTOMAPMNU_SHOWSEENDECORATIONS"
 msgstr "Dekoration anzeigen"
 
 msgid "AUTOMAPMNU_MATCHSTATUSBAR"
-msgstr "Der HUD Statusleiste angleichen"
+msgstr "Automap Statusleiste an HUD anpassen"
 
 msgid "OPTVAL_MONSTERS"
 msgstr "Monster"
 
 msgid "CMPTMNU_TRANSFERSECRET"
-msgstr "BOOMs Transfer geheimnisse."
+msgstr "BOOMs Transfer geheimnisse"
+
+msgid "CMPTMNU_IGNOREWAD"
+msgstr "WAD Kompatibilitätseinstellungen ignorieren"
+
+msgid "CMPTMNU_MAP_YES"
+msgstr "(WAD: Ja)"
+
+msgid "CMPTMNU_MAP_NO"
+msgstr "(WAD: Nein)"
+
+msgid "CMPTMNU_AUTO_YES"
+msgstr "(Auto: Ja)"
+
+msgid "CMPTMNU_MAP_YES_IGN"
+msgstr "(WAD: Ja, ignoriert)"
+
+msgid "CMPTMNU_MAP_NO_IGN"
+msgstr "(WAD: Nein, ignoriert)"
+
+msgid "CMPTMNU_NOCOUNTLOST"
+msgstr "Zähle Verlorene Seelen nicht zur Monsteranzahl"
+
+msgid "CMPTMNU_INFINITEMELEE"
+msgstr "Vertikal unendliche Nahkampfreichweite"

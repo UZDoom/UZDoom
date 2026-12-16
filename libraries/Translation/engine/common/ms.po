@@ -2,15 +2,15 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-08-10 23:42-0400\n"
-"Last-Translator: Marcus Minhorst <marcus.minhorst@gmail.com>\n"
+"PO-Revision-Date: 2026-11-22 17:51+0000\n"
+"Last-Translator: NuruTheDoomer <nuruthedoomer@gmail.com>\n"
 "Language-Team: Malay <https://hosted.weblate.org/projects/uzdoom/common/ms/>\n"
 "Language: ms\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
-"X-Generator: python 3.14.6 polib 1.2.0\n"
+"X-Generator: Weblate 2026.12.dev0\n"
 
 msgid "PRESSYN"
 msgstr "Tekan Y atau N."
@@ -48,19 +48,19 @@ msgstr ""
 "Tekan mana-mana kekunci atau klik mana-mana di dalam tetingkap untuk keluar."
 
 msgid "NEWSAVE"
-msgstr ""
+msgstr "<Simpanan Permainan Baharu>"
 
 msgid "GGSAVED"
-msgstr ""
+msgstr "Permainan disimpan."
 
 msgid "SAVECOMMENT_TIME"
 msgstr "Masa"
 
 msgid "MNU_LOADGAME"
-msgstr ""
+msgstr "Muat Permainan"
 
 msgid "MNU_SAVEGAME"
-msgstr ""
+msgstr "Simpan Permainan"
 
 msgid "MNU_NOPICTURE"
 msgstr "Tiada Gambar"
@@ -93,16 +93,16 @@ msgid "OPTMNU_MOUSE"
 msgstr "Tetapan Tetikus"
 
 msgid "OPTMNU_JOYSTICK"
-msgstr ""
+msgstr "Tetapan Pengawal"
 
 msgid "OPTMNU_PLAYER"
-msgstr ""
+msgstr "Penetapan Pemain"
 
 msgid "OPTMNU_GAMEPLAY"
 msgstr "Tetapan Tatamain"
 
 msgid "OPTMNU_AUTOMAP"
-msgstr ""
+msgstr "Tetapan Peta Kawasan"
 
 msgid "OPTMNU_HUD"
 msgstr "Tetapan HUD"
@@ -117,19 +117,19 @@ msgid "OPTMNU_DISPLAY"
 msgstr "Tetapan Paparan"
 
 msgid "OPTMNU_VIDEO"
-msgstr ""
+msgstr "Tetapkan mod video"
 
 msgid "OPTMNU_DEFAULTS"
-msgstr ""
+msgstr "Tetap semula kepada lalai"
 
 msgid "OPTMNU_RESETTOSAVED"
-msgstr ""
+msgstr "Tetap semula kepada terakhir disimpan"
 
 msgid "OPTMNU_WRITEINI"
-msgstr ""
+msgstr "Simpan tetapan semasa"
 
 msgid "OPTMNU_CONSOLE"
-msgstr ""
+msgstr "Pergi ke konsol"
 
 msgid "OPTMNU_NETWORK"
 msgstr "Tetapan Rangkaian"
@@ -156,19 +156,19 @@ msgid "CNTRLMNU_RELOAD"
 msgstr ""
 
 msgid "CNTRLMNU_USE"
-msgstr ""
+msgstr "Gunakan / Buka"
 
 msgid "CNTRLMNU_FORWARD"
-msgstr ""
+msgstr "Gerak ke hadapan"
 
 msgid "CNTRLMNU_BACK"
-msgstr ""
+msgstr "Gerak ke belakang"
 
 msgid "CNTRLMNU_MOVELEFT"
-msgstr ""
+msgstr "Gerak ke kiri"
 
 msgid "CNTRLMNU_MOVERIGHT"
-msgstr ""
+msgstr "Gerak ke kanan"
 
 msgid "CNTRLMNU_TURNLEFT"
 msgstr ""
@@ -186,17 +186,17 @@ msgid "CNTRLMNU_CROUCH"
 msgstr "Selinap"
 
 msgid "CNTRLMNU_TOGGLECROUCH"
-msgstr ""
+msgstr "Togol Selinap"
 
 msgid "CNTRLMNU_MOUSELOOK"
 msgstr ""
 
 # Look doesn't change the aim! It only alters the view pitch
 msgid "CNTRLMNU_LOOKUP"
-msgstr ""
+msgstr "Lihat ke atas"
 
 msgid "CNTRLMNU_LOOKDOWN"
-msgstr ""
+msgstr "Lihat ke bawah"
 
 msgid "CNTRLMNU_CENTERVIEW"
 msgstr ""
@@ -205,19 +205,19 @@ msgid "CNTRLMNU_RUN"
 msgstr "Lari"
 
 msgid "CNTRLMNU_TOGGLERUN"
-msgstr ""
+msgstr "Togol Lari"
 
 msgid "CNTRLMNU_STRAFE"
-msgstr ""
+msgstr "Gerak ke samping"
 
 msgid "CNTRLMNU_SCOREBOARD"
-msgstr ""
+msgstr "Tunjukkan Papan Skor"
 
 msgid "CNTRLMNU_ACTION"
 msgstr "Tindakan"
 
 msgid "CNTRLMNU_ACTION_TITLE"
-msgstr ""
+msgstr "Sesuaikan Kawalan Tindakan"
 
 msgid "MNU_MULTIPLAYER"
 msgstr "Multipemain"
@@ -226,76 +226,76 @@ msgid "CNTRLMNU_SAY"
 msgstr "Katakan"
 
 msgid "CNTRLMNU_WEAPONS_TITLE"
-msgstr ""
+msgstr "Sesuaikan Kawalan Senjata"
 
 msgid "CNTRLMNU_INVENTORY_TITLE"
-msgstr ""
+msgstr "Sesuaikan Kawalan Inventori"
 
 msgid "CNTRLMNU_OTHER_TITLE"
-msgstr ""
+msgstr "Sesuaikan Kawalan Lain"
 
 msgid "CNTRLMNU_WEAPONS"
 msgstr "Senjata"
 
 msgid "CNTRLMNU_NEXTWEAPON"
-msgstr ""
+msgstr "Senjata seterusnya"
 
 msgid "CNTRLMNU_PREVIOUSWEAPON"
-msgstr ""
+msgstr "Senjata sebelumnya"
 
 # Todo - make game specific
 msgid "CNTRLMNU_SLOT1"
-msgstr ""
+msgstr "Senjata 1"
 
 # only show appropriate slots per game
 msgid "CNTRLMNU_SLOT2"
-msgstr ""
+msgstr "Senjata 2"
 
 msgid "CNTRLMNU_SLOT3"
-msgstr ""
+msgstr "Senjata 3"
 
 msgid "CNTRLMNU_SLOT4"
-msgstr ""
+msgstr "Senjata 4"
 
 msgid "CNTRLMNU_SLOT5"
-msgstr ""
+msgstr "Senjata 5"
 
 msgid "CNTRLMNU_SLOT6"
-msgstr ""
+msgstr "Senjata 6"
 
 msgid "CNTRLMNU_SLOT7"
-msgstr ""
+msgstr "Senjata 7"
 
 msgid "CNTRLMNU_SLOT8"
-msgstr ""
+msgstr "Senjata 8"
 
 msgid "CNTRLMNU_SLOT9"
-msgstr ""
+msgstr "Senjata 9"
 
 msgid "CNTRLMNU_SLOT0"
-msgstr ""
+msgstr "Senjata 10"
 
 msgid "CNTRLMNU_INVENTORY"
 msgstr "Inventori"
 
 msgid "CNTRLMNU_USEITEM"
-msgstr ""
+msgstr "Aktifkan item"
 
 msgid "CNTRLMNU_USEALLITEMS"
-msgstr ""
+msgstr "Aktifkan semua item"
 
 msgid "CNTRLMNU_NEXTITEM"
-msgstr ""
+msgstr "Item seterusnya"
 
 msgid "CNTRLMNU_PREVIOUSITEM"
-msgstr ""
+msgstr "Item sebelumnya"
 
 # most are not used yet but will be
 msgid "MAPCNTRLMNU_TITLE"
-msgstr ""
+msgstr "Kawalan Peta"
 
 msgid "MAPCNTRLMNU_CONTROLS"
-msgstr ""
+msgstr "Kawalan Peta"
 
 msgid "MAPCNTRLMNU_PANLEFT"
 msgstr ""
@@ -310,28 +310,28 @@ msgid "MAPCNTRLMNU_PANDOWN"
 msgstr ""
 
 msgid "MAPCNTRLMNU_ZOOMIN"
-msgstr ""
+msgstr "Zum masuk"
 
 msgid "MAPCNTRLMNU_ZOOMOUT"
-msgstr ""
+msgstr "Zum keluar"
 
 msgid "MAPCNTRLMNU_TOGGLEZOOM"
-msgstr ""
+msgstr "Togol zum"
 
 msgid "MAPCNTRLMNU_TOGGLEFOLLOW"
-msgstr ""
+msgstr "Togol mod ikuti"
 
 msgid "MAPCNTRLMNU_TOGGLEGRID"
-msgstr ""
+msgstr "Togol grid"
 
 msgid "MAPCNTRLMNU_ROTATE"
-msgstr ""
+msgstr "Togol mod putaran"
 
 msgid "MAPCNTRLMNU_TOGGLETEXTURE"
-msgstr ""
+msgstr "Togol tekstur"
 
 msgid "CNTRLMNU_AUTOMAP"
-msgstr ""
+msgstr "Togol peta kawasan"
 
 msgid "CNTRLMNU_CHASECAM"
 msgstr ""
@@ -343,61 +343,61 @@ msgid "CNTRLMNU_PAUSE"
 msgstr "Jeda"
 
 msgid "CNTRLMNU_DISPLAY_INC"
-msgstr ""
+msgstr "Naikkan Saiz Paparan"
 
 msgid "CNTRLMNU_DISPLAY_DEC"
-msgstr ""
+msgstr "Turunkan Saiz Paparan"
 
 msgid "CNTRLMNU_OPEN_HELP"
-msgstr ""
+msgstr "Buka Bantuan"
 
 msgid "CNTRLMNU_OPEN_SAVE"
-msgstr ""
+msgstr "Buka Menu Simpan"
 
 msgid "CNTRLMNU_OPEN_LOAD"
-msgstr ""
+msgstr "Buka Menu Muat"
 
 msgid "CNTRLMNU_OPEN_OPTIONS"
 msgstr "Buka Menu Tetapan"
 
 msgid "CNTRLMNU_OPEN_DISPLAY"
-msgstr ""
+msgstr "Buka Menu Paparan"
 
 msgid "CNTRLMNU_QUICKSAVE"
-msgstr ""
+msgstr "Simpan Pantas"
 
 msgid "CNTRLMNU_QUICKLOAD"
-msgstr ""
+msgstr "Muat Pantas"
 
 msgid "CNTRLMNU_EXIT_TO_MAIN"
-msgstr ""
+msgstr "Keluar ke Menu Utama"
 
 msgid "CNTRLMNU_TOGGLE_MESSAGES"
-msgstr ""
+msgstr "Togol Mesej"
 
 msgid "CNTRLMNU_MENU_QUIT"
-msgstr ""
+msgstr "Keluar dari Permainan"
 
 msgid "MOUSEMNU_ENABLEMOUSE"
-msgstr ""
+msgstr "Dayakan tetikus"
 
 msgid "MOUSEMNU_MOUSEINMENU"
-msgstr ""
+msgstr "Dayakan tetikus dalam menu"
 
 msgid "MOUSEMNU_SHOWBACKBUTTON"
-msgstr ""
+msgstr "Tunjukkan butang kembali"
 
 msgid "MOUSEMNU_CURSOR"
 msgstr "Kursor"
 
 msgid "MOUSEMNU_SENSITIVITY_X"
-msgstr ""
+msgstr "Sensitiviti melintang"
 
 msgid "MOUSEMNU_SENSITIVITY_Y"
-msgstr ""
+msgstr "Sensitiviti menegak"
 
 msgid "MOUSEMNU_SMOOTHMOUSE"
-msgstr ""
+msgstr "Gerakan tetikus halus"
 
 msgid "MOUSEMNU_TURNSPEED"
 msgstr ""
@@ -1096,7 +1096,7 @@ msgid "OPTVAL_768K"
 msgstr ""
 
 msgid "OPTVAL_1024K"
-msgstr ""
+msgstr "1024K"
 
 msgid "OPTVAL_UNCHARTED2"
 msgstr "Uncharted 2"
@@ -1870,3 +1870,12 @@ msgstr ""
 # Jargon.
 msgid "REVMNU_DENSITY"
 msgstr ""
+
+msgid "MNU_SAVEOLDVERSION"
+msgstr "Versi enjin lama"
+
+msgid "MNU_SAVEMISSINGWADS"
+msgstr "Kandungan tidak ada"
+
+msgid "ACCMNU_TITLE"
+msgstr "Tetapan Kebolehcapaian"

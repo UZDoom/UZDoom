@@ -2,15 +2,15 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: 1.0\n"
-"PO-Revision-Date: 2026-08-10 23:42-0400\n"
-"Last-Translator: Marcus Minhorst <marcus.minhorst@gmail.com>\n"
+"PO-Revision-Date: 2026-12-13 02:10+0000\n"
+"Last-Translator: Marcus Minhorst <the-phinet@users.noreply.hosted.weblate.org>\n"
 "Language-Team: Turkish <https://hosted.weblate.org/projects/uzdoom/common/tr/>\n"
 "Language: tr\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: python 3.14.6 polib 1.2.0\n"
+"X-Generator: Weblate 2027.1.0.dev0\n"
 
 msgid "PRESSYN"
 msgstr "Y veya N tuşuna basın."
@@ -23,18 +23,18 @@ msgstr "Hayır"
 
 msgid "SAVEDEAD"
 msgstr ""
-"Eğer oynamıyorsanız kaydedemezsiniz!\n"
+"Oynamıyorken kayıt yapamazsınız!\n"
 "\n"
-"Bir tuşa bas."
+"Bir tuşa basın."
 
 msgid "SAFEMESSAGE"
 msgstr "Bunu gerçekten yapmak istiyor musun?"
 
 msgid "QSPROMPT"
 msgstr ""
-"'%s'\n"
+"'%s' adlı oyununuzun üzerine\n"
 "\n"
-"adlı oyununuzun üzerine hızlı kaydetme?\n"
+"hızlı kayıt yapılsın mı?\n"
 "\n"
 "Y veya N tuşuna basın."
 
@@ -59,7 +59,7 @@ msgstr ""
 "tıklayın."
 
 msgid "NEWSAVE"
-msgstr "<Yeni Oyun Kaydet>"
+msgstr "<Yeni Kayıt>"
 
 msgid "GGSAVED"
 msgstr "Oyun kaydedildi."
@@ -83,7 +83,7 @@ msgid "MNU_NOFILES"
 msgstr "Dosya yok"
 
 msgid "MNU_DELETESG"
-msgstr "Gerçekten kayıt oyununu silmek istiyor musunuz?"
+msgstr "Bu kaydı gerçekten silmek istiyor musunuz?"
 
 msgid "OPTVAL_OFF"
 msgstr "Kapalı"
@@ -104,7 +104,7 @@ msgid "OPTMNU_MOUSE"
 msgstr "Fare Seçenekleri"
 
 msgid "OPTMNU_JOYSTICK"
-msgstr "Kontrolör Seçenekleri"
+msgstr "Kontrolcü Seçenekleri"
 
 msgid "OPTMNU_PLAYER"
 msgstr "Oyuncu Kurulumu"
@@ -128,7 +128,7 @@ msgid "OPTMNU_DISPLAY"
 msgstr "Görüntüleme Seçenekleri"
 
 msgid "OPTMNU_VIDEO"
-msgstr "Video modunu ayarlama"
+msgstr "Video modunu ayarla"
 
 msgid "OPTMNU_DEFAULTS"
 msgstr "Varsayılanlara sıfırla"
@@ -158,10 +158,10 @@ msgid "CNTRLMNU_CONTROLS"
 msgstr "Kontroller"
 
 msgid "CNTRLMNU_ATTACK"
-msgstr "Yangın"
+msgstr "Ateş et"
 
 msgid "CNTRLMNU_ALTATTACK"
-msgstr "İkincil Yangın"
+msgstr "İkincil ateş"
 
 msgid "CNTRLMNU_RELOAD"
 msgstr "Silah Yeniden Doldurma"
@@ -170,16 +170,16 @@ msgid "CNTRLMNU_USE"
 msgstr "Kullan / Aç"
 
 msgid "CNTRLMNU_FORWARD"
-msgstr "İlerleyin"
+msgstr "İleri git"
 
 msgid "CNTRLMNU_BACK"
-msgstr "Geriye doğru hareket et"
+msgstr "Geri git"
 
 msgid "CNTRLMNU_MOVELEFT"
-msgstr "Strafe sola"
+msgstr "Sola yan adım"
 
 msgid "CNTRLMNU_MOVERIGHT"
-msgstr "Strafe sağa"
+msgstr "Sağa yan adım"
 
 msgid "CNTRLMNU_TURNLEFT"
 msgstr "Sola dön"
@@ -191,13 +191,13 @@ msgid "CNTRLMNU_TURN180"
 msgstr "Hızlı Dönüş"
 
 msgid "CNTRLMNU_JUMP"
-msgstr "Atlama"
+msgstr "Zıpla"
 
 msgid "CNTRLMNU_CROUCH"
-msgstr "Çömelme"
+msgstr "Çömel"
 
 msgid "CNTRLMNU_TOGGLECROUCH"
-msgstr "Çömelme anahtarı"
+msgstr "Çömelmeyi aç/kapat"
 
 msgid "CNTRLMNU_MOUSELOOK"
 msgstr "Fare bakışı"
@@ -210,16 +210,16 @@ msgid "CNTRLMNU_LOOKDOWN"
 msgstr "Aşağı bak"
 
 msgid "CNTRLMNU_CENTERVIEW"
-msgstr "Merkezden görünüm"
+msgstr "Görüşü ortala"
 
 msgid "CNTRLMNU_RUN"
-msgstr "Koşmak"
+msgstr "Koş"
 
 msgid "CNTRLMNU_TOGGLERUN"
-msgstr "Değiştir Çalıştır"
+msgstr "Koşmayı aç/kapat"
 
 msgid "CNTRLMNU_STRAFE"
-msgstr "Sağa-Sola Adım"
+msgstr "Yan adım"
 
 msgid "CNTRLMNU_SCOREBOARD"
 msgstr "Skor Tablosunu Göster"
@@ -290,36 +290,35 @@ msgid "CNTRLMNU_INVENTORY"
 msgstr "Envanter"
 
 msgid "CNTRLMNU_USEITEM"
-msgstr "Öğeyi etkinleştir"
+msgstr "Eşyayı etkinleştir"
 
 msgid "CNTRLMNU_USEALLITEMS"
-msgstr "Tüm öğeleri etkinleştirin"
+msgstr "Tüm eşyaları etkinleştir"
 
 msgid "CNTRLMNU_NEXTITEM"
-msgstr "Sonraki madde"
+msgstr "Sonraki eşya"
 
 msgid "CNTRLMNU_PREVIOUSITEM"
-msgstr "Önceki madde"
+msgstr "Önceki eşya"
 
 # most are not used yet but will be
-#, fuzzy
 msgid "MAPCNTRLMNU_TITLE"
-msgstr "Harita Kontrollerini Özelleştirme"
+msgstr "Harita Kontrolleri"
 
 msgid "MAPCNTRLMNU_CONTROLS"
 msgstr "Harita Kontrolleri"
 
 msgid "MAPCNTRLMNU_PANLEFT"
-msgstr "Sola kaydırın"
+msgstr "Sola kaydır"
 
 msgid "MAPCNTRLMNU_PANRIGHT"
-msgstr "Sağa kaydırın"
+msgstr "Sağa kaydır"
 
 msgid "MAPCNTRLMNU_PANUP"
-msgstr "Yukarı kaydırın"
+msgstr "Yukarı kaydır"
 
 msgid "MAPCNTRLMNU_PANDOWN"
-msgstr "Aşağı kaydırın"
+msgstr "Aşağı kaydır"
 
 msgid "MAPCNTRLMNU_ZOOMIN"
 msgstr "Yakınlaştır"
@@ -331,19 +330,19 @@ msgid "MAPCNTRLMNU_TOGGLEZOOM"
 msgstr "Yakınlaştırmayı aç / kapat"
 
 msgid "MAPCNTRLMNU_TOGGLEFOLLOW"
-msgstr "Takip etmeyi değiştir"
+msgstr "Takibi aç/kapat"
 
 msgid "MAPCNTRLMNU_TOGGLEGRID"
-msgstr "Izgarayı değiştir"
+msgstr "Izgarayı aç/kapat"
 
 msgid "MAPCNTRLMNU_ROTATE"
-msgstr "Döndürmeyi değiştir"
+msgstr "Döndürmeyi aç/kapat"
 
 msgid "MAPCNTRLMNU_TOGGLETEXTURE"
-msgstr "Dokuyu değiştir"
+msgstr "Dokuyu aç/kapat"
 
 msgid "CNTRLMNU_AUTOMAP"
-msgstr "Otomatik haritayı değiştir"
+msgstr "Otomatik haritayı aç/kapat"
 
 msgid "CNTRLMNU_CHASECAM"
 msgstr "Takip Kamerası"
@@ -355,19 +354,19 @@ msgid "CNTRLMNU_PAUSE"
 msgstr "Duraklat"
 
 msgid "CNTRLMNU_DISPLAY_INC"
-msgstr "Ekran Boyutunu Artırın"
+msgstr "Ekran Boyutunu Artır"
 
 msgid "CNTRLMNU_DISPLAY_DEC"
-msgstr "Ekran Boyutunu Azaltma"
+msgstr "Ekran Boyutunu Azalt"
 
 msgid "CNTRLMNU_OPEN_HELP"
-msgstr "Açık Yardım"
+msgstr "Yardımı Aç"
 
 msgid "CNTRLMNU_OPEN_SAVE"
 msgstr "Kaydet Menüsünü Aç"
 
 msgid "CNTRLMNU_OPEN_LOAD"
-msgstr "Yük Menüsünü Aç"
+msgstr "Yükleme Menüsünü Aç"
 
 msgid "CNTRLMNU_OPEN_OPTIONS"
 msgstr "Seçenekler Menüsünü Aç"
@@ -376,16 +375,16 @@ msgid "CNTRLMNU_OPEN_DISPLAY"
 msgstr "Ekran Menüsünü Aç"
 
 msgid "CNTRLMNU_QUICKSAVE"
-msgstr "Hızlı Tasarruf"
+msgstr "Hızlı Kayıt"
 
 msgid "CNTRLMNU_QUICKLOAD"
 msgstr "Hızlı Yükleme"
 
 msgid "CNTRLMNU_EXIT_TO_MAIN"
-msgstr "Ana Menüden Çıkış"
+msgstr "Ana Menüye Dön"
 
 msgid "CNTRLMNU_TOGGLE_MESSAGES"
-msgstr "Mesajları Değiştir"
+msgstr "Mesajları Aç/Kapat"
 
 msgid "CNTRLMNU_MENU_QUIT"
 msgstr "Oyundan Çık"
@@ -409,22 +408,22 @@ msgid "MOUSEMNU_SENSITIVITY_Y"
 msgstr "Dikey hassasiyet"
 
 msgid "MOUSEMNU_SMOOTHMOUSE"
-msgstr "Pürüzsüz fare hareketi"
+msgstr "Yumuşak fare hareketi"
 
 msgid "MOUSEMNU_TURNSPEED"
 msgstr "Dönüş hızı"
 
 msgid "MOUSEMNU_MOUSELOOKSPEED"
-msgstr "Mouselook hızı"
+msgstr "Fareyle bakış hızı"
 
 msgid "MOUSEMNU_FORWBACKSPEED"
 msgstr "İleri/Geri hız"
 
 msgid "MOUSEMNU_STRAFESPEED"
-msgstr "Strafe hızı"
+msgstr "Yan adım hızı"
 
 msgid "MOUSEMNU_ALWAYSMOUSELOOK"
-msgstr "Her zaman Mouselook"
+msgstr "Her zaman fareyle bak"
 
 msgid "MOUSEMNU_INVERTMOUSE"
 msgstr "Fare Y'yi Ters Çevir"
@@ -457,47 +456,47 @@ msgid "OPTVAL_DEFAULT"
 msgstr "Varsayılan"
 
 msgid "JOYMNU_TITLE"
-msgstr "Denetleyiciyi Yapılandırma"
+msgstr "Kontrolcüyü Yapılandır"
 
 msgid "JOYMNU_OPTIONS"
-msgstr "Kontrolör Seçenekleri"
+msgstr "Kontrolcü Seçenekleri"
 
 msgid "JOYMNU_NOMENU"
-msgstr "Menüde kontrolör girişini engelle"
+msgstr "Menüde kontrolcü girişini engelle"
 
 msgid "JOYMNU_ENABLE"
-msgstr "Denetleyici desteğini etkinleştir"
+msgstr "Kontrolcü desteğini etkinleştir"
 
 msgid "JOYMNU_DINPUT"
-msgstr "DirectInput denetleyicilerini etkinleştirin"
+msgstr "DirectInput kontrolcülerini etkinleştir"
 
 msgid "JOYMNU_XINPUT"
-msgstr "XInput denetleyicilerini etkinleştirin"
+msgstr "XInput kontrolcülerini etkinleştir"
 
 msgid "JOYMNU_PS2"
-msgstr "Ham PlayStation 2 adaptörlerini etkinleştirin"
+msgstr "Ham PlayStation 2 adaptörlerini etkinleştir"
 
 msgid "JOYMNU_NOCON"
-msgstr "Denetleyici algılanmadı"
+msgstr "Kontrolcü algılanmadı"
 
 msgid "JOYMNU_CONFIG"
-msgstr "Denetleyicileri yapılandırın:"
+msgstr "Kontrolcüleri yapılandır:"
 
 msgid "JOYMNU_DISABLED1"
-msgstr "Denetleyici desteği şu şekilde olmalıdır"
+msgstr "Kontrolcü algılanması için"
 
 # Supposed to be empty in Russian and Serbian.
 msgid "JOYMNU_DISABLED2"
-msgstr "tespit etmek için etkinleştirildi"
+msgstr "kontrolcü desteği açık olmalı"
 
 msgid "JOYMNU_INVALID"
-msgstr "Menü için geçersiz denetleyici belirtildi"
+msgstr "Menü için geçersiz kontrolcü belirtildi"
 
 msgid "JOYMNU_OVRSENS"
 msgstr "Genel hassasiyet"
 
 msgid "JOYMNU_AXIS"
-msgstr "Eksen Konfigürasyonu"
+msgstr "Eksen Yapılandırması"
 
 msgid "JOYMNU_INVERT"
 msgstr "Ters çevir"
@@ -511,20 +510,17 @@ msgstr "Yapılandırılabilir eksen yok"
 msgid "OPTVAL_NONE"
 msgstr "Hiçbiri"
 
-#, fuzzy
 msgid "OPTVAL_TURNING"
-msgstr "Dönüş"
+msgstr "Sola/Sağa Bakma"
 
 msgid "OPTVAL_LOOKINGUPDOWN"
 msgstr "Yukarı/Aşağı Bakmak"
 
-#, fuzzy
 msgid "OPTVAL_MOVINGFORWARD"
-msgstr "İleriye Doğru"
+msgstr "İleri/Geri Hareket"
 
-#, fuzzy
 msgid "OPTVAL_STRAFING"
-msgstr "Strafing"
+msgstr "Sola/Sağa Hareket"
 
 msgid "OPTVAL_MOVINGUPDOWN"
 msgstr "Yukarı/Aşağı Hareket Etme"
@@ -641,13 +637,13 @@ msgid "DSPLYMNU_MODELS"
 msgstr "Modeller"
 
 msgid "MSGMNU_CENTERMESSAGES"
-msgstr "Merkez mesajları"
+msgstr "Mesajları ortala"
 
 msgid "MSGMNU_PULSEMESSAGES"
-msgstr "Titreşimli mesaj Ekranı"
+msgstr "Yanıp sönen mesaj gösterimi"
 
 msgid "MNU_COLORPICKER"
-msgstr "Renk Seçiniz"
+msgstr "Renk Seç"
 
 msgid "AUTOMAPMNU_ROTATE"
 msgstr "Otomatik haritayı döndür"
@@ -662,10 +658,10 @@ msgid "AUTOMAPMNU_LINETHICKNESS"
 msgstr "Çizgi kalınlığı"
 
 msgid "MAPCOLORMNU_TITLE"
-msgstr "Harita Renklerini Özelleştirin"
+msgstr "Harita Renklerini Özelleştir"
 
 msgid "MAPCOLORMNU_DEFAULTMAPCOLORS"
-msgstr "Varsayılan özel renkleri geri yükleme"
+msgstr "Varsayılan özel renkleri geri yükle"
 
 msgid "OPTVAL_8000HZ"
 msgstr "8000 Hz"
@@ -722,13 +718,13 @@ msgid "OPTSTR_QUAD"
 msgstr "Dörtlü"
 
 msgid "OPTSTR_SURROUND"
-msgstr "5 hoparlörler"
+msgstr "5 hoparlör"
 
 msgid "OPTSTR_5POINT1"
-msgstr "5.1 hoparlörler"
+msgstr "5.1 hoparlör"
 
 msgid "OPTSTR_7POINT1"
-msgstr "7.1 hoparlörler"
+msgstr "7.1 hoparlör"
 
 msgid "OPENALMNU_PLAYBACKDEVICE"
 msgstr "Oynatma cihazı"
@@ -740,7 +736,7 @@ msgid "OPENALMNU_RESAMPLER"
 msgstr "Yeniden Örnekleyici"
 
 msgid "SNDMNU_SFXVOLUME"
-msgstr "Ses seviyesi"
+msgstr "Efekt sesi seviyesi"
 
 msgid "SNDMNU_MENUVOLUME"
 msgstr "Menü ses seviyesi"
@@ -758,7 +754,7 @@ msgid "SNDMNU_UNDERWATERREVERB"
 msgstr "Su altı yankısı"
 
 msgid "SNDMNU_RANDOMIZEPITCHES"
-msgstr "Sahaları rastgele ayarlayın"
+msgstr "Ses perdelerini rastgele değiştir"
 
 msgid "SNDMNU_CHANNELS"
 msgstr "Ses kanalları"
@@ -773,20 +769,19 @@ msgid "SNDMNU_ADVANCED"
 msgstr "Gelişmiş seçenekler"
 
 msgid "SNDMNU_MODREPLAYER"
-msgstr "Modül yeniden oynatıcı seçenekleri"
+msgstr "Modül çalar seçenekleri"
 
-#, fuzzy
 msgid "SNDMNU_MIDIPLAYER"
-msgstr "MIDI oynatıcı seçenekleri"
+msgstr "MIDI cihazı seçenekleri"
 
 msgid "ADVSNDMNU_TITLE"
 msgstr "Gelişmiş Ses Seçenekleri"
 
 msgid "ADVSNDMNU_SAMPLERATE"
-msgstr "Örnek oranı"
+msgstr "Örnekleme hızı"
 
 msgid "ADVSNDMNU_HRTF"
-msgstr ""
+msgstr "HRTF"
 
 msgid "ADVSNDMNU_OPLSYNTHESIS"
 msgstr "OPL Sentezi"
@@ -795,7 +790,7 @@ msgid "ADVSNDMNU_OPLNUMCHIPS"
 msgstr "Taklit edilen OPL çiplerinin sayısı"
 
 msgid "ADVSNDMNU_OPLGAIN"
-msgstr "Kazan"
+msgstr "Kazanç"
 
 msgid "ADVSNDMNU_OPLFULLPAN"
 msgstr "Tam MIDI stereo kaydırma"
@@ -843,16 +838,16 @@ msgid "ADVSNDMNU_WILDMIDI"
 msgstr "WildMidi"
 
 msgid "ADVSNDMNU_SELCONFIG"
-msgstr "Yapılandırma seçin"
+msgstr "Yapılandırma seç"
 
 msgid "ADVSNDMNU_ADVRESAMPLING"
 msgstr "Gelişmiş Yeniden Örnekleme"
 
 msgid "ADVSNDMNU_OPLBANK"
-msgstr ""
+msgstr "OPL bankası"
 
 msgid "ADVSNDMNU_RUNPCMRATE"
-msgstr "Emülatörü PCM hızında çalıştırın"
+msgstr "Emülatörü PCM hızında çalıştır"
 
 msgid "ADVSNDMNU_ADLNUMCHIPS"
 msgstr "Taklit edilen OPL çiplerinin sayısı"
@@ -861,7 +856,7 @@ msgid "ADVSNDMNU_ADLGAIN"
 msgstr "Kazanç"
 
 msgid "ADVSNDMNU_VLMODEL"
-msgstr "Hacim modeli"
+msgstr "Ses seviyesi modeli"
 
 msgid "ADVSNDMNU_CHANALLOC"
 msgstr "Kanal tahsis metodu"
@@ -876,7 +871,7 @@ msgid "ADVSNDMNU_GUSEMULATION"
 msgstr "GUS Emülasyonu"
 
 msgid "ADVSNDMNU_DMXGUS"
-msgstr "DMXGUS dosyalarını okuma"
+msgstr "DMXGUS lump'larını oku"
 
 msgid "ADVSNDMNU_GUSMEMSIZE"
 msgstr "GUS bellek boyutu"
@@ -888,22 +883,22 @@ msgid "ADVSNDMNU_OPNGAIN"
 msgstr "Kazanç"
 
 msgid "ADVSNDMNU_ADLCUSTOMBANK"
-msgstr "Özel WOPL bankası kullanın"
+msgstr "Özel WOPL bankası kullan"
 
 msgid "ADVSNDMNU_ADLUSEWADBANK"
 msgstr "WAD'ın GENMIDI bankasını özel banka olarak kullan"
 
 msgid "ADVSNDMNU_OPLBANKFILE"
-msgstr "WOPL Bank dosyası"
+msgstr "WOPL banka dosyası"
 
 msgid "ADVSNDMNU_OPNCUSTOMBANK"
-msgstr "Özel WOPN bankası kullanın"
+msgstr "Özel WOPN bankası kullan"
 
 msgid "ADVSNDMNU_OPNBANKFILE"
 msgstr "WOPN Banka dosyası"
 
 msgid "OPTVAL_ALIASING"
-msgstr "Takma Adlandırma"
+msgstr "Örtüşme"
 
 # This setting is duplicated threefold in order to allow for different
 # grammatical gender endings
@@ -959,7 +954,7 @@ msgid "MODMNU_QUALITY"
 msgstr "Kalite"
 
 msgid "MODMNU_VOLUMERAMPING"
-msgstr "Hacim artırma"
+msgstr "Ses rampası"
 
 msgid "OPTVAL_LIBXMP"
 msgstr "libXMP"
@@ -968,22 +963,22 @@ msgid "OPTVAL_DUMB"
 msgstr "Dumb"
 
 msgid "MODMNU_CHIPOMATIC"
-msgstr "Çip-matik"
+msgstr "Chip-o-matic"
 
 msgid "OPTVAL_MAMEOPL2"
-msgstr ""
+msgstr "MAME OPL2"
 
 msgid "OPTVAL_DOSBOXOPL3"
-msgstr "DOSKutusu OPL3"
+msgstr "DOSBox OPL3"
 
 msgid "OPTVAL_JAVAOPL3"
-msgstr ""
+msgstr "Java OPL3"
 
 msgid "OPTVAL_ESFMU"
-msgstr ""
+msgstr "ESFMu OPL3"
 
 msgid "OPTVAL_YMFMOPL2"
-msgstr ""
+msgstr "YMFM OPL2"
 
 msgid "OPTVAL_YMFMOPL3"
 msgstr "YMFM OPL3"
@@ -991,25 +986,23 @@ msgstr "YMFM OPL3"
 msgid "OPTVAL_NUKEDOPL3"
 msgstr "Nuked OPL3"
 
-#, fuzzy
 msgid "OPTVAL_LLENUKEDOPL2"
-msgstr "OPL2-LLE (Sisteme ağır!)"
+msgstr "OPL2-LLE (performansı zorlar)"
 
-#, fuzzy
 msgid "OPTVAL_LLENUKEDOPL3"
-msgstr "OPL3-LLE (Sisteme ağır!)"
+msgstr "OPL3-LLE (performansı zorlar)"
 
 msgid "OPTVAL_MAMEOPN2"
-msgstr ""
+msgstr "MAME OPN2 (YM2612)"
 
 msgid "OPTVAL_NP2OPNA"
-msgstr "Neko Projesi II Kai OPNA"
+msgstr "Neko Project II Kai OPNA"
 
 msgid "OPTVAL_MAMEOPNA"
-msgstr ""
+msgstr "MAME YM2608"
 
 msgid "OPTVAL_OPALOPL3"
-msgstr ""
+msgstr "Opal OPL3"
 
 msgid "OPTVAL_NUKEDOPN2YM3438"
 msgstr "Nuked OPN2 (YM3438)"
@@ -1017,26 +1010,23 @@ msgstr "Nuked OPN2 (YM3438)"
 msgid "OPTVAL_NUKEDOPN2YM2612"
 msgstr "Nuked OPN2 (YM2612)"
 
-#, fuzzy
 msgid "OPTVAL_OPN2YM2612LLE"
-msgstr "OPN2-LLE (YM2612) (Sisteme ağır!)"
+msgstr "OPN2-LLE (YM2612) (performansı zorlar)"
 
-#, fuzzy
 msgid "OPTVAL_OPN2YM3438LLE"
-msgstr "OPN2-LLE (YM3438) (Sisteme ağır!)"
+msgstr "OPN2-LLE (YM3438) (performansı zorlar)"
 
-#, fuzzy
 msgid "OPTVAL_OPN2YMF276LLE"
-msgstr "OPN2-LLE (YMF276) (Sisteme ağır!)"
+msgstr "OPN2-LLE (YMF276) (performansı zorlar)"
 
 msgid "OPTVAL_GENSOPN2"
-msgstr ""
+msgstr "GENS OPN2 (YM2612)"
 
 msgid "OPTVAL_YMFMOPN2"
-msgstr ""
+msgstr "YMFM OPN2"
 
 msgid "OPTVAL_YMFMOPNA"
-msgstr ""
+msgstr "YMFM OPNA"
 
 msgid "ADLVLMODEL_AUTO"
 msgstr "Otomatik (Banka kurulumunu kullan)"
@@ -1045,16 +1035,16 @@ msgid "OPNVLMODEL_AUTO"
 msgstr "Otomatik (Banka kurulumunu kullan)"
 
 msgid "ADLVLMODEL_GENERIC"
-msgstr "Jenerik"
+msgstr "Genel"
 
 msgid "OPNVLMODEL_GENERIC"
-msgstr "Jenerik"
+msgstr "Genel"
 
 msgid "ADLVLMODEL_NATIVE"
-msgstr "OPL Yerli"
+msgstr "OPL Doğal"
 
 msgid "OPNVLMODEL_NATIVE"
-msgstr "OPN Yerli"
+msgstr "OPN Doğal"
 
 msgid "ADLVLMODEL_DMX"
 msgstr "DMX (Doğru, AM hatalı)"
@@ -1075,7 +1065,7 @@ msgid "ADLVLMODEL_WIN9X"
 msgstr "Win9X benzeri (SB16)"
 
 msgid "ADLVLMODEL_WIN9XGENERIC"
-msgstr "Win9X benzeri (Jenerik FM)"
+msgstr "Win9X benzeri (Genel FM)"
 
 msgid "ADLVLMODEL_DMX_FIXED"
 msgstr "DMX (AM ses hatası olmadan)"
@@ -1093,7 +1083,7 @@ msgid "ADLVLMODEL_HMIOLD"
 msgstr "HMI SOS (Eski, hatalı)"
 
 msgid "ADLCHANALLOC_AUTO"
-msgstr "Oto"
+msgstr "Otomatik"
 
 msgid "ADLCHANALLOC_OFFDELAY"
 msgstr "Ses kesintisi gecikmesi ölçüldü"
@@ -1108,16 +1098,16 @@ msgid "OPTVAL_UNLIMITED"
 msgstr "Sınırsız"
 
 msgid "OPTVAL_256K"
-msgstr ""
+msgstr "256K"
 
 msgid "OPTVAL_512K"
-msgstr ""
+msgstr "512K"
 
 msgid "OPTVAL_768K"
-msgstr ""
+msgstr "768K"
 
 msgid "OPTVAL_1024K"
-msgstr ""
+msgstr "1024K"
 
 msgid "OPTVAL_UNCHARTED2"
 msgstr "Uncharted 2"
@@ -1149,9 +1139,8 @@ msgstr "Ön yüz"
 msgid "OPTVAL_REVERSEFIRST"
 msgstr "Ters"
 
-#, fuzzy
 msgid "GLMNU_POSTPROCESS"
-msgstr "İşlem sonrası"
+msgstr "Son işleme"
 
 msgid "GLPREFMNU_TONEMAP"
 msgstr "Ton Haritası Modu"
@@ -1175,7 +1164,7 @@ msgid "GLPREFMNU_MULTISAMPLE"
 msgstr "Çoklu Örneklem"
 
 msgid "GLPREFMNU_BLOOM"
-msgstr "Çiçeklenme etkisi"
+msgstr "Bloom efekti"
 
 msgid "GLPREFMNU_SSAO"
 msgstr "Ortam oklüzyon kalitesi"
@@ -1232,19 +1221,19 @@ msgid "OPTVAL_TRILINEAR"
 msgstr "Trilineer"
 
 msgid "OPTVAL_2X"
-msgstr ""
+msgstr "2×"
 
 msgid "OPTVAL_4X"
-msgstr ""
+msgstr "4×"
 
 msgid "OPTVAL_8X"
-msgstr ""
+msgstr "8×"
 
 msgid "OPTVAL_16X"
-msgstr ""
+msgstr "16×"
 
 msgid "OPTVAL_32X"
-msgstr ""
+msgstr "32×"
 
 msgid "GLTEXMNU_TITLE"
 msgstr "Doku Seçenekleri"
@@ -1277,10 +1266,10 @@ msgid "VIDMNU_TITLE"
 msgstr "Video Modu"
 
 msgid "OPTVAL_LETTERBOX"
-msgstr "Posta kutusu"
+msgstr "Siyah şeritli"
 
 msgid "OPTVAL_STRETCH"
-msgstr "Esneme"
+msgstr "Uzat"
 
 msgid "VIDMNU_RENDERMODE"
 msgstr "İşleme Modu"
@@ -1292,7 +1281,7 @@ msgid "VIDMNU_HIDPI"
 msgstr "Retina/HiDPI desteği"
 
 msgid "VIDMNU_FORCEASPECT"
-msgstr "Kuvvet en-boy oranı"
+msgstr "En-boy oranını zorla"
 
 msgid "VIDMNU_CROPASPECT"
 msgstr "Zorlanmış oran stili"
@@ -1340,13 +1329,13 @@ msgid "VIDMNU_ASPECT169"
 msgstr "16:9 Görüntü"
 
 msgid "VIDMNU_ASPECT1610"
-msgstr "16:10 Aspect"
+msgstr "16:10 Görüntü"
 
 msgid "VIDMNU_ASPECT219"
 msgstr "21:9 Görüntü"
 
 msgid "OPTVAL_NORMAL"
-msgstr ""
+msgstr "Normal"
 
 # This describes vid_scalemode 1, which represents the lowest possible scaling
 # to fill the allocated screen area
@@ -1360,22 +1349,22 @@ msgid "VIDMNU_MAXFPS"
 msgstr "Maksimum FPS"
 
 msgid "OPTVAL_60FPS"
-msgstr ""
+msgstr "60 fps"
 
 msgid "OPTVAL_75FPS"
-msgstr ""
+msgstr "75 fps"
 
 msgid "OPTVAL_90FPS"
-msgstr ""
+msgstr "90 fps"
 
 msgid "OPTVAL_120FPS"
-msgstr ""
+msgstr "120 fps"
 
 msgid "OPTVAL_144FPS"
-msgstr ""
+msgstr "144 fps"
 
 msgid "OPTVAL_200FPS"
-msgstr ""
+msgstr "200 fps"
 
 msgid "VIDMNU_PREFERBACKEND"
 msgstr "Tercih Edilen Rendering API"
@@ -1391,7 +1380,7 @@ msgid "OPTVAL_OPENGLES"
 msgstr "OpenGL ES"
 
 msgid "MISCMNU_MERGEKEYS"
-msgstr "Sol+sağ birleştirme Alt/Ctrl/Shift"
+msgstr "Sol+sağ Alt/Ctrl/Shift'i birleştir"
 
 msgid "MISCMNU_WINFULLSCREENTOGGLE"
 msgstr "Alt-Enter tam ekrana geçiş yapar"
@@ -1412,14 +1401,13 @@ msgid "MISCMNU_NOCHEATS"
 msgstr "Klavye hilelerini devre dışı bırak"
 
 msgid "MISCMNU_QUICKSAVEROTATION"
-msgstr "Hızlı kaydetme rotasyonu"
+msgstr "Hızlı kayıt döngüsü"
 
 msgid "MISCMNU_QUICKSAVECOUNT"
-msgstr "Rotasyondaki quicksave sayısı"
+msgstr "Döngüdeki hızlı kayıt sayısı"
 
-#, fuzzy
 msgid "MISCMNU_CLEANMENU"
-msgstr "Menü Temiz Ölçeklendirmeyi Devre Dışı Bırak"
+msgstr "Klasik ZDoom menü ölçekleme"
 
 msgid "MISCMNU_PAUSEINBACKGROUND"
 msgstr "Oyunu arka planda duraklat"
@@ -1431,7 +1419,7 @@ msgid "HUDMNU_CROSSHAIRCOLOR"
 msgstr "Nişangah rengi"
 
 msgid "HUDMNU_CROSSHAIRSCALE"
-msgstr "Ölçekli artı işareti"
+msgstr "Nişangahı ölçekle"
 
 # copied from elsewhere
 msgid "OPTVAL_YES_STANDARD"
@@ -1447,7 +1435,7 @@ msgid "TXT_UNDOCHANGES"
 msgstr "Değişiklikleri Geri Al"
 
 msgid "REVMNU_SELECT"
-msgstr "Ortam Seçiniz"
+msgstr "Ortam Seç"
 
 msgid "REVMNU_TEST"
 msgstr "Test Ortamı"
@@ -1456,19 +1444,19 @@ msgid "REVMNU_EDIT"
 msgstr "Ortamı Düzenle"
 
 msgid "REVMNU_NEW"
-msgstr "Yeni Çevre"
+msgstr "Yeni Ortam"
 
 msgid "REVMNU_REFLECTIONS_SCALE"
-msgstr "Yansıma boyutu"
+msgstr "Yansıma Ölçeği"
 
 msgid "REVMNU_REFLECTIONS_DELAY_SCALE"
-msgstr "Yansıma Gecikme Boyutu"
+msgstr "Yansıma Gecikmesi Ölçeği"
 
 msgid "REVMNU_DECAY_TIME_SCALE"
-msgstr "Yokolma Zamanı Boyutu"
+msgstr "Sönüm Süresi Ölçeği"
 
 msgid "REVMNU_DECAY_HF_LIMIT"
-msgstr ""
+msgstr "Sönüm HF Sınırı"
 
 msgid "REVMNU_REVERB_SCALE"
 msgstr "Yankı Ölçeği"
@@ -1477,22 +1465,22 @@ msgid "REVMNU_REVERB_DELAY_SCALE"
 msgstr "Yankı Gecikmesi Ölçeği"
 
 msgid "REVMNU_ECHO_TIME_SCALE"
-msgstr ""
+msgstr "Eko Süresi Ölçeği"
 
 msgid "REVMNU_MODULATION_TIME_SCALE"
-msgstr ""
+msgstr "Modülasyon Süresi Ölçeği"
 
 msgid "REVMNU_BASED_ON"
-msgstr "Buna göre"
+msgstr "Temel alınan"
 
 msgid "REVMNU_NAME"
 msgstr "İsim"
 
 msgid "REVMNU_ID_1"
-msgstr ""
+msgstr "Kimlik #1"
 
 msgid "REVMNU_ID_2"
-msgstr ""
+msgstr "Kimlik #2"
 
 msgid "REVMNU_CREATE"
 msgstr "Oluştur"
@@ -1504,7 +1492,7 @@ msgid "REVMNU_FILE_NAME"
 msgstr "Dosya adı"
 
 msgid "REVMNU_ENVIRONMENTS_TO_SAVE"
-msgstr "Kurtarılacak ortamlar"
+msgstr "Kaydedilecek ortamlar"
 
 msgid "DSPLYMNU_VKOPT"
 msgstr "Vulkan Seçenekleri (Deneysel)"
@@ -1534,7 +1522,7 @@ msgid "OPTVAL_HQNX"
 msgstr "hqNx"
 
 msgid "OPTVAL_HQNXMMX"
-msgstr ""
+msgstr "hqNx MMX"
 
 msgid "OPTVAL_NXBRZ"
 msgstr "xBRZ"
@@ -1546,16 +1534,16 @@ msgid "OS_TITLE"
 msgstr "Seçenek Arama"
 
 msgid "OS_ANY"
-msgstr "Herhangi bir terim için arama yapın"
+msgstr "Herhangi bir terimi ara"
 
 msgid "OS_ALL"
-msgstr "Tüm terimler için arama yapın"
+msgstr "Tüm terimleri ara"
 
 msgid "OS_NO_RESULTS"
 msgstr "Sonuç bulunamadı."
 
 msgid "OS_LABEL"
-msgstr "Arama yapın:"
+msgstr "Ara:"
 
 msgid "OPTMNU_FULLOPTIONS"
 msgstr "Tam seçenekler menüsü"
@@ -1573,7 +1561,7 @@ msgid "OPTMNU_OPENSAVES"
 msgstr "Kaydedilen Oyunlara Gözat"
 
 msgid "MOUSEMNU_SWAPBUTTONS"
-msgstr "Fare düğmelerini değiştirme"
+msgstr "Fare düğmelerini değiştir"
 
 msgid "OPTVAL_ONLYMODIFIED"
 msgstr "Yalnızca değiştirilmiş"
@@ -1582,7 +1570,7 @@ msgid "TXT_UNKNOWN"
 msgstr "Bilinmiyor"
 
 msgid "TXT_SAVEGAMENEEDS"
-msgstr "Bu kayıt oyunu şu dosyalara ihtiyaç duyar"
+msgstr "Bu kayıt şu dosyalara ihtiyaç duyuyor"
 
 msgid "GLPREFMNU_CORONAS"
 msgstr "Koronalar"
@@ -1603,8 +1591,9 @@ msgid "PICKER_EXTRA"
 msgstr "Ekstra Grafikler"
 
 msgid "PICKER_NOAUTOLOAD"
-msgstr "Otomatik yükleme yok"
+msgstr "Otomatik yüklemeyi kapat"
 
+#, fuzzy
 msgid "PICKER_DONTASK"
 msgstr "Bir daha sorma"
 
@@ -1612,7 +1601,7 @@ msgid "PICKER_LIGHTS"
 msgstr "Işık tanımları"
 
 msgid "PICKER_BRIGHTMAPS"
-msgstr "Brightmaps"
+msgstr "Parlaklık haritaları"
 
 msgid "PICKER_WIDESCREEN"
 msgstr "Geniş Ekran"
@@ -1621,13 +1610,13 @@ msgid "PICKER_ADDPARM"
 msgstr "Ek Parametreler:"
 
 msgid "PICKER_WELCOME"
-msgstr "S'ye hoş geldiniz!"
+msgstr "%s uygulamasına hoş geldiniz!"
 
 msgid "PICKER_VERSION"
 msgstr "Sürüm %s"
 
 msgid "PICKER_PREFERBACKEND"
-msgstr ""
+msgstr "Görüntüleme API'si"
 
 msgid "PICKER_TAB_PLAY"
 msgstr "Oyun"
@@ -1635,128 +1624,128 @@ msgstr "Oyun"
 # Option to enable or disable individual controllers/joysticks when
 # configuring it in the Controller Options menu
 msgid "JOYMNU_JOYENABLE"
-msgstr "Bu denetleyiciyi etkinleştirin"
+msgstr "Bu kontrolcüyü etkinleştir"
 
 msgid "CNTRLMNU_OPEN_MAIN"
 msgstr "Ana Menüyü Aç"
 
 msgid "MODMNU_REPLAYER"
-msgstr ""
+msgstr "Modül çalar"
 
 # This is enabled per-controller, it means to enable "this" controller in the
 # background when GZDoom is not in focus.
 msgid "JOYMNU_JOYENABLEINBACKGROUND"
-msgstr ""
+msgstr "Arka Planda Kontrolcü Girişine İzin Ver"
 
 # Order to sort the list of saved games in the save and load game menu. This
 # used to only be alphabetical.
 msgid "MISCMNU_SAVEORDER"
-msgstr ""
+msgstr "Kayıt Sıralama Düzeni"
 
 msgid "OPTVAL_ALPHABETICAL"
-msgstr ""
+msgstr "Alfabetik"
 
 msgid "OPTVAL_LASTSAVEDTIME"
-msgstr ""
+msgstr "Son Kayıt Zamanı"
 
 msgid "PICKER_PLAYHOST"
-msgstr ""
+msgstr "Oyun Kur"
 
 msgid "PICKER_PLAYJOIN"
-msgstr ""
+msgstr "Oyuna Katıl"
 
 msgid "PICKER_REMPARM"
-msgstr ""
+msgstr "Parametreleri Hatırla"
 
 # For stuff like id24.
 msgid "PICKER_SUPPORTWADS"
-msgstr ""
+msgstr "Destek WAD'larını Yükle"
 
 msgid "PICKER_TAB_MULTI"
-msgstr ""
+msgstr "Çok Oyunculu"
 
 msgid "PICKER_LOADSAVE"
-msgstr ""
+msgstr "Kayıt Dosyası Yükle:"
 
 msgid "PICKER_REMSAVE"
-msgstr ""
+msgstr "Kayıt Dosyasını Hatırla"
 
 # As in, to host a game.
 msgid "PICKER_HOST"
-msgstr ""
+msgstr "Kur"
 
 msgid "PICKER_JOIN"
-msgstr ""
+msgstr "Katıl"
 
 msgid "PICKER_NETRATE"
-msgstr ""
+msgstr "Paket Tic Oranı:"
 
 # Sends out duplicate copies of packets to help with spotty connections e.g.
 # wifi.
 msgid "PICKER_NETBACKUP"
-msgstr ""
+msgstr "Yedek Paket Gönder"
 
 msgid "PICKER_GAMEMODE"
-msgstr ""
+msgstr "Oyun Modu:"
 
 msgid "PICKER_COOP"
-msgstr ""
+msgstr "Co-op"
 
 msgid "PICKER_DM"
-msgstr ""
+msgstr "Ölüm Maçı"
 
 msgid "PICKER_TDM"
-msgstr ""
+msgstr "Takım Ölüm Maçı"
 
 # Which team the player wants to be assigned to.
 msgid "PICKER_TEAM"
-msgstr ""
+msgstr "Takım #:"
 
 msgid "PICKER_ALTDM"
-msgstr ""
+msgstr "Alternatif Ölüm Maçı Kurallarını Kullan"
 
 msgid "PICKER_PLAYERS"
-msgstr ""
+msgstr "Maks. Oyuncu:"
 
 msgid "PICKER_PORT"
-msgstr ""
+msgstr "Sunucu Portu:"
 
 # Max number of players.
 msgid "PICKER_PLAYERHINT"
-msgstr ""
+msgstr "En fazla 64"
 
 # GZDoom's default port.
 msgid "PICKER_PORTHINT"
-msgstr ""
+msgstr "Varsayılan 5029"
 
 # Team 255 randomizes which team the player gets put on.
 msgid "PICKER_TEAMHINT"
-msgstr ""
+msgstr "255 = Rastgele"
 
 msgid "PICKER_IP"
-msgstr ""
+msgstr "Sunucu IP'si:"
 
 msgid "PICKER_TDMLABEL"
-msgstr ""
+msgstr "Takım Ölüm Maçı:"
 
 # Same context as TXT_SAY.
 msgid "TXT_SAYTEAM"
-msgstr ""
+msgstr "Söyle (Takım):"
 
 msgid "MISCMNU_DISCORDRPC"
-msgstr ""
+msgstr "Discord Rich Presence"
 
 msgid "JOYMNU_TURNSPEED"
-msgstr ""
+msgstr "Dönüş hızı"
 
 msgid "JOYMNU_LOOKSPEED"
-msgstr ""
+msgstr "Bakış hızı"
 
 msgid "JOYMNU_ANALOGSTRAFERUN"
-msgstr ""
+msgstr "Analog yan adımla koşma"
 
 msgid "ACCMNU_TITLE"
-msgstr "Erişebilirlik Seçenekleri"
+msgstr "Erişilebilirlik Seçenekleri"
 
 msgid "MSGMNU_MESSAGEQUEUE"
 msgstr "Mesaj sırası boyutu"
@@ -1769,11 +1758,11 @@ msgstr "Sürüm Notları"
 
 # Jargon.
 msgid "REVMNU_ENVIRONMENT_SIZE"
-msgstr "Çevre Boyutu"
+msgstr "Ortam Boyutu"
 
 # Jargon.
 msgid "REVMNU_ENVIRONMENT_DIFFUSION"
-msgstr "Çevre Yayılması"
+msgstr "Ortam Yayılımı"
 
 # Jargon.
 msgid "REVMNU_ROOM"
@@ -1789,15 +1778,15 @@ msgstr "Oda LF"
 
 # Jargon.
 msgid "REVMNU_DECAY_TIME"
-msgstr "Yokolma zamanı"
+msgstr "Sönüm Süresi"
 
 # Jargon.
 msgid "REVMNU_DECAY_HF_RATIO"
-msgstr "Yokolma HF Oranı"
+msgstr "Sönüm HF Oranı"
 
 # Jargon.
 msgid "REVMNU_DECAY_LF_RATIO"
-msgstr "Yokolma LF Oranı"
+msgstr "Sönüm LF Oranı"
 
 # Jargon.
 msgid "REVMNU_REFLECTIONS"
@@ -1841,15 +1830,15 @@ msgstr "Z Ekseninde Yankı Yönü"
 
 # Jargon.
 msgid "REVMNU_ECHO_TIME"
-msgstr "Yankı Zamanı"
+msgstr "Eko Süresi"
 
 # Jargon.
 msgid "REVMNU_ECHO_DEPTH"
-msgstr "Yankı Derinliği"
+msgstr "Eko Derinliği"
 
 # Jargon.
 msgid "REVMNU_MODULATION_TIME"
-msgstr "Modulasyon Zamanı"
+msgstr "Modülasyon Süresi"
 
 # Jargon.
 msgid "REVMNU_MODULATION_DEPTH"
@@ -1861,11 +1850,11 @@ msgstr "Hava Emilimi HF"
 
 # Jargon.
 msgid "REVMNU_HF_REFERENCE"
-msgstr "HF Göndermesi"
+msgstr "HF Referansı"
 
 # Jargon.
 msgid "REVMNU_LF_REFERENCE"
-msgstr "LF Göndermesi"
+msgstr "LF Referansı"
 
 # Jargon.
 msgid "REVMNU_ROOM_ROLLOFF_FACTOR"
@@ -1878,3 +1867,57 @@ msgstr "Difüzyon"
 # Jargon.
 msgid "REVMNU_DENSITY"
 msgstr "Yoğunluk"
+
+msgid "MNU_SAVEOLDVERSION"
+msgstr "Eski motor sürümü"
+
+msgid "MNU_SAVEMISSINGWADS"
+msgstr "Eksik içerik"
+
+msgid "MSGMNU_MESSAGEFADE"
+msgstr "Mesaj solma süresi"
+
+msgid "OPTVAL_DOSBOXOPL2"
+msgstr "DOSBox OPL2"
+
+msgid "OPTVAL_NUKEDOPL3FAST"
+msgstr "Nuked OPL3 Hızlı"
+
+msgid "OPTVAL_NUKEDOPL2"
+msgstr "Nuked OPL2"
+
+msgid "OPTVAL_NUKEDCQM"
+msgstr "Nuked CQM (Creative'in OPL3 klonu)"
+
+msgid "ADLVLMODEL_MS_ADLIB"
+msgstr "MS AdLib sürücüsü"
+
+msgid "ADLVLMODEL_IMF_CREATOR"
+msgstr "IMF Creator"
+
+msgid "ADLVLMODEL_OCONNEL"
+msgstr "Jamie O'Connel'ın FM Synth sürücüsü"
+
+msgid "NOTES_FAIL"
+msgstr "Sürüm notları okunamadı"
+
+msgid "NOTES_UNKNOWN"
+msgstr "Bilinmiyor"
+
+msgid "NOTES_RELEASED"
+msgstr "%s sürüm %s, yayın tarihi: %s"
+
+msgid "NOTES_EMPTY"
+msgstr "Açıklama yok."
+
+msgid "NOTES_DETAILS"
+msgstr "Ayrıntılar için: %s"
+
+msgid "PICKER_SHOWTHIS"
+msgstr "Güncellemelerden sonra bu sayfayı göster"
+
+msgid "PICKER_SHOWNOTES"
+msgstr "Sürüm notlarını göster"
+
+msgid "PICKER_TAB_ABOUT"
+msgstr "Hakkında"
