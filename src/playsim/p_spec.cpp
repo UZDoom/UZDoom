@@ -757,7 +757,7 @@ void P_SetSectorFriction (FLevelLocals *Level, int tag, int amount, bool alterFl
 	int s;
 	double friction, movefactor;
 
-	if (Level->i_compatflags2 & (COMPATF2_BOOMFRICTION | COMPATF2_BOOMFRICTIONSTRICT))
+	if (Level->i_compatflags2 & (COMPATF2_MBFFRICTION | COMPATF2_BOOMFRICTION))
 	{
 		// Boom / MBF integer sector friction calculation
 		int f_int = (0x1EB8 * amount) / 0x80 + 0xD000;
@@ -767,7 +767,7 @@ void P_SetSectorFriction (FLevelLocals *Level, int tag, int amount, bool alterFl
 		else
 			mf_int = ((f_int - 0xDB34) * 0xA) / 0x80;
 
-		if (!(Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT))
+		if (!(Level->i_compatflags2 & COMPATF2_BOOMFRICTION))
 		{
 			// MBF(21) clamps, but Boom leaves extreme values as is
 			f_int = clamp(f_int, 0, 65536);

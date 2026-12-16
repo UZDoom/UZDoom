@@ -757,7 +757,7 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 {
 	double movefactor, friction;
 
-	if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT)
+	if (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
 	{
 		// P_GetMoveFactor (adapted from Boom)
 		movefactor = ORIG_FRICTION_FACTOR;
@@ -808,7 +808,7 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 		// phares 3/11/98: you start off slowly, then increase as
 		// you get better footing
 
-		double velocity = (mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+		double velocity = (mo->Level->i_compatflags2 & COMPATF2_MBFFRICTION)
 			? P_AproxDistance(mo->Vel.X, mo->Vel.Y)
 			: mo->VelXYToSpeed();
 
@@ -828,7 +828,7 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 
 void P_UpdateBoomFriction(FLevelLocals *Level)
 {
-	if (!(Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT) || !var_friction)
+	if (!(Level->i_compatflags2 & COMPATF2_BOOMFRICTION) || !var_friction)
 		return;
 
 	for (auto &sec : Level->sectors)
@@ -3103,7 +3103,7 @@ void FSlide::HitSlideLine(line_t* ld)
 	// Check for the special cases of horz or vert walls.
 
 	// killough 10/98: only bounce if hit hard (prevents wobbling)
-	if (slidemo->Level->i_compatflags2 & COMPATF2_BOOMFRICTIONSTRICT)
+	if (slidemo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
 	{
 		icyfloor =
 			!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
@@ -3116,7 +3116,7 @@ void FSlide::HitSlideLine(line_t* ld)
 	{
 		icyfloor =
 			!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
-			((slidemo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+			((slidemo->Level->i_compatflags2 & COMPATF2_MBFFRICTION)
 				? P_AproxDistance(tmmove.X, tmmove.Y) > 4.
 				: tmmove.LengthSquared() > 4*4) &&
 			var_friction &&  // killough 8/28/98: calc friction on demand

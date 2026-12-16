@@ -249,8 +249,8 @@ enum ELevelCompatFlag2 : uint32_t
 	COMPATF2_BOOMSCROLLSTRICT	= 1 << 27, // Use strict Boom scroller physics (e.g additive for players/voodoo dolls)
 	COMPATF2_NOCOUNTLOST		= 1 << 28, // Lost souls no longer count towards total monster count in a map
 	COMPATF2_GAPSQUEEZE			= 1 << 29,	// Emulate vanilla/Boom angled-wall slide projection (gap squeeze)
-	COMPATF2_BOOMFRICTION		= 1 << 30,	// Use Boom/MBF sector friction calculations
-	COMPATF2_BOOMFRICTIONSTRICT	= 1u << 31,	// Use strict Boom friction behavior
+	COMPATF2_MBFFRICTION		= 1 << 30,	// Use MBF sector friction calculations
+	COMPATF2_BOOMFRICTION		= 1u << 31,	// Use Boom sector friction behavior
 };
 using ELevelCompatFlags2 = TFlags<ELevelCompatFlag2>;
 DEFINE_TFLAGS_OPERATORS(ELevelCompatFlags2)

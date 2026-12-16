@@ -1399,7 +1399,7 @@ class PlayerPawn : Actor
 				player.camera = player.mo;
 			}
 		}
-		else if ((Level.compatflags2 & COMPATF2_BOOMFRICTIONSTRICT) && player.onground)
+		else if ((Level.compatflags2 & COMPATF2_BOOMFRICTION) && player.onground)
 		{
 			// Boom resets movefactor on ground even with no input
 			GetFriction();
