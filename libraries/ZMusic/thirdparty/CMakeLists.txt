@@ -1,3 +1,10 @@
+if ( WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
+	# clang on windows is stupid
+	# https://github.com/llvm/llvm-project/issues/102982
+	set( CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wno-reserved-identifier -Wreserved-macro-identifier")
+	set( CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-reserved-identifier -Wreserved-macro-identifier")
+endif()
+
 add_subdirectory(miniz)
 # GME is not currently released in a way that's conducive to using as a system
 # library. Nevertheless at least one person tried, and so the ability to use a
@@ -17,17 +24,17 @@ add_subdirectory(miniz)
 	# Nuked OPN2 is very accurate emulator, but it eats too much CPU for the workflow
 	set(GME_YM2612_EMU "Nuked" CACHE STRING "Which YM2612 emulator to use: \"Nuked\" (LGPLv2.1+), \"MAME\" (GPLv2+), or \"GENS\" (LGPLv2.1+)")
 	mark_as_advanced(GME_YM2612_EMU)
-	add_subdirectory(game-music-emu)
+	add_subdirectory(game-music-emu SYSTEM)
 #endif()
 
-add_subdirectory(dumb)
-add_subdirectory(adlmidi)
-add_subdirectory(opnmidi)
-add_subdirectory(timidity)
-add_subdirectory(timidityplus)
-add_subdirectory(wildmidi)
-add_subdirectory(oplsynth)
-add_subdirectory(libxmp)
+add_subdirectory(dumb SYSTEM)
+add_subdirectory(adlmidi SYSTEM)
+add_subdirectory(opnmidi SYSTEM)
+add_subdirectory(timidity SYSTEM)
+add_subdirectory(timidityplus SYSTEM)
+add_subdirectory(wildmidi SYSTEM)
+add_subdirectory(oplsynth SYSTEM)
+add_subdirectory(libxmp SYSTEM)
 
 # do we really need to disable all of the stuff that's on by default?
 set(enable-alsa OFF CACHE BOOL "" FORCE)
@@ -58,5 +65,5 @@ set(enable-wasapi OFF CACHE BOOL "" FORCE)
 set(enable-waveout OFF CACHE BOOL "" FORCE)
 set(enable-winmidi OFF CACHE BOOL "" FORCE)
 set(osal "cpp11" CACHE STRING "" FORCE)
-add_subdirectory(fluidsynth EXCLUDE_FROM_ALL)
+add_subdirectory(fluidsynth EXCLUDE_FROM_ALL SYSTEM)
 set_property(TARGET fluidsynth PROPERTY ENABLE_EXPORTS ON)

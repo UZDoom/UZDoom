@@ -26,13 +26,25 @@ endmacro()
 
 ## END set feature flags here
 
+# when minimum cmake version is >= 3.26, replace all occurrences of `COMPILER_ID` with `CMAKE_CXX_COMPILER_FRONTEND_VARIANT`
+if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT)
+	set(COMPILER_ID "${CMAKE_CXX_COMPILER_FRONTEND_VARIANT}")
+elseif(MSVC)
+	set(COMPILER_ID "MSVC")
+else()
+	set(COMPILER_ID "GNU")
+endif()
+message(STATUS "Compiler flags format: ${COMPILER_ID}")
+
 macro(FLAGS CONFIG CL_FLAGS CC_FLAGS)
-	if(MSVC)
+	if( COMPILER_ID STREQUAL "MSVC" )
 		set(CMAKE_C_FLAGS_${CONFIG} ${CL_FLAGS} CACHE STRING "${CONFIG} C flags" FORCE)
 		set(CMAKE_CXX_FLAGS_${CONFIG} ${CL_FLAGS} CACHE STRING "${CONFIG} C++ flags" FORCE)
-	else()
+	elseif( COMPILER_ID STREQUAL "GNU" )
 		set(CMAKE_C_FLAGS_${CONFIG} ${CC_FLAGS} CACHE STRING "${CONFIG} C flags" FORCE)
 		set(CMAKE_CXX_FLAGS_${CONFIG} ${CC_FLAGS} CACHE STRING "${CONFIG} C++ flags" FORCE)
+	else()
+		message(FATAL_ERROR "Unknown compiler type!")
 	endif()
 endmacro()
 FLAGS(DEBUG           "/MTd /Zi /Od /RTC1"    "-g3")
@@ -49,6 +61,16 @@ message(STATUS "CMAKE_C_FLAGS_${BUILD_TYPE}: ${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${
 message(STATUS "CMAKE_CXX_FLAGS_${BUILD_TYPE}: ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${BUILD_TYPE}}")
 message(STATUS "The C linker identification is ${CMAKE_C_COMPILER_LINKER_ID} ${CMAKE_C_COMPILER_LINKER_VERSION}") # needs 3.29
 message(STATUS "The CXX linker identification is ${CMAKE_CXX_COMPILER_LINKER_ID} ${CMAKE_CXX_COMPILER_LINKER_VERSION}")
+
+# So I'm somehow unable to configure the project to selectively disable CMAKE_COMPILE_WARNING_AS_ERROR,
+# instead I'm forcing it off and then enabling it through flags manually. This way we have more control.
+# I would **really** like to not do this, but the only solution I ever land on it to re-write our
+# cmakelists from scratch. While I think that should eventually be done, I do not have it in me currently.
+set(STRICT_WARNINGS OFF CACHE BOOL "" FORCE)
+if(CMAKE_COMPILE_WARNING_AS_ERROR)
+	set(STRICT_WARNINGS ON CACHE BOOL "" FORCE)
+	set(CMAKE_COMPILE_WARNING_AS_ERROR OFF CACHE BOOL "" FORCE)
+endif()
 
 option(COMPACT_DIAGNOSTICS OFF)
 mark_as_advanced(COMPACT_DIAGNOSTICS)
@@ -91,7 +113,7 @@ if(USE_UPDATER)
 	if (WIN32)
 		option( LOAD_CURL_AT_RUNTIME "load curl at runtime instead of linking" ON )
 
-		if (NOT MSVC)
+		if (NOT COMPILER_ID STREQUAL "MSVC")
 			# NOTE: not a big issue for now but will need to be fixed if we switch over to mingw as the
 			#       primary windows compiler (which we'll probably have to do eventually for C++26 support)
 			message( FATAL_ERROR "updater.exe currently only builds with msvc" )
@@ -259,28 +281,15 @@ else()
 	set(ZDOOM_RESOURCE_DIR "${PROJECT_BINARY_DIR}")
 endif()
 
-# Replacement variables for a possible long list of C/C++ compilers compatible with GCC
-if( "${CMAKE_C_COMPILER_ID}" STREQUAL "GNU" OR "${CMAKE_C_COMPILER_ID}" MATCHES "Clang" )
-	set( ZD_CMAKE_COMPILER_IS_GNUC_COMPATIBLE TRUE )
-else()
-	set( ZD_CMAKE_COMPILER_IS_GNUC_COMPATIBLE FALSE )
-endif()
-
-if( "${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" OR "${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang" )
-	set( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE TRUE )
-else()
-	set( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE FALSE )
-endif()
-
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	set( PROFILE 0 CACHE BOOL "Enable profiling with gprof for Debug and RelWithDebInfo build types." )
 endif()
 
 # Fast math flags, required by some subprojects
 set( ZD_FASTMATH_FLAG "" )
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	set( ZD_FASTMATH_FLAG "-ffast-math -ffp-contract=fast" )
-elseif( MSVC )
+else()
 	set( ZD_FASTMATH_FLAG "/fp:fast" )
 endif()
 
@@ -317,7 +326,7 @@ endif()
 
 if (CURL_REQUIRED)
 	find_package( CURL )
-	if( MSVC AND NOT CURL_FOUND )
+	if( WIN32 AND NOT CURL_FOUND )
 		# Use prebuilt library
 		if ( ARM64 )
 			set( CURL_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/bin/Windows/curl/arm64" )
@@ -336,8 +345,12 @@ target_architecture(TARGET_ARCHITECTURE)
 
 if( ${TARGET_ARCHITECTURE} MATCHES "x86_64" )
 	set( HAVE_VM_JIT ON )
-	if( NOT MSVC )
+	if( COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
 		add_compile_options(-msse3)
+		if( WIN32 )
+			add_compile_options(-msse4.1) # required for webp to compile
+			                              # There are probably better solutions that don't force 2011 hardware
+		endif()
 	endif()
 endif()
 
@@ -348,7 +361,7 @@ else()
 	option (HAVE_GLES2 "Enable GLES2 support" ON)
 endif()
 
-if( MSVC )
+if( COMPILER_ID STREQUAL "MSVC" )
 	# Eliminate unreferenced functions and data
 	# Perform identical COMDAT folding
 	set( REL_LINKER_FLAGS "/opt:ref /opt:icf /nodefaultlib:msvcrt /TSAWARE /LARGEADDRESSAWARE /DEBUG" )
@@ -457,11 +470,17 @@ else()
 			# If we're compiling with a custom GCC on the Mac (which we know since g++-4.2 doesn't support C++11) statically link libgcc.
 			set( ALL_C_FLAGS "-static-libgcc" )
 		endif()
-	elseif( NOT MINGW AND NOT HAIKU AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "SunOS" )
+	elseif( NOT MINGW AND NOT WIN32 AND NOT HAIKU AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "SunOS" )
 		# Generic GCC/Clang requires position independent executable to be enabled explicitly
 		set( ALL_C_FLAGS "${ALL_C_FLAGS} -fPIE" )
 		set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -pie" )
 	endif( APPLE )
+endif()
+
+if ( WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
+	# clang on windows is stupid
+	# https://github.com/llvm/llvm-project/issues/102982
+	set( ALL_C_FLAGS "${ALL_C_FLAGS} -Wno-c++98-compat -Wno-c++98-compat-pedantic -Wno-pre-c++14-compat")
 endif()
 
 set( CMAKE_EXE_LINKER_FLAGS_RELEASE "${CMAKE_EXE_LINKER_FLAGS_RELEASE} ${REL_LINKER_FLAGS}" )
@@ -520,10 +539,10 @@ if (HAVE_VULKAN)
 	add_subdirectory( libraries/ZVulkan )
 endif()
 
-if( MSVC )
+if( WIN32 AND NOT MINGW )
 	set(ABSL_MSVC_STATIC_RUNTIME ON)
 endif()
-add_subdirectory( libraries/abseil )
+add_subdirectory( libraries/abseil SYSTEM )
 
 set(ZWIDGET_BUILD_EXAMPLE OFF CACHE INTERNAL "" FORCE)
 add_subdirectory( libraries/ZWidget )
@@ -544,16 +563,22 @@ endif( HAVE_VM_JIT AND UNIX )
 
 if( ${HAVE_VM_JIT} )
 	set( SKIP_INSTALL_ALL TRUE ) # Avoid installing asmjit alongside zdoom
-	add_subdirectory( libraries/asmjit )
+	add_subdirectory( libraries/asmjit SYSTEM )
 	set( ASMJIT_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/libraries/asmjit )
 	set( ASMJIT_LIBRARIES asmjit )
+	if( CMAKE_CXX_COMPILER_ID MATCHES "Clang" ) # FIXME
+		target_compile_options( asmjit PRIVATE -Wno-c++11-narrowing )
+	endif()
+	if( NOT MSVC )
+		target_compile_options( asmjit PRIVATE -Wno-nullability-extension ) # super noisy, outright disable for now
+	endif()
 endif()
 
 if( BZIP2_FOUND AND NOT FORCE_INTERNAL_BZIP2 )
 	message( STATUS "Using system bzip2 library, includes found at ${BZIP2_INCLUDE_DIR}" )
 else()
 	message( STATUS "Using internal bzip2 library" )
-	add_subdirectory( libraries/bzip2 )
+	add_subdirectory( libraries/bzip2 SYSTEM )
 	set( BZIP2_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/bzip2" )
 	set( BZIP2_LIBRARIES bz2 )
 	set( BZIP2_LIBRARY bz2 )
@@ -563,7 +588,7 @@ if ( CPPDAP_FOUND AND NOT FORCE_INTERNAL_CPPDAP )
 	message( STATUS "Using system cppdap library, includes found at ${CPPDAP_INCLUDE_DIR}" )
 else()
 	message( STATUS "Using internal cppdap library" )
-	add_subdirectory( libraries/cppdap EXCLUDE_FROM_ALL )
+	add_subdirectory( libraries/cppdap EXCLUDE_FROM_ALL SYSTEM )
 	set( CPPDAP_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/cppdap" )
 	set( CPPDAP_LIBRARIES cppdap )
 	set( CPPDAP_LIBRARY cppdap )
@@ -575,7 +600,7 @@ if ( WEBP_FOUND AND NOT FORCE_INTERNAL_WEBP )
 	set( WEBP_TARGET PkgConfig::WEBP )
 else()
 	message( STATUS "Using internal webp library" )
-	add_subdirectory( libraries/webp )
+	add_subdirectory( libraries/webp SYSTEM )
 	set( WEBP_TARGET webp )
 endif()
 
@@ -611,8 +636,8 @@ option( DYN_OPENAL "Dynamically load OpenAL" ON )
 option( BUILD_NONFREE "Build non-free assets used by commercial games" ON )
 
 add_subdirectory( src )
-add_subdirectory( libraries/lzma )
-add_subdirectory( tools )
+add_subdirectory( libraries/lzma SYSTEM )
+add_subdirectory( tools SYSTEM )
 add_subdirectory( wadsrc )
 add_subdirectory( wadsrc_bm )
 add_subdirectory( wadsrc_lights )

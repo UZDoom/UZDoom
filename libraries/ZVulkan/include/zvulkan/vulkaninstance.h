@@ -94,7 +94,7 @@ private:
 std::string VkResultToString(VkResult result);
 
 void VulkanPrintLog(const char* typestr, const std::string& msg);
-void VulkanError(const char* text);
+[[noreturn]] void VulkanError(const char* text);
 
 inline void CheckVulkanError(VkResult result, const char* text)
 {

@@ -29,7 +29,9 @@
 /* [Petteri] Use Winsock if compiling for Win32: */
 #ifdef _WIN32
 #	define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
 #	define NOMINMAX
+#endif
 #	include <windows.h>
 #	include <winsock.h>
 #else
@@ -494,7 +496,7 @@ static void SendPacket(const sockaddr_in& to)
 	// Huge packets should be sent out as sequences, not as one big packet, otherwise it's prone
 	// to high amounts of congestion and reordering needed.
 	if (NetBufferLength > MAX_MSGLEN)
-		I_FatalError("Netbuffer overflow: Tried to send %lu bytes of data", NetBufferLength);
+		I_FatalError("Netbuffer overflow: Tried to send %zu bytes of data", NetBufferLength);
 
 	assert(!(NetBuffer[0] & NCMD_FLAG_COMPRESSED));
 
@@ -1019,7 +1021,7 @@ static bool HostGame(int arg)
 	}
 
 	if ((unsigned)MaxClients > MAXPLAYERS)
-		I_FatalError("Cannot host a game with %u players. The limit is currently %lu", MaxClients, MAXPLAYERS);
+		I_FatalError("Cannot host a game with %u players. The limit is currently %u", MaxClients, MAXPLAYERS);
 
 	GenerateGameID();
 	NetworkClients += 0;

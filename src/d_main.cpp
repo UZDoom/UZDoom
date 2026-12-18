@@ -1203,7 +1203,7 @@ void RenderGraph(F2DDrawer *drawer, const GraphBuffer& buffer, DVector2 pos, DVe
 
 	DVector2 prev = DVector2(pos.X, calcYPos(data[startIndex]));
 
-	for (int i = 1; i < data.size(); ++i)
+	for (auto i = 1u; i < data.size(); ++i)
 	{
 		pos.X += stepX;
 		DVector2 next = DVector2(pos.X, calcYPos(data[(startIndex + i) % data.size()]));
@@ -3538,26 +3538,6 @@ static void System_HudScaleChanged()
 
 bool  CheckSkipGameOptionBlock(const char* str);
 
-// checks if a file within a directory is allowed to be added to the file system.
-static bool FileNameCheck(const char* base, const char* path)
-{
-	// This one is courtesy of EDuke32. :(
-	// Putting cache files in the application directory is very bad style.
-	// Unfortunately, having a garbage file named "textures" present will cause serious problems down the line.
-	if (!strnicmp(base, "textures", 8))
-	{
-		// do not use fopen. The path may contain non-ASCII characters.
-		FileReader f;
-		if (f.OpenFile(path))
-		{
-			char check[3]{};
-			f.Read(check, 3);
-			if (!memcmp(check, "LZ4", 3)) return false;
-		}
-	}
-	return true;
-}
-
 static int FileSystemPrintf(FSMessageLevel level, const char* fmt, ...)
 {
 	va_list arg;
@@ -4692,7 +4672,7 @@ CCMD(fs_dir)
 		auto fnid = fileSystem.GetResourceId(i);
 		auto length = fileSystem.FileLength(i);
 		bool hidden = fileSystem.FindFile(fn1) != i;
-		Printf(PRINT_NONOTIFY, "%s%-64s %-15s (%5d) %10ld %s %s\n", hidden ? TEXTCOLOR_RED : TEXTCOLOR_UNTRANSLATED, fn1, fns, fnid, length, container, hidden ? "(h)" : "");
+		Printf(PRINT_NONOTIFY, "%s%-64s %-15s (%5d) %10td %s %s\n", hidden ? TEXTCOLOR_RED : TEXTCOLOR_UNTRANSLATED, fn1, fns, fnid, length, container, hidden ? "(h)" : "");
 	}
 }
 
