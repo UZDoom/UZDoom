@@ -319,22 +319,22 @@ jobs:
       env:
         NAME: ${{ steps.package.outputs.name }}
       run: |
-        function unzip_to_package() {
+        mkdir staging
+        rm -rf soundfonts fm_banks
+
+        function unzip_to_staging() {
           if [[ ! -f "$1" ]]; then
             echo "skipping $1"
             return
           fi
           f=$(7z l -ba -slt "$1" | tr -d '\r' | sed -n 's/^Path = //p' | tr '\\' '/' | grep -E "$2" | head -n1)
           echo "$1: $f"
-          7z e -y "$1" "$f" -opackage
+          7z e -y "$1" "$f" -ostaging
         }
-        unzip_to_package oalsoft.zip 'bin/Win64/soft_oal.dll$'
-        unzip_to_package sndfile.zip 'bin/sndfile.dll$'
-        unzip_to_package libcurl.zip 'bin/libcurl.*.dll$'
+        unzip_to_staging oalsoft.zip 'bin/Win64/soft_oal.dll$'
+        unzip_to_staging sndfile.zip 'bin/sndfile.dll$'
+        unzip_to_staging libcurl.zip 'bin/libcurl.*.dll$'
 
-        rm -rf soundfonts fm_banks
-
-        mkdir staging
         cd staging
 
         mkdir -p soundfonts fm_banks
