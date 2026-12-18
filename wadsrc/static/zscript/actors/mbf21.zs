@@ -470,6 +470,8 @@ extend class Weapon
 			let weap = player.ReadyWeapon;
 			if (!weap) return;
 
+			if ((weap.bAltFire ? weap.AmmoType2 : weap.AmmoType1) == null) return;
+
 			if (amount == 0) amount = -1;
 			if (!weap.CheckAmmo(weap.bAltFire ? AltFire : PrimaryFire, false, false, amount))
 				player.SetPSprite(stateinfo.mPSPIndex, tstate);

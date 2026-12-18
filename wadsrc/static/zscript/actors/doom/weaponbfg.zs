@@ -127,7 +127,7 @@ extend class StateProvider
 		if (invoker != weap || stateinfo == null || stateinfo.mStateType != STATE_Psprite) weap = null;
 		if (weap != null)
 		{
-			if (!weap.DepleteAmmo (weap.bAltFire, true))
+			if (!weap.DepleteAmmo (weap.bAltFire, true, 1))
 				return;
 
 			doesautoaim = weap.bNoAutoaim;
