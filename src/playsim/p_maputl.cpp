@@ -67,6 +67,13 @@ int P_AproxDistance (int dx, int dy)
 	return (dx < dy) ? dx+dy-(dx>>1) : dx+dy-(dy>>1);
 }
 
+double P_AproxDistance (double dx, double dy)
+{
+	dx = fabs(dx);
+	dy = fabs(dy);
+	return (dx < dy) ? dy + dx * 0.5 : dx + dy * 0.5;
+}
+
 //==========================================================================
 //
 // P_InterceptVector
