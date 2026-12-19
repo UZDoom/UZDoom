@@ -373,6 +373,7 @@ jobs:
             deps_cmdline: &msys2_deps |
               pacman -Syu --noconfirm ;
               pacman -S --noconfirm --needed
+                mingw-w64-ucrt-x86_64-python3
                 mingw-w64-ucrt-x86_64-libgomp
                 mingw-w64-ucrt-x86_64-ccache
                 mingw-w64-ucrt-x86_64-openal
