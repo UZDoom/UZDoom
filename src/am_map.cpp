@@ -950,8 +950,6 @@ class DAutomap :public DAutomapBase
 {
 	DECLARE_CLASS(DAutomap, DAutomapBase)
 
-	static inline constexpr int F_PANINC = 140 / TICRATE; // how much the automap moves window per tic in frame-buffer coordinates moves 140 pixels at 320x200 in 1 second
-
 	//FLevelLocals *Level;
 	// scale on entry
 	// used by MTOF to scale from map-to-frame-buffer coords
@@ -3387,6 +3385,8 @@ void DAutomap::drawCrosshair (const AMColor &color)
 void DAutomap::Drawer (int bottom)
 {
 	static uint64_t LastMS = 0;
+	const int F_PANINC = 140 / TICRATE; // how much the automap moves window per tic in frame-buffer coordinates moves 140 pixels at 320x200 in 1 second
+
 	// Use a delta to zoom/pan at a constant speed regardless of current FPS
 	uint64_t ms = screen->FrameTime;
 	double delta = (ms - LastMS) * 0.001;
