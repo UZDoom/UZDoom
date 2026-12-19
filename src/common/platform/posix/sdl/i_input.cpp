@@ -702,6 +702,7 @@ void I_StartFrame ()
 
 void I_SetTextCapture(int x, int y, int w, int h)
 {
+	Printf("On %d %d %d %d\n", x, y, w, h);
 	SDL_Rect rect { x, y, w, h }; // TODO: Does this need to be relative to the screen?
 	SDL_SetTextInputRect((rect.x|rect.y|rect.w|rect.h == 0)? nullptr: &rect);
 	SDL_StartTextInput();
@@ -709,5 +710,6 @@ void I_SetTextCapture(int x, int y, int w, int h)
 
 void I_ReleaseTextCapture()
 {
+	Printf("Off\n");
 	SDL_StopTextInput();
 }

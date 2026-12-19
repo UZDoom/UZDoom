@@ -371,6 +371,20 @@ DEFINE_ACTION_FUNCTION_NATIVE(DMenu, SetMouseCapture, SetMouseCapture)
 	return 0;
 }
 
+void _SetTextCapture(bool on, int x, int y, int w, int h) {
+	if (on) I_SetTextCapture(x, y, w, h);
+	else I_ReleaseTextCapture();
+}
+
+#define DEFINE_TEXT_CAPTURE(classname) \
+	DEFINE_ACTION_FUNCTION_NATIVE(classname, SetTextCapture, _SetTextCapture) { \
+		PARAM_PROLOGUE; PARAM_BOOL(on); PARAM_INT(x); PARAM_INT(y); PARAM_INT(w); PARAM_INT(h); \
+		_SetTextCapture(on, x, y, w, h); return 0; }
+
+DEFINE_TEXT_CAPTURE(_TextEnterMenu)
+
+#undef DEFINE_TEXT_CAPTURE
+
 void DMenu::Close ()
 {
 	if (CurrentMenu == nullptr) return;	// double closing can happen in the save menu.
