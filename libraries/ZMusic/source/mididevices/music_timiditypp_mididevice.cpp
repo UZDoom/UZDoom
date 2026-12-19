@@ -209,7 +209,7 @@ bool Timidity_SetupConfig(const char* args)
 		if (f)
 		{
 			char test[12] = {};
-			fread(test, 1, 12, f);
+			std::ignore = fread(test, 1, 12, f);
 			fclose(f);
 			// If the passed file is an SF2 sound font we need to use the special reader that fakes a config for it.
 			if (memcmp(test, "RIFF", 4) == 0 && memcmp(test + 8, "sfbk", 4) == 0)

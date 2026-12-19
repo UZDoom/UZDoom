@@ -3420,11 +3420,6 @@ static bool DoDehPatch(int flags)
 	return true;
 }
 
-static inline bool CompareLabel (const char *want, const uint8_t *have)
-{
-	return *(uint32_t *)want == *(uint32_t *)have;
-}
-
 static void UnloadDehSupp ()
 {
 	VMDisassemblyDumper disasmdump(VMDisassemblyDumper::Append);

@@ -109,8 +109,6 @@ struct FStepStats
 
 // PRIVATE FUNCTION PROTOTYPES ---------------------------------------------
 
-static size_t CalcStepSize();
-
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
 // PUBLIC DATA DEFINITIONS -------------------------------------------------

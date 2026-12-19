@@ -38,23 +38,6 @@ static void* AppleGLGetProcAddress (const char *name)
 #if defined(__sgi) || defined (__sun) || defined(__unix__)
 #include <dlfcn.h>
 #include <stdio.h>
-
-static void* PosixGetProcAddress (const GLubyte* name)
-{
-  static void* h = NULL;
-  static void* gpa;
-
-  if (h == NULL)
-  {
-	if ((h = dlopen(NULL, RTLD_LAZY | RTLD_LOCAL)) == NULL) return NULL;
-	gpa = dlsym(h, "glXGetProcAddress");
-  }
-
-  if (gpa != NULL)
-	return ((void*(*)(const GLubyte*))gpa)(name);
-  else
-	return dlsym(h, (const char*)name);
-}
 #endif /* __sgi || __sun || __unix__ */
 
 #if defined(_WIN32)
@@ -67,7 +50,9 @@ static void* PosixGetProcAddress (const GLubyte* name)
 
 #ifdef _MSC_VER
 // disable inlining here because it creates an incredible amount of bloat in this file.
+#ifndef __clang__
 #pragma inline_depth(0)
+#endif
 #pragma warning(disable: 4055)
 #pragma warning(disable: 4054)
 #pragma warning(disable: 4996)
@@ -154,7 +139,6 @@ static PROC WinGetProcAddress(const char *name)
 		#if defined(__sgi) || defined(__sun) || defined(__unix__) || defined(__HAIKU__)
 			void* SDL_GL_GetProcAddress(const char* proc);
 			#define IntGetProcAddress(name) SDL_GL_GetProcAddress((const char*)name)
-			//#define IntGetProcAddress(name) PosixGetProcAddress((const GLubyte*)name)
 /* END OF MANUAL CHANGES, DO NOT REMOVE! */
 		#else /* GLX */
 			#include <GL/glx.h>

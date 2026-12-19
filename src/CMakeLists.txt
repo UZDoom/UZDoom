@@ -202,17 +202,8 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 	set( CMAKE_C_FLAGS "${SANITIZER_FLAG} ${CMAKE_C_FLAGS}" )
 	set( CMAKE_EXE_LINKER_FLAGS "${SANITIZER_FLAG} ${CMAKE_EXE_LINKER_FLAGS}" )
 
-	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER "4.5")
-		set( CMAKE_C_FLAGS "-Wno-unused-result ${CMAKE_C_FLAGS}" )
-		set( CMAKE_CXX_FLAGS "-Wno-unused-result ${CMAKE_CXX_FLAGS}" )
-	endif()
-	if( CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
-		if( APPLE OR CMAKE_CXX_COMPILER_VERSION VERSION_GREATER "3.6" )
-			set( CMAKE_CXX_FLAGS "-Wno-inconsistent-missing-override ${CMAKE_CXX_FLAGS}" )
-		endif()
-	endif()
-	set( CMAKE_C_FLAGS "-Wall -Wextra -Wno-unused -Wno-unused-parameter -Wno-missing-field-initializers -ffp-contract=off ${CMAKE_C_FLAGS}" )
-	set( CMAKE_CXX_FLAGS "-Wall -Wextra -Wno-unused -Wno-unused-parameter -Wno-missing-field-initializers -ffp-contract=off ${CMAKE_CXX_FLAGS}" )
+	set( CMAKE_C_FLAGS "-ffp-contract=off ${CMAKE_C_FLAGS}" )
+	set( CMAKE_CXX_FLAGS "-ffp-contract=off ${CMAKE_CXX_FLAGS}" )
 
 	if( NOT X64 AND NOT CAN_DO_MFPMATH )
 		set( CMAKE_C_FLAGS "-DNO_SSE ${CMAKE_C_FLAGS}" )
@@ -224,7 +215,6 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 	# which is a royal pain. The previous version I had been using was fine with them.
 	# MinGW: switch to the Windows Unicode API.
 	if( WIN32 )
-		set( CMAKE_CXX_FLAGS "-Wno-unknown-pragmas -Wno-comment -Wno-format ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_CXX_FLAGS "-D_UNICODE -DUNICODE ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_CXX_FLAGS "-D_WIN32_WINNT=0x0600 ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -municode" )
@@ -292,9 +282,9 @@ if (HAVE_VULKAN)
 	list( APPEND PROJECT_LIBRARIES "zvulkan" )
 endif()
 
-add_subdirectory("common/thirdparty/freetype-2.13.3")
-add_subdirectory("common/thirdparty/harfbuzz-7.3.0")
-add_subdirectory("utility/trex")
+add_subdirectory("common/thirdparty/freetype-2.13.3" SYSTEM)
+add_subdirectory("common/thirdparty/harfbuzz-7.3.0" SYSTEM)
+add_subdirectory("utility/trex" SYSTEM)
 list( APPEND PROJECT_LIBRARIES "trex" )
 list( APPEND PROJECT_LIBRARIES "zmusic" )
 list( APPEND PROJECT_LIBRARIES "zwidget" )
@@ -458,17 +448,17 @@ if( HAVE_MMX )
 	add_definitions( -DHAVE_MMX=1 )
 
 	set( SYSTEM_SOURCES ${SYSTEM_SOURCES}
-		common/textures/hires/hqnx_asm/hq2x_asm.cpp
-		common/textures/hires/hqnx_asm/hq3x_asm.cpp
-		common/textures/hires/hqnx_asm/hq4x_asm.cpp
-		common/textures/hires/hqnx_asm/hqnx_asm_Image.cpp)
+		common/thirdparty/hqnx_asm/hq2x_asm.cpp
+		common/thirdparty/hqnx_asm/hq3x_asm.cpp
+		common/thirdparty/hqnx_asm/hq4x_asm.cpp
+		common/thirdparty/hqnx_asm/hqnx_asm_Image.cpp)
 
 	if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 		set_source_files_properties(
-			common/textures/hires/hqnx_asm/hq2x_asm.cpp
-			common/textures/hires/hqnx_asm/hq3x_asm.cpp
-			common/textures/hires/hqnx_asm/hq4x_asm.cpp
-			common/textures/hires/hqresize.cpp
+			common/thirdparty/hqnx_asm/hq2x_asm.cpp
+			common/thirdparty/hqnx_asm/hq3x_asm.cpp
+			common/thirdparty/hqnx_asm/hq4x_asm.cpp
+			common/textures/hqresize.cpp
 			PROPERTIES COMPILE_FLAGS "-mmmx" )
 	endif( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 endif( HAVE_MMX )
@@ -550,15 +540,15 @@ file( GLOB HEADER_FILES
 	common/models/*.h
 	common/textures/*.h
 	common/startscreen/*.h
-	common/textures/hires/hqnx/*.h
-	common/textures/hires/hqnx_asm/*.h
-	common/textures/hires/xbr/*.h
 	common/thirdparty/*.h
+	common/thirdparty/hqnx/*.h
+	common/thirdparty/hqnx_asm/*.h
+	common/thirdparty/libsmackerdec/include/*.h
+	common/thirdparty/math/*h
 	common/thirdparty/rapidjson/*.h
 	common/thirdparty/rapidxml/*.hpp
-	common/thirdparty/math/*h
-	common/thirdparty/libsmackerdec/include/*.h
 	common/thirdparty/utf8proc/*.h
+	common/thirdparty/xbr/*.h
 	common/rendering/*.h
 	common/rendering/gl_load/*.h
 	common/rendering/gl/*.h
@@ -680,12 +670,12 @@ set( VM_JIT_SOURCES
 set( FASTMATH_SOURCES
 	rendering/swrenderer/r_all.cpp
 	rendering/swrenderer/r_swscene.cpp
-	common/textures/hires/hqnx/init.cpp
-	common/textures/hires/hqnx/hq2x.cpp
-	common/textures/hires/hqnx/hq3x.cpp
-	common/textures/hires/hqnx/hq4x.cpp
-	common/textures/hires/xbr/xbrz.cpp
-	common/textures/hires/xbr/xbrz_old.cpp
+	common/thirdparty/hqnx/init.cpp
+	common/thirdparty/hqnx/hq2x.cpp
+	common/thirdparty/hqnx/hq3x.cpp
+	common/thirdparty/hqnx/hq4x.cpp
+	common/thirdparty/xbr/xbrz.cpp
+	common/thirdparty/xbr/xbrz_old.cpp
 	common/rendering/gl_load/gl_load.c
 	rendering/hwrenderer/hw_dynlightdata.cpp
 	rendering/hwrenderer/scene/hw_bsp.cpp
@@ -1044,7 +1034,7 @@ set (PCH_SOURCES
 	common/textures/formats/startscreentexture.cpp
 	common/textures/formats/qoitexture.cpp
 	common/textures/formats/webptexture.cpp
-	common/textures/hires/hqresize.cpp
+	common/textures/hqresize.cpp
 	common/models/models_md3.cpp
 	common/models/models_md2.cpp
 	common/models/models_voxel.cpp
@@ -1208,7 +1198,7 @@ set (PCH_SOURCES
 	utility/nodebuilder/nodebuild_utility.cpp
 	utility/sc_include.cpp
 	utility/system_theme.cpp
-	utility/simdutf/simdutf.cpp
+	utility/thirdparty/simdutf/simdutf.cpp
 )
 
 if( ${HAVE_VM_JIT} )
@@ -1287,7 +1277,7 @@ set_source_files_properties( ${FASTMATH_SOURCES} PROPERTIES COMPILE_FLAGS ${ZD_F
 set_source_files_properties( xlat/parse_xlat.cpp PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/xlat_parser.c" )
 set_source_files_properties( common/engine/sc_man.cpp PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/sc_man_scanner.h" )
 set_source_files_properties( ${NOT_COMPILED_SOURCE_FILES} PROPERTIES HEADER_FILE_ONLY TRUE )
-set_source_files_properties( ${GAME_NONPCH_SOURCES} common/textures/hires/hqresize.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS TRUE )
+set_source_files_properties( ${GAME_NONPCH_SOURCES} common/textures/hqresize.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS TRUE )
 
 option(ENABLE_IWYU "Enable Include-What-You-Use analysis" ON)
 if (ENABLE_IWYU)
@@ -1337,7 +1327,6 @@ include_directories(
 	common/thirdparty/utf8proc
 	common/textures
 	common/textures/formats
-	common/textures/hires
 	common/textures
 	common/models
 	common/filesystem/include
@@ -1380,7 +1369,7 @@ include_directories(
 	xlat
 	utility
 	utility/nodebuilder
-	utility/simdutf
+	utility/thirdparty/simdutf
 	scripting
 	scripting/zscript
 	rendering
@@ -1538,6 +1527,101 @@ endif()
 target_compile_options(zdoom PRIVATE
 	$<$<CXX_COMPILER_ID:AppleClang>:-fconstexpr-steps=100000000> )
 
+set(WARNING_FLAGS
+	$<IF:$<CXX_COMPILER_ID:MSVC>,/W4,-Wall -Wextra -pedantic>
+	$<$<BOOL:${STRICT_WARNINGS}>:$<IF:$<CXX_COMPILER_ID:MSVC>,/WX,-Werror>>
+)
+if(STRICT_WARNINGS)
+	# these are the warnings that the project currently emits
+	# the goal is to remove this block, but that takes time
+	# please don't add new things here unless you intend to remove them soon
+	# if a warning is meant to be allowed indefinitely, leave a note as to why
+	set(WARNING_FLAGS
+		${WARNING_FLAGS}
+		$<IF:$<CXX_COMPILER_ID:MSVC>,
+			/wd4100 # unreferenced parameter
+			/wd4101 # unreferenced local variable
+			/wd4189 # local variable is initialized but not referenced
+			/wd4201 # nonstandard extension used: nameless struct/union
+			/wd4210 # nonstandard extension used: function given file scope
+			/wd4244 # conversion with possible loss of data
+			/wd4245 # conversion with signed/unsigned mismatch
+			/wd4267 # conversion with possible loss of data
+			/wd4310 # cast truncates constant value
+			/wd4324 # structure was padded due to alignment specifier
+			/wd4456 # declaration hides previous local declaration
+			/wd4457 # declaration hides function parameter
+			/wd4458 # declaration hides class member
+			/wd4459 # declaration hides global declaration
+			/wd4701 # potentially uninitialized local variable used
+			/wd4703 # potentially uninitialized local pointer variable used
+			/wd4996 # symbol was declared deprecated
+			/wd5054 # operator deprecated between enumerations of different types
+		,
+			-Wno-error=array-bounds
+			-Wno-cast-function-type # super noisy, outright disable for now
+			-Wno-error=deprecated-declarations
+			-Wno-error=enum-compare
+			-Wno-free-nonheap-object # super noisy, outright disable for now
+			-Wno-error=ignored-attributes
+			-Wno-error=implicit-fallthrough
+			-Wno-error=int-in-bool-context
+			-Wno-missing-field-initializers # super noisy, outright disable for now
+			-Wno-error=overflow
+			-Wno-error=pedantic
+			-Wno-error=return-type
+			-Wno-error=sequence-point
+			-Wno-error=strict-aliasing
+			-Wno-error=switch
+			-Wno-error=type-limits
+			-Wno-error=unused-but-set-variable
+			-Wno-error=unused-local-typedefs
+			-Wno-unused-parameter # super noisy, outright disable for now
+			-Wno-error=unused-value
+			-Wno-unused-variable # super noisy, outright disable for now
+			$<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:
+				-Wno-error=c++11-narrowing
+				-Wno-error=constant-conversion
+				-Wno-error=deprecated-anon-enum-enum-conversion
+				-Wno-gnu-anonymous-struct # super noisy, outright disable for now
+				-Wno-gnu-label-as-value # super noisy, outright disable for now
+				-Wno-error=nan-infinity-disabled
+				-Wno-nested-anon-types # super noisy, outright disable for now
+				-Wno-nullability-extension # super noisy, outright disable for now
+				-Wno-error=non-pod-varargs
+				$<$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,20>:
+					-Wno-error=nontrivial-memcall
+				>
+			>
+			$<$<CXX_COMPILER_ID:GNU>:
+				-Wno-error=dangling-pointer
+				-Wno-error=maybe-uninitialized
+				-Wno-pedantic # Clang breaks this up into more useful warnings
+				-Wno-error=stringop-truncation
+				-Wno-error=switch-outside-range
+				$<$<COMPILE_LANGUAGE:CXX>:
+					-Wno-error=class-memaccess
+					-Wno-error=interference-size
+				>
+			>
+			$<$<COMPILE_LANGUAGE:CXX>:
+				-Wno-error=deprecated-enum-enum-conversion
+				-Wno-extra-semi # super noisy, outright disable for now
+				-Wno-error=invalid-offsetof
+			>
+		>
+	)
+endif(STRICT_WARNINGS)
+target_compile_options(zdoom PRIVATE ${WARNING_FLAGS})
+target_compile_options(zmusic PRIVATE ${WARNING_FLAGS})
+target_compile_options(zvulkan PRIVATE ${WARNING_FLAGS})
+target_compile_options(zwidget PRIVATE ${WARNING_FLAGS})
+foreach(src IN LISTS GAME_SOURCES)
+	if(src MATCHES "thirdparty|include")
+		set_property(SOURCE ${src} APPEND PROPERTY COMPILE_OPTIONS $<IF:$<CXX_COMPILER_ID:MSVC>,/WX-,-Wno-error>)
+	endif()
+endforeach()
+
 if( WIN32 )
 	set( INSTALL_PATH . CACHE STRING "Directory where the executable will be placed during install." )
 else()
@@ -1622,15 +1706,14 @@ source_group("Common/Rendering/Vulkan Renderer/Shaders" REGULAR_EXPRESSION "^${C
 source_group("Common/Rendering/Vulkan Renderer/Textures" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/textures/.+")
 source_group("Common/Models" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/models/.+")
 source_group("Common/Textures" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/.+")
-source_group("Common/Textures/Hires" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/.+")
-source_group("Common/Textures/Hires/HQ Resize" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/hqnx/.+")
-source_group("Common/Textures/Hires/HQ Resize MMX version" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/hqnx_asm/.+")
-source_group("Common/Textures/Hires/XBRZ" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/xbr/.+")
 source_group("Common/Textures/Formats" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/formats/.+")
 source_group("Common/Third Party" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/.+")
+source_group("Common/Third Party/HQ Resize MMX version" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/hqnx_asm/.+")
+source_group("Common/Third Party/HQ Resize" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/hqnx/.+")
 source_group("Common/Third Party/Math" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/math/.+")
 source_group("Common/Third Party/RapidJSON" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/rapidjson/.+")
 source_group("Common/Third Party/RapidXML" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/rapidxml/.+")
+source_group("Common/Third Party/XBRZ" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/xbr/.+")
 source_group("Common/Third Party/stb" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/stb/.+")
 source_group("Common/Third Party/utf8proc" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/utf8proc/.+")
 source_group("Utility" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/utility/.+")

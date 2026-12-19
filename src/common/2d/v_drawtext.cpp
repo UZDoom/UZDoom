@@ -360,7 +360,7 @@ void ParseIntoIntermediateDrawStrings(const std::u32string_view utf32SrcString, 
 	int boldcolor = normalcolor ? normalcolor - 1 : NumTextColors - 1;
 	bool isInFallback                = false;
 	std::u32string colorSubStr;
-	for (int i =0; i < utf32SrcString.size(); ++i)
+	for (size_t i =0; i < utf32SrcString.size(); ++i)
 	{
 		const char32_t& srcChar = utf32SrcString[i];
 		if (srcChar == TEXTCOLOR_ESCAPE)
@@ -426,7 +426,7 @@ void ParseIntoIntermediateDrawStrings(const std::u32string_view utf32SrcString, 
 			std::string utf8ColorSubStr;
 			utf8ColorSubStr.resize(
 				simdutf::utf8_length_from_utf32(std::span<const char32_t>(colorSubStr.cbegin(), colorSubStr.cend())));
-			simdutf::convert_utf32_to_utf8(colorSubStr.data(), colorSubStr.size(), utf8ColorSubStr.data());
+			std::ignore = simdutf::convert_utf32_to_utf8(colorSubStr.data(), colorSubStr.size(), utf8ColorSubStr.data());
 			EColorRange newcolor        = V_FindFontColor(FName(utf8ColorSubStr.data()));
 			colorSubStr.clear();
 			if (newcolor != CR_UNDEFINED)
@@ -483,13 +483,13 @@ void DrawDynamicFontText(F2DDrawer *drawer, FFont* originalFont, FFont* substitu
 	std::vector<IntermediateDrawString> DrawStrings;
 	ParseIntoIntermediateDrawStrings(utf32String, font, normalcolor, DrawStrings);
 
-	assert(originalFont == substitutedFont || originalFont && substitutedFont->IsValidDynamicFont());
+	assert(originalFont == substitutedFont || (originalFont && substitutedFont->IsValidDynamicFont()));
 
 	double                 cursorx             = x;
 	double                 cursory             = y;
 	double                 scalex              = parms.scalex;
 	double                 scaley              = parms.scaley;
-	constexpr FRenderStyle trexTextRenderStyle = {STYLEOP_Add, STYLEALPHA_Src, STYLEALPHA_InvSrc, STYLEF_RedIsAlpha};
+	constexpr FRenderStyle trexTextRenderStyle = {{ STYLEOP_Add, STYLEALPHA_Src, STYLEALPHA_InvSrc, STYLEF_RedIsAlpha }};
 
 	for (auto &s : DrawStrings) 
 	{
@@ -511,7 +511,7 @@ void DrawDynamicFontText(F2DDrawer *drawer, FFont* originalFont, FFont* substitu
 
 		const double finalRescale = shrinkScale / scaleAdjust;
 
-		for (int i = 0; i < s.TrexGlyphs.size(); ++i)
+		for (size_t i = 0; i < s.TrexGlyphs.size(); ++i)
 		{
 			const Trex::ShapedGlyph &g            = s.TrexGlyphs[i];
 			const double             cx = (cursorx + (g.xOffset * finalRescale*scalex) + (g.info.bearingX*finalRescale*scalex));
@@ -669,7 +669,7 @@ std::u32string ConvertStringToUTF32(const chartype *string)
 	{
 		utf32String.resize(
 			simdutf::utf32_length_from_utf8((const char *)string, std::char_traits<chartype>::length(string)), '\0');
-		simdutf::convert_utf8_to_utf32((const char *)string, std::char_traits<chartype>::length(string),
+		std::ignore = simdutf::convert_utf8_to_utf32((const char *)string, std::char_traits<chartype>::length(string),
 		                               utf32String.data());
 	}
 	else if constexpr (std::is_same_v<chartype, char16_t>)

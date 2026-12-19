@@ -3342,6 +3342,8 @@ static void PlayerLandedMakeRumble(AActor* self, AActor *onmobj)
 	}
 }
 
+#if 0
+// this shouldn't be unused?
 static void PlayerDiedMakeRumble(AActor* self, AActor *source)
 {
 	IFVIRTUALPTR(self, AActor, PlayerDiedMakeRumble)
@@ -3350,6 +3352,7 @@ static void PlayerDiedMakeRumble(AActor* self, AActor *source)
 		VMCall(func, params, 2, nullptr, 0);
 	}
 }
+#endif
 
 //===========================================================================
 //
@@ -5708,7 +5711,6 @@ static AActor* SpawnClientSide(PClassActor* type, double x, double y, double z, 
 	if (!GetDefaultByType(type)->IsClientSide())
 	{
 		ThrowAbortException(X_OTHER, "Tried to spawn a non-clientside Actor from a clientside spawn function.");
-		return nullptr;
 	}
 
 	return AActor::StaticSpawn(currentVMLevel, type, { x, y, z }, (replace_t)flags);
@@ -8888,7 +8890,7 @@ void PrintMiscActorInfo(AActor *query)
 
 		FLineSpecial *spec = P_GetLineSpecialInfo(query->special);
 
-		Printf("%s @ %p has the following flags:\n   flags: %x", query->GetTag(), query, query->flags.GetValue());
+		Printf("%s @ %p has the following flags:\n   flags: %x", query->GetTag(), static_cast<void*>(query), query->flags.GetValue());
 		for (flagi = 0; flagi <= 31; flagi++)
 			if (query->flags & ActorFlags::FromInt(1<<flagi)) Printf(" %s", FLAG_NAME(1<<flagi, flags));
 		Printf("\n   flags2: %x", query->flags2.GetValue());

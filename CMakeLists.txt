@@ -50,6 +50,16 @@ message(STATUS "CMAKE_CXX_FLAGS_${BUILD_TYPE}: ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FL
 message(STATUS "The C linker identification is ${CMAKE_C_COMPILER_LINKER_ID} ${CMAKE_C_COMPILER_LINKER_VERSION}") # needs 3.29
 message(STATUS "The CXX linker identification is ${CMAKE_CXX_COMPILER_LINKER_ID} ${CMAKE_CXX_COMPILER_LINKER_VERSION}")
 
+# So I'm somehow unable to configure the project to selectively disable CMAKE_COMPILE_WARNING_AS_ERROR,
+# instead I'm forcing it off and then enabling it through flags manually. This way we have more control.
+# I would **really** like to not do this, but the only solution I ever land on it to re-write our
+# cmakelists from scratch. While I think that should eventually be done, I do not have it in me currently.
+set(STRICT_WARNINGS OFF CACHE BOOL "" FORCE)
+if(CMAKE_COMPILE_WARNING_AS_ERROR)
+	set(STRICT_WARNINGS ON CACHE BOOL "" FORCE)
+	set(CMAKE_COMPILE_WARNING_AS_ERROR OFF CACHE BOOL "" FORCE)
+endif()
+
 option(COMPACT_DIAGNOSTICS OFF)
 mark_as_advanced(COMPACT_DIAGNOSTICS)
 if (COMPACT_DIAGNOSTICS)
@@ -523,7 +533,7 @@ endif()
 if( MSVC )
 	set(ABSL_MSVC_STATIC_RUNTIME ON)
 endif()
-add_subdirectory( libraries/abseil )
+add_subdirectory( libraries/abseil SYSTEM )
 
 set(ZWIDGET_BUILD_EXAMPLE OFF CACHE INTERNAL "" FORCE)
 add_subdirectory( libraries/ZWidget )
@@ -544,16 +554,19 @@ endif( HAVE_VM_JIT AND UNIX )
 
 if( ${HAVE_VM_JIT} )
 	set( SKIP_INSTALL_ALL TRUE ) # Avoid installing asmjit alongside zdoom
-	add_subdirectory( libraries/asmjit )
+	add_subdirectory( libraries/asmjit SYSTEM )
 	set( ASMJIT_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/libraries/asmjit )
 	set( ASMJIT_LIBRARIES asmjit )
+	if( NOT MSVC )
+		target_compile_options( asmjit PRIVATE -Wno-nullability-extension ) # super noisy, outright disable for now
+	endif()
 endif()
 
 if( BZIP2_FOUND AND NOT FORCE_INTERNAL_BZIP2 )
 	message( STATUS "Using system bzip2 library, includes found at ${BZIP2_INCLUDE_DIR}" )
 else()
 	message( STATUS "Using internal bzip2 library" )
-	add_subdirectory( libraries/bzip2 )
+	add_subdirectory( libraries/bzip2 SYSTEM )
 	set( BZIP2_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/bzip2" )
 	set( BZIP2_LIBRARIES bz2 )
 	set( BZIP2_LIBRARY bz2 )
@@ -563,7 +576,7 @@ if ( CPPDAP_FOUND AND NOT FORCE_INTERNAL_CPPDAP )
 	message( STATUS "Using system cppdap library, includes found at ${CPPDAP_INCLUDE_DIR}" )
 else()
 	message( STATUS "Using internal cppdap library" )
-	add_subdirectory( libraries/cppdap EXCLUDE_FROM_ALL )
+	add_subdirectory( libraries/cppdap EXCLUDE_FROM_ALL SYSTEM )
 	set( CPPDAP_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/cppdap" )
 	set( CPPDAP_LIBRARIES cppdap )
 	set( CPPDAP_LIBRARY cppdap )
@@ -575,7 +588,7 @@ if ( WEBP_FOUND AND NOT FORCE_INTERNAL_WEBP )
 	set( WEBP_TARGET PkgConfig::WEBP )
 else()
 	message( STATUS "Using internal webp library" )
-	add_subdirectory( libraries/webp )
+	add_subdirectory( libraries/webp SYSTEM )
 	set( WEBP_TARGET webp )
 endif()
 
@@ -611,8 +624,8 @@ option( DYN_OPENAL "Dynamically load OpenAL" ON )
 option( BUILD_NONFREE "Build non-free assets used by commercial games" ON )
 
 add_subdirectory( src )
-add_subdirectory( libraries/lzma )
-add_subdirectory( tools )
+add_subdirectory( libraries/lzma SYSTEM )
+add_subdirectory( tools SYSTEM )
 add_subdirectory( wadsrc )
 add_subdirectory( wadsrc_bm )
 add_subdirectory( wadsrc_lights )
