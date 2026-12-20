@@ -110,6 +110,8 @@ FStringCVarRef *chat_macros[10] =
 
 CVAR (Bool, chat_substitution, false, CVAR_ARCHIVE)
 
+void CT_Stop();
+
 //===========================================================================
 //
 // CT_Init
@@ -120,7 +122,7 @@ CVAR (Bool, chat_substitution, false, CVAR_ARCHIVE)
 void CT_Init ()
 {
 	ChatQueue.Clear();
-	chatmodeon = 0;
+	CT_Stop();
 }
 
 //===========================================================================
@@ -131,6 +133,7 @@ void CT_Init ()
 
 void CT_Stop ()
 {
+	if (chatmodeon) I_ReleaseTextCapture();
 	chatmodeon = 0;
 }
 
@@ -257,6 +260,10 @@ void CT_Drawer (void)
 
 	HU_DrawScores(vp.TicFrac);
 
+	static int text_top = 0;
+	static int text_height = 0;
+	if (!chatmodeon) text_top = text_height = 0;
+
 	if (chatmodeon)
 	{
 		// [MK] allow the status bar to take over chat prompt drawing
@@ -280,6 +287,10 @@ void CT_Drawer (void)
 
 		y = (viewactive || gamestate != GS_LEVEL) ? -displayfont->GetHeight()-2 : -displayfont->GetHeight() - 22;
 
+		bool invalidate_text = false;
+		invalidate_text |= text_height != -y;
+		text_height = -y;
+
 		scalex = 1;
 		int scale = active_con_scale(drawer);
 		int screen_width = twod->GetWidth() / scale;
@@ -293,6 +304,7 @@ void CT_Drawer (void)
 
 		if (displayfont->IsValidDynamicFont())
 		{
+			// TODO: this seems wrong... It's already taken into account above
 			y -= displayfont->GetHeight();
 		}
 
@@ -308,10 +320,15 @@ void CT_Drawer (void)
 		}
 		printstr += displayfont->GetCursor();
 
+		invalidate_text |= text_top != y;
+		text_top = y;
+
 		DrawText(drawer, displayfont, CR_GREEN, 0, y, prompt.GetChars(),
 			DTA_VirtualWidth, screen_width, DTA_VirtualHeight, screen_height, DTA_KeepRatio, true, TAG_DONE);
 		DrawText(drawer, displayfont, CR_GREY, promptwidth, y, printstr.GetChars(),
 			DTA_VirtualWidth, screen_width, DTA_VirtualHeight, screen_height, DTA_KeepRatio, true, TAG_DONE);
+
+		if (invalidate_text) I_SetTextCapture(0, text_top-text_height, screen_width, text_height*3);
 	}
 }
 
@@ -544,26 +561,37 @@ bool CanChat()
 	return gamestate == GS_LEVEL && !demoplayback && (menuactive == MENU_Off || menuactive == MENU_GameplayMenu);
 }
 
-CCMD (messagemode)
+inline bool CanChat(bool report_state)
 {
 	if (!CanChat())
-		return;
+	{
+		if (report_state)
+			Printf("Game is not in a valid state to send messages.\n");
+		return false;
+	}
 
 	const uint64_t time = I_msTime();
 	if (ChatCoolDown > time)
 	{
 		Printf("You must wait %d more seconds before being able to chat again\n", int((ChatCoolDown - time) * 0.001));
-		return;
+		return false;
 	}
 
-	if (multiplayer && deathmatch)
+	return true;
+}
+
+inline void StartChat(bool condition)
+{
+	if (!CanChat(false))
+		return;
+
+	if (condition)
 	{
 		if (cl_showchat < CHAT_GLOBAL)
 		{
 			Printf("Global chat is currently disabled\n");
 			return;
 		}
-
 		chatmodeon = 1;
 	}
 	else
@@ -573,13 +601,22 @@ CCMD (messagemode)
 			Printf("Team chat is currently disabled\n");
 			return;
 		}
-
 		chatmodeon = 2;
 	}
 
 	buttonMap.ResetButtonStates();
-	C_HideConsole ();
-	CT_ClearChatMessage ();
+	C_HideConsole();
+	CT_ClearChatMessage();
+}
+
+CCMD (messagemode)
+{
+	StartChat(multiplayer && deathmatch);
+}
+
+CCMD (messagemode2)
+{
+	StartChat(multiplayer && deathmatch && !teamplay);
 }
 
 CCMD (say)
@@ -590,18 +627,8 @@ CCMD (say)
 		return;
 	}
 
-	if (!CanChat())
-	{
-		Printf("Game is not in a valid state to send messages.\n");
+	if (!CanChat(true))
 		return;
-	}
-
-	const uint64_t time = I_msTime();
-	if (ChatCoolDown > time)
-	{
-		Printf("You must wait %d more seconds before being able to chat again\n", int((ChatCoolDown - time) * 0.001));
-		return;
-	}
 
 	// If not in a DM lobby, route it to team chat instead (helps improve chat
 	// filtering).
@@ -626,44 +653,6 @@ CCMD (say)
 	}
 }
 
-CCMD (messagemode2)
-{
-	if (!CanChat())
-		return;
-
-	const uint64_t time = I_msTime();
-	if (ChatCoolDown > time)
-	{
-		Printf("You must wait %d more seconds before being able to chat again\n", int((ChatCoolDown - time) * 0.001));
-		return;
-	}
-
-	if (multiplayer && deathmatch && !teamplay)
-	{
-		if (cl_showchat < CHAT_GLOBAL)
-		{
-			Printf("Global chat is currently disabled\n");
-			return;
-		}
-
-		chatmodeon = 1;
-	}
-	else
-	{
-		if (cl_showchat < CHAT_TEAM_ONLY)
-		{
-			Printf("Team chat is currently disabled\n");
-			return;
-		}
-
-		chatmodeon = 2;
-	}
-
-	buttonMap.ResetButtonStates();
-	C_HideConsole();
-	CT_ClearChatMessage();
-}
-
 CCMD (say_team)
 {
 	if (argv.argc() == 1)
@@ -672,18 +661,8 @@ CCMD (say_team)
 		return;
 	}
 
-	if (!CanChat())
-	{
-		Printf("Game is not in a valid state to send messages.\n");
+	if (!CanChat(true))
 		return;
-	}
-
-	const uint64_t time = I_msTime();
-	if (ChatCoolDown > time)
-	{
-		Printf("You must wait %d more seconds before being able to chat again\n", int((ChatCoolDown - time) * 0.001));
-		return;
-	}
 
 	// If in a DM lobby, route it to global chat instead (helps
 	// improve chat filtering).
