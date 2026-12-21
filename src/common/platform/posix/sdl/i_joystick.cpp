@@ -53,18 +53,18 @@ EXTERN_CVAR(Bool, use_joystick)
 class SDLInputJoystick: public IJoystickConfig
 {
 public:
-	SDLInputJoystick(int DeviceIndex) :
-	DeviceIndex(DeviceIndex),
-	InstanceID(SDL_JoystickGetDeviceInstanceID(DeviceIndex)),
+	SDLInputJoystick(int deviceIndex, SDL_JoystickID instanceID) :
+	DeviceIndex(deviceIndex),
+	InstanceID(instanceID),
 	Multiplier(JOYSENSITIVITY_DEFAULT),
 	Enabled(true),
 	Haptics(0),
 	HapticsStrength(JOYHAPSTRENGTH_DEFAULT),
 	SettingsChanged(false)
 	{
-		if (SDL_IsGamepad(DeviceIndex))
+		if (SDL_IsGamepad(InstanceID))
 		{
-			Mapping = SDL_OpenGamepad(DeviceIndex);
+			Mapping = SDL_OpenGamepad(InstanceID);
 			Device = NULL;
 
 			DefaultAxes = DefaultControllerAxes;
@@ -74,14 +74,16 @@ public:
 			{
 				NumAxes = SDL_GAMEPAD_AXIS_COUNT;
 				NumHats = 0;
-				Haptics = SDL_GameControllerHasRumble(Mapping) | SDL_GameControllerHasRumbleTriggers(Mapping) << 1;
+				SDL_PropertiesID props = SDL_GetGamepadProperties(Mapping);
+				Haptics = (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false) ? HAPTICS : 0)
+					| (SDL_GetBooleanProperty(props, SDL_PROP_GAMEPAD_CAP_TRIGGER_RUMBLE_BOOLEAN, false) ? HAPTICS_TRIGGERS : 0);
 
 				SetDefaultConfig();
 			}
 		}
 		else
 		{
-			Device = SDL_OpenJoystick(DeviceIndex);
+			Device = SDL_OpenJoystick(InstanceID);
 			Mapping = NULL;
 
 			DefaultAxes = DefaultJoystickAxes;
@@ -563,7 +565,7 @@ protected:
 	int DefaultAxesCount;
 
 	int					DeviceIndex;
-	int					InstanceID;
+	SDL_JoystickID		InstanceID;
 	SDL_Joystick		*Device;
 	SDL_Gamepad	*Mapping;
 
@@ -609,13 +611,19 @@ public:
 	void UpdateDeviceList()
 	{
 		Joysticks.DeleteAndClear();
-		for(int i = 0; i < SDL_NumJoysticks(); i++)
+		int count = 0;
+		SDL_JoystickID *ids = SDL_GetJoysticks(&count);
+		if (ids != nullptr)
 		{
-			SDLInputJoystick *device = new SDLInputJoystick(i);
-			if(device->IsValid())
-				Joysticks.Push(device);
-			else
-				delete device;
+			for (int i = 0; i < count; i++)
+			{
+				SDLInputJoystick *device = new SDLInputJoystick(i, ids[i]);
+				if (device->IsValid())
+					Joysticks.Push(device);
+				else
+					delete device;
+			}
+			SDL_free(ids);
 		}
 	}
 
@@ -650,7 +658,7 @@ public:
 			if(Joysticks[i]->Enabled) Joysticks[i]->ProcessInput();
 	}
 
-	bool IsJoystickEnabled(int instanceID)
+	bool IsJoystickEnabled(SDL_JoystickID instanceID)
 	{
 		for(unsigned int i = 0; i < Joysticks.Size(); i++)
 		{
@@ -671,7 +679,7 @@ static SDLInputJoystickManager *JoystickManager;
 void I_StartupJoysticks()
 {
 #ifndef NO_SDL_JOYSTICK
-	if(SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMEPAD) >= 0)
+	if(SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMEPAD))
 		JoystickManager = new SDLInputJoystickManager();
 #endif
 }
@@ -680,7 +688,7 @@ void I_ShutdownInput()
 	if(JoystickManager)
 	{
 		delete JoystickManager;
-		SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD);
+		SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMEPAD);
 	}
 }
 
@@ -718,7 +726,7 @@ void I_ProcessJoysticks()
 		JoystickManager->ProcessInput();
 }
 
-void I_JoyConsumeEvent(int instanceID, event_t * event)
+void I_JoyConsumeEvent(uint32_t instanceID, event_t * event)
 {
 	if (event->type == EV_KeyDown)
 	{

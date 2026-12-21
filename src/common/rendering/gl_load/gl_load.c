@@ -137,7 +137,8 @@ static PROC WinGetProcAddress(const char *name)
 		#define IntGetProcAddress(name) AppleGLGetProcAddress(name)
 	#else
 		#if defined(__sgi) || defined(__sun) || defined(__unix__) || defined(__HAIKU__)
-			void* SDL_GL_GetProcAddress(const char* proc);
+			typedef void (*SDL_FunctionPointer)(void);
+			SDL_FunctionPointer SDL_GL_GetProcAddress(const char* proc);
 			#define IntGetProcAddress(name) SDL_GL_GetProcAddress((const char*)name)
 /* END OF MANUAL CHANGES, DO NOT REMOVE! */
 		#else /* GLX */
