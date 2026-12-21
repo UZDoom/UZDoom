@@ -25,10 +25,12 @@
 #ifndef I_INPUT_H
 #define I_INPUT_H
 
+#include <cstdint>
+
 struct event_t;
 
 extern int WaitingForKey;
 
-void I_JoyConsumeEvent(int instanceID, event_t * event);
+void I_JoyConsumeEvent(uint32_t instanceID, event_t * event);
 
 #endif

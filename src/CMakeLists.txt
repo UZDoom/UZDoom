@@ -96,8 +96,8 @@ else()
 
 	# Non-Windows version also needs SDL except native OS X backend
 	if( NOT APPLE OR NOT OSX_COCOA_BACKEND )
-		find_package( SDL2 CONFIG REQUIRED )
-		list( APPEND PROJECT_LIBRARIES SDL2::SDL2 )
+		find_package( SDL3 REQUIRED CONFIG COMPONENTS SDL3 )
+		list( APPEND PROJECT_LIBRARIES SDL3::SDL3 )
 	endif()
 
 endif()

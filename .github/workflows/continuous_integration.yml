@@ -300,7 +300,7 @@ jobs:
                 molten-vk
                 ccache
                 libvpx
-                sdl2
+                sdl3
             extra_files: ""
 
           - name: Linux

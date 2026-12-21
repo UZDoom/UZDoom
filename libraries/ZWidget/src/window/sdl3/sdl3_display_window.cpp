@@ -1,21 +1,23 @@
-#include "sdl2_display_window.h"
-#include <SDL2/SDL_events.h>
-#include <SDL2/SDL_video.h>
+#include "sdl3_display_window.h"
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_video.h>
+#include <cmath>
+#include <cstring>
 #include <stdexcept>
 #include <atomic>
 #include <mutex>
-#include <SDL2/SDL_vulkan.h>
-#include <SDL2/SDL_hints.h>
+#include <SDL3/SDL_vulkan.h>
+#include <SDL3/SDL_hints.h>
 
-#define EVENT_NOTIFY_WINDOW SDL_USEREVENT + 100
+Uint32 SDL3DisplayWindow::PaintEventNumber = 0xffffffff;
+Uint32 SDL3DisplayWindow::NotifyEventNumber = 0xffffffff;
+Uint32 SDL3DisplayWindow::TimerEventNumber = 0xffffffff;
+bool SDL3DisplayWindow::ExitRunLoop;
+std::unordered_map<SDL_WindowID, SDL3DisplayWindow*> SDL3DisplayWindow::WindowList;
 
-Uint32 SDL2DisplayWindow::PaintEventNumber = 0xffffffff;
-bool SDL2DisplayWindow::ExitRunLoop;
-std::unordered_map<int, SDL2DisplayWindow*> SDL2DisplayWindow::WindowList;
-
-SDL2DisplayWindow::SDL2DisplayWindow(DisplayWindowHost* windowHost, SDL2DisplayWindow* owner, RenderAPI renderAPI, double uiscale, struct WindowParams params) : WindowHost(windowHost), UIScale(uiscale)
+SDL3DisplayWindow::SDL3DisplayWindow(DisplayWindowHost* windowHost, SDL3DisplayWindow* owner, RenderAPI renderAPI, double uiscale, struct WindowParams params) : WindowHost(windowHost), UIScale(uiscale)
 {
-	unsigned int flags = SDL_WINDOW_HIDDEN /*| SDL_WINDOW_ALLOW_HIGHDPI*/;
+	SDL_WindowFlags flags = SDL_WINDOW_HIDDEN /*| SDL_WINDOW_HIGH_PIXEL_DENSITY*/;
 	if (renderAPI == RenderAPI::Vulkan)
 		flags |= SDL_WINDOW_VULKAN;
 	else if (renderAPI == RenderAPI::OpenGL)
@@ -25,7 +27,7 @@ SDL2DisplayWindow::SDL2DisplayWindow(DisplayWindowHost* windowHost, SDL2DisplayW
 		flags |= SDL_WINDOW_METAL;
 #endif
 
-	auto pos = params.centered? SDL_WINDOWPOS_CENTERED: SDL_WINDOWPOS_UNDEFINED;
+	auto pos = params.centered ? SDL_WINDOWPOS_CENTERED : SDL_WINDOWPOS_UNDEFINED;
 	if (params.resizable)
 	{
 		flags |= SDL_WINDOW_RESIZABLE;
@@ -35,19 +37,27 @@ SDL2DisplayWindow::SDL2DisplayWindow(DisplayWindowHost* windowHost, SDL2DisplayW
 	if (params.utility)
 	{
 		Owner = owner;
-		flags |= (SDL_WINDOW_UTILITY | SDL_WINDOW_ALWAYS_ON_TOP | SDL_WINDOW_SKIP_TASKBAR);
+		flags |= (SDL_WINDOW_UTILITY | SDL_WINDOW_ALWAYS_ON_TOP);
 	}
 
-	Handle.window = SDL_CreateWindow("", pos, pos, params.size.width*uiscale, params.size.height*uiscale, flags);
+	SDL_PropertiesID props = SDL_CreateProperties();
+	SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, "");
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, pos);
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, pos);
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, static_cast<int>(params.size.width * uiscale));
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, static_cast<int>(params.size.height * uiscale));
+	SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<Sint64>(flags));
+	Handle.window = SDL_CreateWindowWithProperties(props);
+	SDL_DestroyProperties(props);
 	if (!Handle.window)
 		throw std::runtime_error(std::string("Unable to create SDL window:") + SDL_GetError());
 
 	if (params.resizable)
 	{
-		SDL_SetWindowMinimumSize(Handle.window, params.minSize.width*uiscale, params.minSize.height*uiscale);
+		SDL_SetWindowMinimumSize(Handle.window, static_cast<int>(params.minSize.width * uiscale), static_cast<int>(params.minSize.height * uiscale));
 		if (params.maxSize.width >= params.minSize.width && params.maxSize.height >= params.minSize.height)
 		{
-			SDL_SetWindowMinimumSize(Handle.window, params.maxSize.width*uiscale, params.maxSize.height*uiscale);
+			SDL_SetWindowMinimumSize(Handle.window, static_cast<int>(params.maxSize.width * uiscale), static_cast<int>(params.maxSize.height * uiscale));
 		}
 	}
 
@@ -58,20 +68,25 @@ SDL2DisplayWindow::SDL2DisplayWindow(DisplayWindowHost* windowHost, SDL2DisplayW
 		case RenderAPI::Metal:
 			break;
 		default: {
-			RendererHandle = SDL_CreateRenderer(Handle.window, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
+			RendererHandle = SDL_CreateRenderer(Handle.window, nullptr);
 			if (!RendererHandle)
-				RendererHandle = SDL_CreateRenderer(Handle.window, -1, SDL_RENDERER_SOFTWARE);
+				RendererHandle = SDL_CreateRenderer(Handle.window, SDL_SOFTWARE_RENDERER);
 			if (!RendererHandle)
 				throw std::runtime_error(std::string("Unable to create renderer: ") + SDL_GetError());
+			SDL_SetRenderVSync(RendererHandle, 1);
 		}
 	}
+
+	SDL_StartTextInput(Handle.window);
 
 	WindowList[SDL_GetWindowID(Handle.window)] = this;
 }
 
-SDL2DisplayWindow::~SDL2DisplayWindow()
+SDL3DisplayWindow::~SDL3DisplayWindow()
 {
 	UnlockCursor();
+
+	SDL_StopTextInput(Handle.window);
 
 	WindowList.erase(WindowList.find(SDL_GetWindowID(Handle.window)));
 
@@ -88,55 +103,56 @@ SDL2DisplayWindow::~SDL2DisplayWindow()
 	Handle.window = nullptr;
 }
 
-std::vector<std::string> SDL2DisplayWindow::GetVulkanInstanceExtensions()
+std::vector<std::string> SDL3DisplayWindow::GetVulkanInstanceExtensions()
 {
-	unsigned int extCount = 0;
-	SDL_Vulkan_GetInstanceExtensions(Handle.window, &extCount, nullptr);
-	std::vector<const char*> extNames(extCount);
-	SDL_Vulkan_GetInstanceExtensions(Handle.window, &extCount, extNames.data());
+	Uint32 extCount = 0;
+	const char* const* extNames = SDL_Vulkan_GetInstanceExtensions(&extCount);
 
 	std::vector<std::string> result;
-	result.reserve(extNames.size());
-	for (const char* ext : extNames)
-		result.emplace_back(ext);
+	if (!extNames)
+		return result;
+
+	result.reserve(extCount);
+	for (Uint32 i = 0; i < extCount; i++)
+		result.emplace_back(extNames[i]);
 	return result;
 }
 
-VkSurfaceKHR SDL2DisplayWindow::CreateVulkanSurface(VkInstance instance)
+VkSurfaceKHR SDL3DisplayWindow::CreateVulkanSurface(VkInstance instance)
 {
 	VkSurfaceKHR surfaceHandle = {};
-	if (SDL_Vulkan_CreateSurface(Handle.window, instance, &surfaceHandle) != SDL_TRUE)
+	if (!SDL_Vulkan_CreateSurface(Handle.window, instance, nullptr, &surfaceHandle))
 		throw std::runtime_error("Could not create vulkan surface");
 	return surfaceHandle;
 }
 
-void SDL2DisplayWindow::NotifyWindow()
+void SDL3DisplayWindow::NotifyWindow()
 {
 	SDL_Event e;
 	SDL_zero(e);
-	e.type = EVENT_NOTIFY_WINDOW;
+	e.type = NotifyEventNumber;
+	e.user.windowID = SDL_GetWindowID(Handle.window);
 	SDL_PushEvent(&e);
 }
 
-void SDL2DisplayWindow::SetWindowTitle(const std::string& text)
+void SDL3DisplayWindow::SetWindowTitle(const std::string& text)
 {
 	SDL_SetWindowTitle(Handle.window, text.c_str());
 }
 
-void SDL2DisplayWindow::SetWindowIcon(const std::vector<std::shared_ptr<Image>>& images)
+void SDL3DisplayWindow::SetWindowIcon(const std::vector<std::shared_ptr<Image>>& images)
 {
-	// To do: call SDL_SetWindowIcon for the highest resolution image (or maybe the first 32x32 or higher? not sure what is best here)
-	// To do: when this is upgraded to SDL3, call SDL_AddSurfaceAlternateImage for all the images
+	// To do: call SDL_SetWindowIcon and SDL_AddSurfaceAlternateImage for all the images
 }
 
-void SDL2DisplayWindow::SetWindowFrame(const Rect& box)
+void SDL3DisplayWindow::SetWindowFrame(const Rect& box)
 {
-	// SDL2 doesn't really seem to have an API for this.
+	// SDL doesn't really seem to have an API for this.
 	// The docs aren't clear what you're setting when calling SDL_SetWindowSize.
 	SetClientFrame(box);
 }
 
-void SDL2DisplayWindow::SetClientFrame(const Rect& box)
+void SDL3DisplayWindow::SetClientFrame(const Rect& box)
 {
 	// Is there a way to set both in one call?
 
@@ -150,12 +166,13 @@ void SDL2DisplayWindow::SetClientFrame(const Rect& box)
 	SDL_SetWindowPosition(Handle.window, x, y);
 }
 
-void SDL2DisplayWindow::Show()
+void SDL3DisplayWindow::Show()
 {
 	if (Owner)
 	{
-		SDL_SetWindowModalFor(Handle.window, Owner->Handle.window);
-		SDL_SetWindowAlwaysOnTop(Handle.window, SDL_TRUE);
+		SDL_SetWindowParent(Handle.window, Owner->Handle.window);
+		SDL_SetWindowModal(Handle.window, true);
+		SDL_SetWindowAlwaysOnTop(Handle.window, true);
 	}
 
 	// this is a hack, but it seems to prevent unpainted windows on my pc
@@ -169,88 +186,91 @@ void SDL2DisplayWindow::Show()
 	ProcessEvents();
 }
 
-void SDL2DisplayWindow::Restore()
+void SDL3DisplayWindow::Restore()
 {
 	SDL_RestoreWindow(Handle.window);
 }
 
-void SDL2DisplayWindow::ShowFullscreen()
+void SDL3DisplayWindow::ShowFullscreen()
 {
 	SDL_ShowWindow(Handle.window);
-	SDL_SetWindowFullscreen(Handle.window, SDL_WINDOW_FULLSCREEN_DESKTOP);
+	SDL_SetWindowFullscreen(Handle.window, true);
 	isFullscreen = true;
 }
 
-void SDL2DisplayWindow::ShowMaximized()
+void SDL3DisplayWindow::ShowMaximized()
 {
 	SDL_ShowWindow(Handle.window);
 	SDL_MaximizeWindow(Handle.window);
 }
 
-void SDL2DisplayWindow::ShowMinimized()
+void SDL3DisplayWindow::ShowMinimized()
 {
 	SDL_ShowWindow(Handle.window);
 	SDL_MinimizeWindow(Handle.window);
 }
 
-void SDL2DisplayWindow::ShowNormal()
+void SDL3DisplayWindow::ShowNormal()
 {
 	SDL_ShowWindow(Handle.window);
-	SDL_SetWindowFullscreen(Handle.window, 0);
+	SDL_SetWindowFullscreen(Handle.window, false);
 	isFullscreen = false;
 }
 
-bool SDL2DisplayWindow::IsWindowFullscreen()
+bool SDL3DisplayWindow::IsWindowFullscreen()
 {
 	return isFullscreen;
 }
 
-void SDL2DisplayWindow::Hide()
+void SDL3DisplayWindow::Hide()
 {
 	SDL_HideWindow(Handle.window);
 }
 
-void SDL2DisplayWindow::Activate()
+void SDL3DisplayWindow::Activate()
 {
 	SDL_RaiseWindow(Handle.window);
 }
 
-void SDL2DisplayWindow::ShowCursor(bool enable)
+void SDL3DisplayWindow::ShowCursor(bool enable)
 {
-	SDL_ShowCursor(enable);
+	if (enable)
+		SDL_ShowCursor();
+	else
+		SDL_HideCursor();
 }
 
-void SDL2DisplayWindow::LockCursor()
+void SDL3DisplayWindow::LockCursor()
 {
 	if (!CursorLocked)
 	{
-		SDL_SetRelativeMouseMode(SDL_TRUE);
+		SDL_SetWindowRelativeMouseMode(Handle.window, true);
 		CursorLocked = true;
 	}
 }
 
-void SDL2DisplayWindow::UnlockCursor()
+void SDL3DisplayWindow::UnlockCursor()
 {
 	if (CursorLocked)
 	{
-		SDL_SetRelativeMouseMode(SDL_FALSE);
+		SDL_SetWindowRelativeMouseMode(Handle.window, false);
 		CursorLocked = false;
 	}
 }
 
-void SDL2DisplayWindow::CaptureMouse()
+void SDL3DisplayWindow::CaptureMouse()
 {
 }
 
-void SDL2DisplayWindow::ReleaseMouseCapture()
+void SDL3DisplayWindow::ReleaseMouseCapture()
 {
 }
 
-void SDL2DisplayWindow::SetCursor(StandardCursor cursor)
+void SDL3DisplayWindow::SetCursor(StandardCursor cursor)
 {
 }
 
-void SDL2DisplayWindow::Update()
+void SDL3DisplayWindow::Update()
 {
 	if (updating) return;
 	SDL_Event event = {};
@@ -259,15 +279,15 @@ void SDL2DisplayWindow::Update()
 	SDL_PushEvent(&event);
 }
 
-bool SDL2DisplayWindow::GetKeyState(InputKey key)
+bool SDL3DisplayWindow::GetKeyState(InputKey key)
 {
 	int numkeys = 0;
-	const Uint8* state = SDL_GetKeyboardState(&numkeys);
+	const bool* state = SDL_GetKeyboardState(&numkeys);
 	if (!state) return false;
 
 	auto test = [numkeys, state](InputKey key) {
 		SDL_Scancode index = InputKeyToScancode(key);
-		return (index < numkeys) ? state[index] != 0 : false;
+		return (static_cast<int>(index) < numkeys) ? state[index] : false;
 	};
 
 	if (key == InputKey::Ctrl) return test(key) || test(InputKey::LControl) || test(InputKey::RControl);
@@ -275,7 +295,7 @@ bool SDL2DisplayWindow::GetKeyState(InputKey key)
 	return test(key);
 }
 
-Rect SDL2DisplayWindow::GetWindowFrame() const
+Rect SDL3DisplayWindow::GetWindowFrame() const
 {
 	int x = 0;
 	int y = 0;
@@ -287,7 +307,7 @@ Rect SDL2DisplayWindow::GetWindowFrame() const
 	return Rect::xywh(x / uiscale, y / uiscale, w / uiscale, h / uiscale);
 }
 
-Point SDL2DisplayWindow::MapFromGlobal(const Point& pos) const
+Point SDL3DisplayWindow::MapFromGlobal(const Point& pos) const
 {
 	int x = 0;
 	int y = 0;
@@ -296,7 +316,7 @@ Point SDL2DisplayWindow::MapFromGlobal(const Point& pos) const
 	return Point(pos.x - x / uiscale, pos.y - y / uiscale);
 }
 
-Point SDL2DisplayWindow::MapToGlobal(const Point& pos) const
+Point SDL3DisplayWindow::MapToGlobal(const Point& pos) const
 {
 	int x = 0;
 	int y = 0;
@@ -305,7 +325,7 @@ Point SDL2DisplayWindow::MapToGlobal(const Point& pos) const
 	return Point(pos.x + x / uiscale, pos.y + y / uiscale);
 }
 
-Size SDL2DisplayWindow::GetClientSize() const
+Size SDL3DisplayWindow::GetClientSize() const
 {
 	int w = 0;
 	int h = 0;
@@ -314,36 +334,34 @@ Size SDL2DisplayWindow::GetClientSize() const
 	return Size(w / uiscale, h / uiscale);
 }
 
-int SDL2DisplayWindow::GetPixelWidth() const
+int SDL3DisplayWindow::GetPixelWidth() const
 {
 	int w = 0;
 	int h = 0;
 	if (RendererHandle)
-		SDL_GetRendererOutputSize(RendererHandle, &w, &h);
+		SDL_GetCurrentRenderOutputSize(RendererHandle, &w, &h);
 	else
-		SDL_GL_GetDrawableSize(Handle.window, &w, &h);
+		SDL_GetWindowSizeInPixels(Handle.window, &w, &h);
 	return w;
 }
 
-int SDL2DisplayWindow::GetPixelHeight() const
+int SDL3DisplayWindow::GetPixelHeight() const
 {
 	int w = 0;
 	int h = 0;
 	if (RendererHandle)
-		SDL_GetRendererOutputSize(RendererHandle, &w, &h);
+		SDL_GetCurrentRenderOutputSize(RendererHandle, &w, &h);
 	else
-		SDL_GL_GetDrawableSize(Handle.window, &w, &h);
+		SDL_GetWindowSizeInPixels(Handle.window, &w, &h);
 	return h;
 }
 
-double SDL2DisplayWindow::GetDpiScale() const
+double SDL3DisplayWindow::GetDpiScale() const
 {
-	// SDL2 doesn't really support this properly. SDL_GetDisplayDPI returns the wrong information according to the docs.
-	// We currently cheat by asking X11 directly. See the SDL2DisplayBackend constructor.
 	return UIScale;
 }
 
-void SDL2DisplayWindow::PresentBitmap(int width, int height, const uint32_t* pixels)
+void SDL3DisplayWindow::PresentBitmap(int width, int height, const uint32_t* pixels)
 {
 	if (!RendererHandle)
 		return;
@@ -366,8 +384,8 @@ void SDL2DisplayWindow::PresentBitmap(int width, int height, const uint32_t* pix
 
 	int destpitch = 0;
 	void* dest = nullptr;
-	int result = SDL_LockTexture(BackBufferTexture, nullptr, &dest, &destpitch);
-	if (result != 0) return;
+	if (!SDL_LockTexture(BackBufferTexture, nullptr, &dest, &destpitch))
+		return;
 	for (int y = 0; y < height; y++)
 	{
 		const void* sline = pixels + y * width;
@@ -376,26 +394,26 @@ void SDL2DisplayWindow::PresentBitmap(int width, int height, const uint32_t* pix
 	}
 	SDL_UnlockTexture(BackBufferTexture);
 
-	SDL_RenderCopy(RendererHandle, BackBufferTexture, nullptr, nullptr);
+	SDL_RenderTexture(RendererHandle, BackBufferTexture, nullptr, nullptr);
 	SDL_RenderPresent(RendererHandle);
 }
 
-void SDL2DisplayWindow::SetBorderColor(uint32_t bgra8)
+void SDL3DisplayWindow::SetBorderColor(uint32_t bgra8)
 {
 	// SDL doesn't have this
 }
 
-void SDL2DisplayWindow::SetCaptionColor(uint32_t bgra8)
+void SDL3DisplayWindow::SetCaptionColor(uint32_t bgra8)
 {
 	// SDL doesn't have this
 }
 
-void SDL2DisplayWindow::SetCaptionTextColor(uint32_t bgra8)
+void SDL3DisplayWindow::SetCaptionTextColor(uint32_t bgra8)
 {
 	// SDL doesn't have this
 }
 
-std::string SDL2DisplayWindow::GetClipboardText()
+std::string SDL3DisplayWindow::GetClipboardText()
 {
 	char* buffer = SDL_GetClipboardText();
 	if (!buffer)
@@ -405,55 +423,55 @@ std::string SDL2DisplayWindow::GetClipboardText()
 	return text;
 }
 
-void SDL2DisplayWindow::SetClipboardText(const std::string& text)
+void SDL3DisplayWindow::SetClipboardText(const std::string& text)
 {
 	SDL_SetClipboardText(text.c_str());
 }
 
-void SDL2DisplayWindow::ProcessEvents()
+void SDL3DisplayWindow::ProcessEvents()
 {
 	SDL_Event event;
-	while (SDL_PollEvent(&event) != 0)
+	while (SDL_PollEvent(&event))
 	{
 		DispatchEvent(event);
 	}
 }
 
-void SDL2DisplayWindow::RunLoop()
+void SDL3DisplayWindow::RunLoop()
 {
 	SDL_Event event;
 	ExitRunLoop = false;
-	constexpr auto target = 1000 / 60;
+	constexpr Uint64 target = 1000 / 60;
 
 	while (!ExitRunLoop)
 	{
-		const auto start = SDL_GetTicks();
+		const Uint64 start = SDL_GetTicks();
 
 		while (SDL_PollEvent(&event))
 		{
 			DispatchEvent(event);
 		}
 
-		if (const auto elapsed = SDL_GetTicks() - start; elapsed < target)
+		if (const Uint64 elapsed = SDL_GetTicks() - start; elapsed < target)
 		{
-			SDL_Delay(target - elapsed);
+			SDL_Delay(static_cast<Uint32>(target - elapsed));
 		}
 	}
 }
 
-void SDL2DisplayWindow::ExitLoop()
+void SDL3DisplayWindow::ExitLoop()
 {
 	ExitRunLoop = true;
 }
 
-std::unordered_map<void *, std::function<void()>> SDL2DisplayWindow::Timers;
-std::unordered_map<void *, void *> SDL2DisplayWindow::TimerHandles;
-std::atomic<uintptr_t> SDL2DisplayWindow::TimerIDs{0};
-std::mutex SDL2DisplayWindow::TimerMutex;
-Uint32 TimerEventID = SDL_RegisterEvents(1);
+std::unordered_map<void *, std::function<void()>> SDL3DisplayWindow::Timers;
+std::unordered_map<void *, void *> SDL3DisplayWindow::TimerHandles;
+std::atomic<uintptr_t> SDL3DisplayWindow::TimerIDs{0};
+std::mutex SDL3DisplayWindow::TimerMutex;
 
-Uint32 SDL2DisplayWindow::ExecTimer(Uint32 interval, void* execID)
+Uint32 SDLCALL SDL3DisplayWindow::ExecTimer(void* execID, SDL_TimerID timerID, Uint32 interval)
 {
+	(void)timerID;
 	// cancel event and stop loop if function not found
 	{
 		std::lock_guard<std::mutex> lock(TimerMutex);
@@ -464,7 +482,7 @@ Uint32 SDL2DisplayWindow::ExecTimer(Uint32 interval, void* execID)
 	SDL_Event timerEvent;
 	SDL_zero(timerEvent);
 
-	timerEvent.user.type = TimerEventID;
+	timerEvent.user.type = TimerEventNumber;
 	timerEvent.user.data1 = execID;
 
 	SDL_PushEvent(&timerEvent);
@@ -472,7 +490,7 @@ Uint32 SDL2DisplayWindow::ExecTimer(Uint32 interval, void* execID)
 	return interval;
 }
 
-void* SDL2DisplayWindow::StartTimer(int timeoutMilliseconds, std::function<void()> onTimer)
+void* SDL3DisplayWindow::StartTimer(int timeoutMilliseconds, std::function<void()> onTimer)
 {
 	void *execID = reinterpret_cast<void*>(++TimerIDs);
 
@@ -481,7 +499,7 @@ void* SDL2DisplayWindow::StartTimer(int timeoutMilliseconds, std::function<void(
 		Timers[execID] = std::move(onTimer);
 	}
 
-	SDL_TimerID id = SDL_AddTimer(timeoutMilliseconds, SDL2DisplayWindow::ExecTimer, execID);
+	SDL_TimerID id = SDL_AddTimer(static_cast<Uint32>(timeoutMilliseconds), SDL3DisplayWindow::ExecTimer, execID);
 
 	if (!id) {
 		std::lock_guard<std::mutex> lock(TimerMutex);
@@ -489,7 +507,7 @@ void* SDL2DisplayWindow::StartTimer(int timeoutMilliseconds, std::function<void(
 		return nullptr;
 	}
 
-	void *handle = reinterpret_cast<void*>(id);
+	void *handle = reinterpret_cast<void*>(static_cast<uintptr_t>(id));
 
 	{
 		std::lock_guard<std::mutex> lock(TimerMutex);
@@ -499,7 +517,7 @@ void* SDL2DisplayWindow::StartTimer(int timeoutMilliseconds, std::function<void(
 	return handle;
 }
 
-void SDL2DisplayWindow::StopTimer(void* timerID)
+void SDL3DisplayWindow::StopTimer(void* timerID)
 {
 	if (!timerID) return;
 
@@ -514,152 +532,172 @@ void SDL2DisplayWindow::StopTimer(void* timerID)
 	TimerHandles.erase(timerID);
 }
 
-SDL2DisplayWindow* SDL2DisplayWindow::FindEventWindow(const SDL_Event& event)
+SDL3DisplayWindow* SDL3DisplayWindow::FindEventWindow(const SDL_Event& event)
 {
-	static int windowID;
+	static SDL_WindowID windowID = 0;
 
-	switch (event.type)
+	if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST)
 	{
-	case SDL_WINDOWEVENT:          windowID = event.window.windowID; break;
-	case SDL_TEXTINPUT:            windowID = event.text.windowID;   break;
-	case SDL_KEYUP:                windowID = event.key.windowID;    break;
-	case SDL_KEYDOWN:              windowID = event.key.windowID;    break;
-	case SDL_MOUSEBUTTONUP:        windowID = event.button.windowID; break;
-	case SDL_MOUSEBUTTONDOWN:      windowID = event.button.windowID; break;
-	case SDL_MOUSEWHEEL:           windowID = event.wheel.windowID;  break;
-	case SDL_MOUSEMOTION:          windowID = event.motion.windowID; break;
-	case SDL_DROPFILE:             windowID = event.drop.windowID;   break;
-	case SDL_CONTROLLERBUTTONUP:   break; // use last event
-	case SDL_CONTROLLERBUTTONDOWN: break; // use last event
-	default:
-		if (event.type == PaintEventNumber) windowID = event.user.windowID;
-		else return nullptr;
+		windowID = event.window.windowID;
+	}
+	else
+	{
+		switch (event.type)
+		{
+		case SDL_EVENT_TEXT_INPUT:          windowID = event.text.windowID;   break;
+		case SDL_EVENT_KEY_UP:              windowID = event.key.windowID;    break;
+		case SDL_EVENT_KEY_DOWN:            windowID = event.key.windowID;    break;
+		case SDL_EVENT_MOUSE_BUTTON_UP:     windowID = event.button.windowID; break;
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:   windowID = event.button.windowID; break;
+		case SDL_EVENT_MOUSE_WHEEL:         windowID = event.wheel.windowID;  break;
+		case SDL_EVENT_MOUSE_MOTION:        windowID = event.motion.windowID; break;
+		case SDL_EVENT_DROP_FILE:           windowID = event.drop.windowID;   break;
+		case SDL_EVENT_GAMEPAD_BUTTON_UP:   break; // use last event
+		case SDL_EVENT_GAMEPAD_BUTTON_DOWN: break; // use last event
+		default:
+			if (event.type == PaintEventNumber || event.type == NotifyEventNumber)
+				windowID = event.user.windowID;
+			else
+				return nullptr;
+		}
 	}
 
 	auto it = WindowList.find(windowID);
 	return it != WindowList.end() ? it->second : nullptr;
 }
 
-void SDL2DisplayWindow::DispatchEvent(const SDL_Event& event)
+void SDL3DisplayWindow::DispatchEvent(const SDL_Event& event)
 {
 	// timers are created in a non-window context
-	if (event.type == TimerEventID)
+	if (event.type == TimerEventNumber)
 		return OnTimerEvent(event.user);
 
-	SDL2DisplayWindow* window = FindEventWindow(event);
+	SDL3DisplayWindow* window = FindEventWindow(event);
 	if (!window) return;
 
 	static bool dropJoyDown, joyDown, keyDown;
-	static unsigned long eventFrame = 0;
+	static Uint64 eventFrame = 0;
 
-	if (eventFrame != event.common.timestamp / 10) // millis / 10
+	if (eventFrame != event.common.timestamp / 10000000) // nanos / 10ms
 	{
-		eventFrame = event.common.timestamp / 10;
+		eventFrame = event.common.timestamp / 10000000;
 		joyDown = keyDown = false;
 	}
 
-	if (event.type == SDL_CONTROLLERBUTTONDOWN) joyDown = true;
-	if (event.type == SDL_KEYDOWN) keyDown = true;
+	if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) joyDown = true;
+	if (event.type == SDL_EVENT_KEY_DOWN) keyDown = true;
 	if (joyDown && keyDown) dropJoyDown = true;
 
 	// steamdeck desktop mode fires double events
-	if (dropJoyDown && event.type == SDL_CONTROLLERBUTTONDOWN) return;
+	if (dropJoyDown && event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) return;
+
+	if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST)
+	{
+		window->OnWindowEvent(event.window);
+		return;
+	}
 
 	switch (event.type)
 	{
-	case SDL_WINDOWEVENT:          window->OnWindowEvent    (event.window);  break;
-	case SDL_TEXTINPUT:            window->OnTextInput      (event.text);    break;
-	case SDL_KEYUP:                window->OnKeyUp          (event.key);     break;
-	case SDL_KEYDOWN:              window->OnKeyDown        (event.key);     break;
-	case SDL_MOUSEBUTTONUP:        window->OnMouseButtonUp  (event.button);  break;
-	case SDL_MOUSEBUTTONDOWN:      window->OnMouseButtonDown(event.button);  break;
-	case SDL_MOUSEWHEEL:           window->OnMouseWheel     (event.wheel);   break;
-	case SDL_MOUSEMOTION:          window->OnMouseMotion    (event.motion);  break;
-	case SDL_DROPFILE:             window->OnFileDrop       (event.drop);    break;
-	case SDL_CONTROLLERBUTTONUP:   window->OnJoyButtonUp    (event.cbutton); break;
-	case SDL_CONTROLLERBUTTONDOWN: window->OnJoyButtonDown  (event.cbutton); break;
+	case SDL_EVENT_TEXT_INPUT:          window->OnTextInput      (event.text);    break;
+	case SDL_EVENT_KEY_UP:              window->OnKeyUp          (event.key);     break;
+	case SDL_EVENT_KEY_DOWN:            window->OnKeyDown        (event.key);     break;
+	case SDL_EVENT_MOUSE_BUTTON_UP:     window->OnMouseButtonUp  (event.button);  break;
+	case SDL_EVENT_MOUSE_BUTTON_DOWN:   window->OnMouseButtonDown(event.button);  break;
+	case SDL_EVENT_MOUSE_WHEEL:         window->OnMouseWheel     (event.wheel);   break;
+	case SDL_EVENT_MOUSE_MOTION:        window->OnMouseMotion    (event.motion);  break;
+	case SDL_EVENT_DROP_FILE:           window->OnFileDrop       (event.drop);    break;
+	case SDL_EVENT_GAMEPAD_BUTTON_UP:   window->OnJoyButtonUp    (event.gbutton); break;
+	case SDL_EVENT_GAMEPAD_BUTTON_DOWN: window->OnJoyButtonDown  (event.gbutton); break;
 	default:
 		if (event.type == PaintEventNumber) window->OnPaintEvent();
+		else if (event.type == NotifyEventNumber) window->WindowHost->OnWindowNotified();
 	}
 }
 
-void SDL2DisplayWindow::OnWindowEvent(const SDL_WindowEvent& event)
+void SDL3DisplayWindow::OnWindowEvent(const SDL_WindowEvent& event)
 {
-	switch (event.event)
+	switch (event.type)
 	{
-		case EVENT_NOTIFY_WINDOW:
-			WindowHost->OnWindowNotified();
-			break;
-		case SDL_WINDOWEVENT_CLOSE:
+		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 			WindowHost->OnWindowClose();
 			break;
 
-		case SDL_WINDOWEVENT_MOVED:
-		case SDL_WINDOWEVENT_SIZE_CHANGED:
-		case SDL_WINDOWEVENT_RESIZED:
+		case SDL_EVENT_WINDOW_MOVED:
+		case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+		case SDL_EVENT_WINDOW_RESIZED:
 			WindowHost->OnWindowGeometryChanged();
 			break;
 
-		case SDL_WINDOWEVENT_SHOWN:
-		case SDL_WINDOWEVENT_EXPOSED:
+		case SDL_EVENT_WINDOW_SHOWN:
+		case SDL_EVENT_WINDOW_EXPOSED:
 			WindowHost->OnWindowPaint();
 			break;
 
-		case SDL_WINDOWEVENT_FOCUS_GAINED:
-		case SDL_WINDOWEVENT_FOCUS_LOST:
+		case SDL_EVENT_WINDOW_FOCUS_GAINED:
+		case SDL_EVENT_WINDOW_FOCUS_LOST:
 			WindowHost->OnWindowDeactivated();
 			break;
 
-		case SDL_WINDOWEVENT_NONE:
-		case SDL_WINDOWEVENT_HIDDEN:
-		case SDL_WINDOWEVENT_MINIMIZED:
-		case SDL_WINDOWEVENT_MAXIMIZED:
-		case SDL_WINDOWEVENT_RESTORED:
-		case SDL_WINDOWEVENT_ENTER:
-		case SDL_WINDOWEVENT_LEAVE:
-		case SDL_WINDOWEVENT_TAKE_FOCUS:
-		case SDL_WINDOWEVENT_HIT_TEST:
-		case SDL_WINDOWEVENT_ICCPROF_CHANGED:
-		case SDL_WINDOWEVENT_DISPLAY_CHANGED:
+		case SDL_EVENT_WINDOW_HIDDEN:
+		case SDL_EVENT_WINDOW_METAL_VIEW_RESIZED:
+		case SDL_EVENT_WINDOW_MINIMIZED:
+		case SDL_EVENT_WINDOW_MAXIMIZED:
+		case SDL_EVENT_WINDOW_RESTORED:
+		case SDL_EVENT_WINDOW_MOUSE_ENTER:
+		case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+		case SDL_EVENT_WINDOW_HIT_TEST:
+		case SDL_EVENT_WINDOW_ICCPROF_CHANGED:
+		case SDL_EVENT_WINDOW_DISPLAY_CHANGED:
+		case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
+		case SDL_EVENT_WINDOW_SAFE_AREA_CHANGED:
+		case SDL_EVENT_WINDOW_OCCLUDED:
+		case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
+		case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
+		case SDL_EVENT_WINDOW_DESTROYED:
+		case SDL_EVENT_WINDOW_HDR_STATE_CHANGED:
 			// nope
+			break;
+
+		default:
 			break;
 	}
 }
 
-void SDL2DisplayWindow::OnTextInput(const SDL_TextInputEvent& event)
+void SDL3DisplayWindow::OnTextInput(const SDL_TextInputEvent& event)
 {
-	WindowHost->OnWindowKeyChar(event.text);
+	if (event.text)
+		WindowHost->OnWindowKeyChar(event.text);
 }
 
-void SDL2DisplayWindow::OnJoyButtonUp(const SDL_ControllerButtonEvent& event)
+void SDL3DisplayWindow::OnJoyButtonUp(const SDL_GamepadButtonEvent& event)
 {
-	WindowHost->OnWindowKeyUp(GameControllerButtonToInputKey((SDL_GameControllerButton)event.button));
+	WindowHost->OnWindowKeyUp(GameControllerButtonToInputKey((SDL_GamepadButton)event.button));
 }
 
-void SDL2DisplayWindow::OnJoyButtonDown(const SDL_ControllerButtonEvent& event)
+void SDL3DisplayWindow::OnJoyButtonDown(const SDL_GamepadButtonEvent& event)
 {
-	WindowHost->OnWindowKeyDown(GameControllerButtonToInputKey((SDL_GameControllerButton)event.button));
+	WindowHost->OnWindowKeyDown(GameControllerButtonToInputKey((SDL_GamepadButton)event.button));
 }
 
-void SDL2DisplayWindow::OnKeyUp(const SDL_KeyboardEvent& event)
+void SDL3DisplayWindow::OnKeyUp(const SDL_KeyboardEvent& event)
 {
-	WindowHost->OnWindowKeyUp(ScancodeToInputKey(event.keysym.scancode));
+	WindowHost->OnWindowKeyUp(ScancodeToInputKey(event.scancode));
 }
 
-void SDL2DisplayWindow::OnKeyDown(const SDL_KeyboardEvent& event)
+void SDL3DisplayWindow::OnKeyDown(const SDL_KeyboardEvent& event)
 {
-	WindowHost->OnWindowKeyDown(ScancodeToInputKey(event.keysym.scancode));
+	WindowHost->OnWindowKeyDown(ScancodeToInputKey(event.scancode));
 }
 
-void SDL2DisplayWindow::OnFileDrop(const SDL_DropEvent& event)
+void SDL3DisplayWindow::OnFileDrop(const SDL_DropEvent& event)
 {
-	if (event.file == nullptr) return;
-	std::string file{event.file};
+	if (event.data == nullptr) return;
+	std::string file{event.data};
 	WindowHost->OnFileDrop(file);
-	SDL_free(event.file);
 }
 
-InputKey SDL2DisplayWindow::GetMouseButtonKey(const SDL_MouseButtonEvent& event)
+InputKey SDL3DisplayWindow::GetMouseButtonKey(const SDL_MouseButtonEvent& event)
 {
 	switch (event.button)
 	{
@@ -672,7 +710,7 @@ InputKey SDL2DisplayWindow::GetMouseButtonKey(const SDL_MouseButtonEvent& event)
 	}
 }
 
-void SDL2DisplayWindow::OnMouseButtonUp(const SDL_MouseButtonEvent& event)
+void SDL3DisplayWindow::OnMouseButtonUp(const SDL_MouseButtonEvent& event)
 {
 	InputKey key = GetMouseButtonKey(event);
 	if (key != InputKey::None)
@@ -681,7 +719,7 @@ void SDL2DisplayWindow::OnMouseButtonUp(const SDL_MouseButtonEvent& event)
 	}
 }
 
-void SDL2DisplayWindow::OnMouseButtonDown(const SDL_MouseButtonEvent& event)
+void SDL3DisplayWindow::OnMouseButtonDown(const SDL_MouseButtonEvent& event)
 {
 	InputKey key = GetMouseButtonKey(event);
 	if (key != InputKey::None)
@@ -690,9 +728,9 @@ void SDL2DisplayWindow::OnMouseButtonDown(const SDL_MouseButtonEvent& event)
 	}
 }
 
-void SDL2DisplayWindow::OnMouseWheel(const SDL_MouseWheelEvent& event)
+void SDL3DisplayWindow::OnMouseWheel(const SDL_MouseWheelEvent& event)
 {
-	int x = 0, y = 0;
+	float x = 0.0f, y = 0.0f;
 	SDL_GetMouseState(&x, &y);
 	double uiscale = GetDpiScale();
 	Point mousepos(x / uiscale, y / uiscale);
@@ -703,11 +741,11 @@ void SDL2DisplayWindow::OnMouseWheel(const SDL_MouseWheelEvent& event)
 		WindowHost->OnWindowMouseWheel(mousepos, InputKey::MouseWheelDown);
 }
 
-void SDL2DisplayWindow::OnMouseMotion(const SDL_MouseMotionEvent& event)
+void SDL3DisplayWindow::OnMouseMotion(const SDL_MouseMotionEvent& event)
 {
 	if (CursorLocked)
 	{
-		WindowHost->OnWindowRawMouseMove(event.xrel, event.yrel);
+		WindowHost->OnWindowRawMouseMove(static_cast<int>(event.xrel), static_cast<int>(event.yrel));
 	}
 	else
 	{
@@ -715,13 +753,13 @@ void SDL2DisplayWindow::OnMouseMotion(const SDL_MouseMotionEvent& event)
 	}
 }
 
-void SDL2DisplayWindow::OnPaintEvent()
+void SDL3DisplayWindow::OnPaintEvent()
 {
 	updating = false;
 	WindowHost->OnWindowPaint();
 }
 
-void SDL2DisplayWindow::OnTimerEvent(const SDL_UserEvent& event)
+void SDL3DisplayWindow::OnTimerEvent(const SDL_UserEvent& event)
 {
 	auto func = Timers.find(event.data1);
 
@@ -732,7 +770,7 @@ void SDL2DisplayWindow::OnTimerEvent(const SDL_UserEvent& event)
 	func->second();
 }
 
-InputKey SDL2DisplayWindow::ScancodeToInputKey(SDL_Scancode keycode)
+InputKey SDL3DisplayWindow::ScancodeToInputKey(SDL_Scancode keycode)
 {
 	switch (keycode)
 	{
@@ -846,27 +884,27 @@ InputKey SDL2DisplayWindow::ScancodeToInputKey(SDL_Scancode keycode)
 	}
 }
 
-InputKey SDL2DisplayWindow::GameControllerButtonToInputKey(SDL_GameControllerButton button)
+InputKey SDL3DisplayWindow::GameControllerButtonToInputKey(SDL_GamepadButton button)
 {
 	switch (button)
 	{
-		case SDL_CONTROLLER_BUTTON_DPAD_UP:       return InputKey::Up;
-		case SDL_CONTROLLER_BUTTON_DPAD_DOWN:     return InputKey::Down;
-		case SDL_CONTROLLER_BUTTON_DPAD_LEFT:     return InputKey::Left;
-		case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:    return InputKey::Right;
-		case SDL_CONTROLLER_BUTTON_A:             return InputKey::Enter;
-		case SDL_CONTROLLER_BUTTON_B:             return InputKey::Backspace;
-		case SDL_CONTROLLER_BUTTON_X:             return InputKey::Space;
-		case SDL_CONTROLLER_BUTTON_Y:             return InputKey::Escape;
-		case SDL_CONTROLLER_BUTTON_START:         return InputKey::Enter;
-		case SDL_CONTROLLER_BUTTON_BACK:          return InputKey::Escape;
-		case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:  return InputKey::Tab;
-		case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return InputKey::Tab;
+		case SDL_GAMEPAD_BUTTON_DPAD_UP:       return InputKey::Up;
+		case SDL_GAMEPAD_BUTTON_DPAD_DOWN:     return InputKey::Down;
+		case SDL_GAMEPAD_BUTTON_DPAD_LEFT:     return InputKey::Left;
+		case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:    return InputKey::Right;
+		case SDL_GAMEPAD_BUTTON_SOUTH:             return InputKey::Enter;
+		case SDL_GAMEPAD_BUTTON_EAST:             return InputKey::Backspace;
+		case SDL_GAMEPAD_BUTTON_WEST:             return InputKey::Space;
+		case SDL_GAMEPAD_BUTTON_NORTH:             return InputKey::Escape;
+		case SDL_GAMEPAD_BUTTON_START:         return InputKey::Enter;
+		case SDL_GAMEPAD_BUTTON_BACK:          return InputKey::Escape;
+		case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:  return InputKey::Tab;
+		case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER: return InputKey::Tab;
 		default:                                  return InputKey::None;
 	}
 }
 
-SDL_Scancode SDL2DisplayWindow::InputKeyToScancode(InputKey inputkey)
+SDL_Scancode SDL3DisplayWindow::InputKeyToScancode(InputKey inputkey)
 {
 	switch (inputkey)
 	{

@@ -24,10 +24,10 @@
 
 // HEADER FILES ------------------------------------------------------------
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 #ifdef HAVE_VULKAN
-#include <SDL2/SDL_vulkan.h>
+#include <SDL3/SDL_vulkan.h>
 #include <zvulkan/vulkanbuilders.h>
 #include <zvulkan/vulkandevice.h>
 #include <zvulkan/vulkaninstance.h>
@@ -93,9 +93,9 @@ CCMD(vid_list_sdl_render_drivers)
 {
 	for (int i = 0; i < SDL_GetNumRenderDrivers(); ++i)
 	{
-		SDL_RendererInfo info;
-		if (SDL_GetRenderDriverInfo(i, &info) == 0)
-			Printf("%s\n", info.name);
+		const char *name = SDL_GetRenderDriver(i);
+		if (name != nullptr)
+			Printf("%s\n", name);
 	}
 }
 
@@ -108,13 +108,28 @@ namespace Priv
 	bool softpolyEnabled;
 	bool fullscreenSwitch;
 	int numberOfDisplays;
+	SDL_DisplayID* displays = nullptr;
 	SDL_Rect* displayBounds = nullptr;
+
+	SDL_DisplayID getDisplayID(int adapter)
+	{
+		if (Priv::displays == nullptr || Priv::numberOfDisplays <= 0)
+			return 0;
+		int idx = adapter % Priv::numberOfDisplays;
+		if (idx < 0) idx += Priv::numberOfDisplays;
+		return Priv::displays[idx];
+	}
 
 	void updateDisplayInfo()
 	{
-		Priv::numberOfDisplays = SDL_GetNumVideoDisplays();
-		if (Priv::numberOfDisplays <= 0) {
+		if (Priv::displays != nullptr) {
+			SDL_free(Priv::displays);
+			Priv::displays = nullptr;
+		}
+		Priv::displays = SDL_GetDisplays(&Priv::numberOfDisplays);
+		if (Priv::displays == nullptr || Priv::numberOfDisplays <= 0) {
 			Printf("%sWrong number of displays detected.\n", TEXTCOLOR_BOLD);
+			Priv::numberOfDisplays = 0;
 			return;
 		}
 		Printf("Number of detected displays %d .\n", Priv::numberOfDisplays);
@@ -125,7 +140,7 @@ namespace Priv
 		Priv::displayBounds = (SDL_Rect*) calloc(Priv::numberOfDisplays, sizeof(SDL_Rect));
 
 		for (int i=0; i < Priv::numberOfDisplays; i++) {
-			if (0 != SDL_GetDisplayBounds(i, &Priv::displayBounds[i])) {
+			if (!SDL_GetDisplayBounds(Priv::displays[i], &Priv::displayBounds[i])) {
 				Printf("%sError getting display %d size: %s\n", TEXTCOLOR_BOLD, i, SDL_GetError());
 				if (i == 0) {
 					free(Priv::displayBounds);
@@ -137,7 +152,7 @@ namespace Priv
 		}
 	}
 
-	void CreateWindow(uint32_t extraFlags)
+	void CreateWindow(SDL_WindowFlags extraFlags)
 	{
 		assert(Priv::window == nullptr);
 
@@ -153,25 +168,29 @@ namespace Priv
 			win_h = bounds->h * 8 / 10;
 		}
 
-		int xWindowPos = (win_x <= 0) ? SDL_WINDOWPOS_CENTERED_DISPLAY(vid_adapter) : win_x;
-		int yWindowPos = (win_y <= 0) ? SDL_WINDOWPOS_CENTERED_DISPLAY(vid_adapter) : win_y;
+		SDL_DisplayID displayID = getDisplayID(vid_adapter);
+		int xWindowPos = (win_x <= 0) ? SDL_WINDOWPOS_CENTERED_DISPLAY(displayID) : win_x;
+		int yWindowPos = (win_y <= 0) ? SDL_WINDOWPOS_CENTERED_DISPLAY(displayID) : win_y;
 		Printf("Creating window [%dx%d] on adapter %d\n", (*win_w), (*win_h), (*vid_adapter));
 
 		FString caption;
 		caption.Format(GAMENAME " %s (%s)", GetVersionString(), GetGitTime());
 
-		const uint32_t windowFlags = (win_maximized ? SDL_WINDOW_MAXIMIZED : 0) | SDL_WINDOW_RESIZABLE | extraFlags;
-		Priv::window = SDL_CreateWindow(caption.GetChars(), xWindowPos, yWindowPos, win_w, win_h, windowFlags);
+		const SDL_WindowFlags windowFlags = (win_maximized ? SDL_WINDOW_MAXIMIZED : 0) | SDL_WINDOW_RESIZABLE | extraFlags;
+		SDL_PropertiesID props = SDL_CreateProperties();
+		SDL_SetStringProperty(props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, caption.GetChars());
+		SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_X_NUMBER, xWindowPos);
+		SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_Y_NUMBER, yWindowPos);
+		SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, win_w);
+		SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, win_h);
+		SDL_SetNumberProperty(props, SDL_PROP_WINDOW_CREATE_FLAGS_NUMBER, static_cast<Sint64>(windowFlags));
+		Priv::window = SDL_CreateWindowWithProperties(props);
+		SDL_DestroyProperties(props);
 
 		if (Priv::window != nullptr)
 		{
-			SDL_version sdlver;
-			SDL_GetVersion(&sdlver);
 			// Enforce minimum size limit
 			SDL_SetWindowMinimumSize(Priv::window, VID_MIN_WIDTH, VID_MIN_HEIGHT);
-			// Tell SDL to start sending text input on Wayland if it's on affected versions.
-			if (strncasecmp(SDL_GetCurrentVideoDriver(), "wayland", 7) == 0 && sdlver.major == 2 && sdlver.minor == 0 && sdlver.patch < 18)
-				SDL_StartTextInput();
 		}
 	}
 
@@ -185,6 +204,10 @@ namespace Priv
 		if (Priv::displayBounds != nullptr) {
 			free(Priv::displayBounds);
 			Priv::displayBounds = nullptr;
+		}
+		if (Priv::displays != nullptr) {
+			SDL_free(Priv::displays);
+			Priv::displays = nullptr;
 		}
 	}
 
@@ -223,11 +246,15 @@ namespace Priv
 
 CUSTOM_CVAR(Int, vid_adapter, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINITCALL)
 {
-  if (Priv::window != nullptr) {
+	if (Priv::window != nullptr) {
 		// Get displays and default display size
 		Priv::updateDisplayInfo();
 
-	int display = (*self) % Priv::numberOfDisplays;
+		if (Priv::numberOfDisplays <= 0)
+			return;
+
+		int display = (*self) % Priv::numberOfDisplays;
+		SDL_DisplayID displayID = Priv::getDisplayID(display);
 
 		// TODO control better when updateDisplayInfo fails
 		SDL_Rect* bounds = &Priv::displayBounds[vid_adapter % Priv::numberOfDisplays];
@@ -241,40 +268,22 @@ CUSTOM_CVAR(Int, vid_adapter, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINITC
 		win_x = -1;
 		win_y = -1;
 
-		if ((SDL_GetWindowFlags(Priv::window) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+		if ((SDL_GetWindowFlags(Priv::window) & SDL_WINDOW_FULLSCREEN) != 0) {
 
-			// TODO This not works. For some reason keeps stuck on the previus screen
-			/*
-			SDL_DisplayMode currentDisplayMode;
-			SDL_GetWindowDisplayMode(Priv::window, &currentDisplayMode);
-			currentDisplayMode.w = win_w;
-			currentDisplayMode.h = win_h;
-			if ( 0 != SDL_SetWindowDisplayMode(Priv::window, &currentDisplayMode)) {
-				Printf("A problem occured trying to change of display %s\n", SDL_GetError());
-			}
-			*/
-
-			// TODO This workaround also isn't working
-			/*
-			SDL_SetWindowFullscreen(Priv::window, 0);
-			SDL_SetWindowSize(Priv::window, win_w, win_h);
-			SDL_SetWindowPosition(Priv::window, bounds->x , bounds->y);
-			SDL_SetWindowFullscreen(Priv::window, SDL_WINDOW_FULLSCREEN_DESKTOP);
-			*/
 			Printf("Changing adapter on fullscreen, isn't full supported by SDL. Instead try to switch to windowed mode, change the adapter and then switch again to fullscreen.\n");
 
 		} else {
 			SDL_SetWindowSize(Priv::window, win_w, win_h);
-			SDL_SetWindowPosition(Priv::window, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+			SDL_SetWindowPosition(Priv::window, SDL_WINDOWPOS_CENTERED_DISPLAY(displayID), SDL_WINDOWPOS_CENTERED_DISPLAY(displayID));
 		}
 
-	display = SDL_GetWindowDisplayIndex(Priv::window);
-	if (display >= 0) {
-			Printf("New display is %d\n", display );
+		SDL_DisplayID currentDisplay = SDL_GetDisplayForWindow(Priv::window);
+		if (currentDisplay != 0) {
+			Printf("New display is %u\n", currentDisplay );
 		} else {
 			Printf("A problem occured trying to change of display %s\n", SDL_GetError());
 		}
-  }
+	}
 }
 
 class SDLVideo : public IVideo
@@ -295,42 +304,55 @@ private:
 
 // CODE --------------------------------------------------------------------
 
+SDL_Window *I_GetSDLWindow()
+{
+	return Priv::window;
+}
+
 #ifdef HAVE_VULKAN
 void I_GetVulkanDrawableSize(int *width, int *height)
 {
 	assert(Priv::vulkanEnabled);
 	assert(Priv::window != nullptr);
-	SDL_Vulkan_GetDrawableSize(Priv::window, width, height);
+	SDL_GetWindowSizeInPixels(Priv::window, width, height);
 }
 
 bool I_GetVulkanPlatformExtensions(unsigned int *count, const char **names)
 {
 	assert(Priv::vulkanEnabled);
 	assert(Priv::window != nullptr);
-	return SDL_Vulkan_GetInstanceExtensions(Priv::window, count, names) == SDL_TRUE;
+	Uint32 sdlCount = 0;
+	const char *const *sdlNames = SDL_Vulkan_GetInstanceExtensions(&sdlCount);
+	if (sdlNames == nullptr)
+		return false;
+	if (names == nullptr)
+	{
+		*count = sdlCount;
+		return true;
+	}
+	if (*count < sdlCount)
+		return false;
+	*count = sdlCount;
+	for (Uint32 i = 0; i < sdlCount; ++i)
+		names[i] = sdlNames[i];
+	return true;
 }
 
 bool I_CreateVulkanSurface(VkInstance instance, VkSurfaceKHR *surface)
 {
 	assert(Priv::vulkanEnabled);
 	assert(Priv::window != nullptr);
-	return SDL_Vulkan_CreateSurface(Priv::window, instance, surface) == SDL_TRUE;
+	return SDL_Vulkan_CreateSurface(Priv::window, instance, nullptr, surface);
 }
 #endif
 
 
 SDLVideo::SDLVideo ()
 {
-	if (SDL_Init(SDL_INIT_VIDEO) < 0)
+	if (!SDL_Init(SDL_INIT_VIDEO))
 	{
 		fprintf(stderr, "Video initialization failed: %s\n", SDL_GetError());
 		return;
-	}
-
-	// Fail gracefully if we somehow reach here after linking against a SDL2 library older than 2.0.6.
-	if (!SDL_VERSION_ATLEAST(2, 0, 6))
-	{
-		I_FatalError("Only SDL 2.0.6 or later is supported.");
 	}
 
 #ifdef HAVE_VULKAN
@@ -338,7 +360,7 @@ SDLVideo::SDLVideo ()
 
 	if (Priv::vulkanEnabled)
 	{
-		Priv::CreateWindow(SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | (vid_fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+		Priv::CreateWindow(SDL_WINDOW_VULKAN | SDL_WINDOW_HIDDEN | (vid_fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
 
 		if (Priv::window == nullptr)
 		{
@@ -447,7 +469,7 @@ int SystemBaseFrameBuffer::GetClientWidth()
 
 #ifdef HAVE_VULKAN
 	assert(Priv::vulkanEnabled);
-	SDL_Vulkan_GetDrawableSize(Priv::window, &width, nullptr);
+	SDL_GetWindowSizeInPixels(Priv::window, &width, nullptr);
 #endif
 
 	return width;
@@ -459,7 +481,7 @@ int SystemBaseFrameBuffer::GetClientHeight()
 
 #ifdef HAVE_VULKAN
 	assert(Priv::vulkanEnabled);
-	SDL_Vulkan_GetDrawableSize(Priv::window, nullptr, &height);
+	SDL_GetWindowSizeInPixels(Priv::window, nullptr, &height);
 #endif
 
 	return height;
@@ -467,13 +489,13 @@ int SystemBaseFrameBuffer::GetClientHeight()
 
 bool SystemBaseFrameBuffer::IsFullscreen ()
 {
-	return (SDL_GetWindowFlags(Priv::window) & SDL_WINDOW_FULLSCREEN_DESKTOP) != 0;
+	return (SDL_GetWindowFlags(Priv::window) & SDL_WINDOW_FULLSCREEN) != 0;
 }
 
 void SystemBaseFrameBuffer::ToggleFullscreen(bool yes)
 {
 	SDL_ShowWindow(Priv::window);
-	SDL_SetWindowFullscreen(Priv::window, yes ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+	SDL_SetWindowFullscreen(Priv::window, yes);
 	if ( !yes )
 	{
 		if ( !Priv::fullscreenSwitch )
@@ -506,7 +528,8 @@ void SystemBaseFrameBuffer::SetWindowSize(int w, int h)
 	{
 		win_maximized = false;
 		SDL_SetWindowSize(Priv::window, w, h);
-		SDL_SetWindowPosition(Priv::window, SDL_WINDOWPOS_CENTERED_DISPLAY(vid_adapter), SDL_WINDOWPOS_CENTERED_DISPLAY(vid_adapter));
+		SDL_DisplayID displayID = Priv::getDisplayID(vid_adapter);
+		SDL_SetWindowPosition(Priv::window, SDL_WINDOWPOS_CENTERED_DISPLAY(displayID), SDL_WINDOWPOS_CENTERED_DISPLAY(displayID));
 		SetSize(GetClientWidth(), GetClientHeight());
 		int x, y;
 		SDL_GetWindowPosition(Priv::window, &x, &y);
@@ -553,7 +576,7 @@ SystemGLFrameBuffer::SystemGLFrameBuffer(void *hMonitor, bool fullscreen)
 	for ( ; glvers[glveridx][0] > 0; ++glveridx)
 	{
 		Priv::SetupPixelFormat(0, glvers[glveridx]);
-		Priv::CreateWindow(SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | (fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
+		Priv::CreateWindow(SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0));
 
 		if (Priv::window == nullptr)
 		{
@@ -582,7 +605,7 @@ SystemGLFrameBuffer::~SystemGLFrameBuffer ()
 	{
 		if (GLContext)
 		{
-			SDL_GL_DeleteContext(GLContext);
+			SDL_GL_DestroyContext(GLContext);
 		}
 
 		Priv::DestroyWindow();
@@ -592,14 +615,14 @@ SystemGLFrameBuffer::~SystemGLFrameBuffer ()
 int SystemGLFrameBuffer::GetClientWidth()
 {
 	int width = 0;
-	SDL_GL_GetDrawableSize(Priv::window, &width, nullptr);
+	SDL_GetWindowSizeInPixels(Priv::window, &width, nullptr);
 	return width;
 }
 
 int SystemGLFrameBuffer::GetClientHeight()
 {
 	int height = 0;
-	SDL_GL_GetDrawableSize(Priv::window, nullptr, &height);
+	SDL_GetWindowSizeInPixels(Priv::window, nullptr, &height);
 	return height;
 }
 
@@ -611,7 +634,7 @@ void SystemGLFrameBuffer::SetVSync( bool vsync )
 #else
 	if (vsync)
 	{
-		if (SDL_GL_SetSwapInterval(-1) == -1)
+		if (!SDL_GL_SetSwapInterval(-1))
 			SDL_GL_SetSwapInterval(1);
 	}
 	else
@@ -629,21 +652,21 @@ void SystemGLFrameBuffer::SwapBuffers()
 
 void ProcessSDLWindowEvent(const SDL_WindowEvent &event)
 {
-	switch (event.event)
+	switch (event.type)
 	{
 	extern bool AppActive;
 
-	case SDL_WINDOWEVENT_FOCUS_GAINED:
+	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 		S_SetSoundPaused(1);
 		AppActive = true;
 		break;
 
-	case SDL_WINDOWEVENT_FOCUS_LOST:
+	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		S_SetSoundPaused(0);
 		AppActive = false;
 		break;
 
-	case SDL_WINDOWEVENT_MOVED:
+	case SDL_EVENT_WINDOW_MOVED:
 		if (!vid_fullscreen)
 		{
 			int top = 0, left = 0;
@@ -653,7 +676,7 @@ void ProcessSDLWindowEvent(const SDL_WindowEvent &event)
 		}
 		break;
 
-	case SDL_WINDOWEVENT_RESIZED:
+	case SDL_EVENT_WINDOW_RESIZED:
 		if (!vid_fullscreen && !Priv::fullscreenSwitch)
 		{
 			win_w = event.data1;
@@ -661,11 +684,11 @@ void ProcessSDLWindowEvent(const SDL_WindowEvent &event)
 		}
 		break;
 
-	case SDL_WINDOWEVENT_MAXIMIZED:
+	case SDL_EVENT_WINDOW_MAXIMIZED:
 		win_maximized = true;
 		break;
 
-	case SDL_WINDOWEVENT_RESTORED:
+	case SDL_EVENT_WINDOW_RESTORED:
 		win_maximized = false;
 		break;
 	}
