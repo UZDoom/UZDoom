@@ -54,7 +54,7 @@
 
 extern "C" int cc_install_handlers(int, char**, int, int*, const char*, int(*)(char*, char*));
 
-#ifdef SDL_PLATFORM_APPLE
+#ifdef __APPLE__
 void Mac_I_FatalError(const char* errortext);
 #endif
 
@@ -97,7 +97,7 @@ void SignalHandler(int signal);
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
-extern const char * const BACKEND = "SDL2";
+extern const char * const BACKEND = "SDL3";
 
 // PUBLIC DATA DEFINITIONS -------------------------------------------------
 FString sys_ostype;
@@ -171,21 +171,14 @@ FString I_DetectOS()
 
 void I_StartupJoysticks();
 
-#define SDL_SETENV(k, v)                                           \
-	do {                                                           \
-		auto old = SDL_getenv(k);                                  \
-		if (old) DEBUG_LOG("%s already set as '%s'", k, old);      \
-		if (SDL_setenv(k, v, 0)) DEBUG_LOG("Failed to set %s", k); \
-	} while (0);
-
 int main (int argc, char **argv)
 {
-#if !defined (SDL_PLATFORM_APPLE)
+#if !defined (__APPLE__)
 	{
 		int s[4] = { SIGSEGV, SIGILL, SIGFPE, SIGBUS };
 		cc_install_handlers(argc, argv, 4, s, GAMENAMELOWERCASE "-crash.log", GetCrashInfo);
 	}
-#endif // !SDL_PLATFORM_APPLE
+#endif // !__APPLE__
 
 	signal(SIGINT, SignalHandler);
 	signal(SIGTERM, SignalHandler);
@@ -200,9 +193,8 @@ int main (int argc, char **argv)
 
 	setlocale (LC_ALL, "C");
 
-	// despite the name, this also sets the wayland app_id
-	SDL_SETENV("SDL_VIDEO_X11_WMCLASS", APPID);
-	if (SDL_Init (0) < 0)
+	SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_IDENTIFIER_STRING, APPID);
+	if (!SDL_Init (0))
 	{
 		fprintf (stderr, "Could not initialize SDL:\n%s\n", SDL_GetError());
 		return -1;
@@ -237,7 +229,6 @@ int main (int argc, char **argv)
 		I_TryRestart(argv);
 	}
 
-	SDL_SetRelativeMouseMode(false);
 	SDL_Quit();
 
 	return result;

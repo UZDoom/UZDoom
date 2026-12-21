@@ -53,12 +53,12 @@ void I_ShutdownGraphics ()
 
 void I_InitGraphics ()
 {
-#ifdef SDL_PLATFORM_APPLE
+#ifdef __APPLE__
 	SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
-#endif // SDL_PLATFORM_APPLE
+#endif // __APPLE__
 	SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
 
-	if (SDL_InitSubSystem (SDL_INIT_VIDEO) < 0)
+	if (!SDL_InitSubSystem (SDL_INIT_VIDEO))
 	{
 		I_FatalError ("Could not initialize SDL video:\n%s\n", SDL_GetError());
 		return;
