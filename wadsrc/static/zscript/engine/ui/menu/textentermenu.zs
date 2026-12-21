@@ -38,6 +38,7 @@ class TextEnterMenu : Menu
 	int CursorSize;
 	bool AllowColors;
 	Font displayFont;
+	bool mBubbleMouseEvents;
 
 	//=============================================================================
 	//
@@ -46,7 +47,7 @@ class TextEnterMenu : Menu
 	//=============================================================================
 
 	// [TP] Added allowcolors
-	private void Init(Menu parent, Font dpf, String textbuffer, int maxlen, bool showgrid, bool allowcolors)
+	private void Init(Menu parent, Font dpf, String textbuffer, int maxlen, bool showgrid, bool allowcolors, bool bubbleMouseEvents)
 	{
 		Super.init(parent);
 		mEnterString = textbuffer;
@@ -66,20 +67,21 @@ class TextEnterMenu : Menu
 		AllowColors = allowcolors; // [TP]
 		displayFont = dpf;
 		CursorSize = displayFont.StringWidth(displayFont.GetCursor());
+		mBubbleMouseEvents = bubbleMouseEvents;
 	}
 
 	// This had to be deprecated because the unit for maxlen is 8 pixels.
 	deprecated("3.8") static TextEnterMenu Open(Menu parent, String textbuffer, int maxlen, int sizemode, bool showgrid = false, bool allowcolors = false)
 	{
 		let me = new("TextEnterMenu");
-		me.Init(parent, Menu.OptionFont(), textbuffer, maxlen*8, showgrid, allowcolors);
+		me.Init(parent, Menu.OptionFont(), textbuffer, maxlen*8, showgrid, allowcolors, false);
 		return me;
 	}
 
-	static TextEnterMenu OpenTextEnter(Menu parent, Font displayfnt, String textbuffer, int maxlen, bool showgrid = false, bool allowcolors = false)
+	static TextEnterMenu OpenTextEnter(Menu parent, Font displayfnt, String textbuffer, int maxlen, bool showgrid = false, bool allowcolors = false, bool bubbleMouseEvents = false)
 	{
 		let me = new("TextEnterMenu");
-		me.Init(parent, displayfnt, textbuffer, maxlen, showgrid, allowcolors);
+		me.Init(parent, displayfnt, textbuffer, maxlen, showgrid, allowcolors, bubbleMouseEvents);
 		return me;
 	}
 
@@ -182,9 +184,13 @@ class TextEnterMenu : Menu
 			}
 			return true;
 		}
-		else
+		InputGridX = InputGridY = -1;
+		if (mBubbleMouseEvents && mParentMenu)
 		{
-			InputGridX = InputGridY = -1;
+			if (mParentMenu.MouseEvent(type, x, y))
+			{
+				return true;
+			}
 		}
 		return Super.MouseEvent(type, x, y);
 	}
@@ -229,6 +235,20 @@ class TextEnterMenu : Menu
 
 			if (InputGridX == -1 || InputGridY == -1)
 			{
+				// If no key in the input grid is visibly selected, then enter
+				// should attempt to close the menu instead of selecting and
+				// acting on the first key in the input grid.
+				if (key == MKEY_Enter)
+				{
+					if (mEnterString.Length() > 0)
+					{
+						Menu parent = mParentMenu;
+						parent.MenuEvent(MKEY_Input, false);
+						Close();
+						return true;
+					}
+					return false;
+				}
 				InputGridX = InputGridY = 0;
 			}
 			switch (key)
