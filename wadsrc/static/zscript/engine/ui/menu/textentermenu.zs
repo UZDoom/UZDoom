@@ -229,6 +229,20 @@ class TextEnterMenu : Menu
 
 			if (InputGridX == -1 || InputGridY == -1)
 			{
+				// If no key in the input grid is visibly selected, then enter
+				// should attempt to close the menu instead of selecting and
+				// acting on the first key in the input grid.
+				if (key == MKEY_Enter)
+				{
+					if (mEnterString.Length() > 0)
+					{
+						Menu parent = mParentMenu;
+						parent.MenuEvent(MKEY_Input, false);
+						Close();
+						return true;
+					}
+					return false;
+				}
 				InputGridX = InputGridY = 0;
 			}
 			switch (key)
