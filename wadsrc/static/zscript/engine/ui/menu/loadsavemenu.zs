@@ -567,7 +567,7 @@ class LoadSaveMenu : ListMenu
 	//
 	//=============================================================================
 
-	override bool MouseEvent(int type, int x, int y)
+	protected int GetSaveAtPosition(int x, int y)
 	{
 		if (x >= listboxLeft && x < listboxLeft + listboxWidth &&
 			y >= listboxTop && y < listboxTop + listboxHeight)
@@ -576,22 +576,28 @@ class LoadSaveMenu : ListMenu
 
 			if (TopItem + lineno < manager.SavegameCount())
 			{
-				Selected = TopItem + lineno;
-				manager.UnloadSaveData ();
-				manager.ExtractSaveData (Selected);
-				UpdateSaveComment();
-				if (type == MOUSE_Release)
+				return TopItem + lineno;
+			}
+		}
+		return -1;
+	}
+
+	override bool MouseEvent(int type, int x, int y)
+	{
+		Selected = GetSaveAtPosition(x, y);
+		if (Selected != -1)
+		{
+			manager.UnloadSaveData ();
+			manager.ExtractSaveData (Selected);
+			UpdateSaveComment();
+			if (type == MOUSE_Release)
+			{
+				if (MenuEvent(MKEY_Enter, true))
 				{
-					if (MenuEvent(MKEY_Enter, true))
-					{
-						return true;
-					}
+					return true;
 				}
 			}
-			else Selected = -1;
 		}
-		else Selected = -1;
-
 		return Super.MouseEvent(type, x, y);
 	}
 
@@ -702,7 +708,7 @@ class SaveMenu : LoadSaveMenu
 		if (mkey == MKEY_Enter)
 		{
 			String SavegameString = (Selected != 0)? manager.GetSavegame(Selected).SaveTitle : "";
-			mInput = TextEnterMenu.OpenTextEnter(self, Menu.OptionFont(), SavegameString, -1, fromcontroller);
+			mInput = TextEnterMenu.OpenTextEnter(self, Menu.OptionFont(), SavegameString, -1, fromcontroller, false, true);
 			mInput.ActivateMenu();
 			mEntering = true;
 		}
@@ -733,6 +739,21 @@ class SaveMenu : LoadSaveMenu
 		{
 			// Do not process events when saving is in progress to avoid update of the current index,
 			// i.e. Selected member variable must remain unchanged
+			return true;
+		}
+
+		if (mEntering)
+		{
+			if (type == MOUSE_Release && GetSaveAtPosition(x, y) == Selected)
+			{
+				let input = mInput;
+				MenuEvent(MKEY_Input, false);
+				input.Close();
+			}
+
+			// While the mInput TextEnterMenu is open, we must consume mouse
+			// events here so the parent class does not attempt to allow other
+			// saves to be clicked on.
 			return true;
 		}
 
