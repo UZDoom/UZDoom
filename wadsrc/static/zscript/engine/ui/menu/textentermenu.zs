@@ -27,7 +27,7 @@ class TextEnterMenu : Menu
 	const INPUTGRID_WIDTH = 13;
 	const INPUTGRID_HEIGHT = 5;
 
-	const Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-=.,!?@'\":;[]()<>^#$%&*/_ \b";
+	const Chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-=.,!?@'\":;[]()<>^#$%&*/_ \b"; // " /* <-- needed for syntax highlighting to work */
 
 	String mEnterString;
 	int mEnterSize;
@@ -39,6 +39,8 @@ class TextEnterMenu : Menu
 	bool AllowColors;
 	Font displayFont;
 
+	private native static void SetTextCapture(bool on, int x, int y, int w, int h);
+
 	//=============================================================================
 	//
 	//
@@ -49,6 +51,7 @@ class TextEnterMenu : Menu
 	private void Init(Menu parent, Font dpf, String textbuffer, int maxlen, bool showgrid, bool allowcolors)
 	{
 		Super.init(parent);
+		SetTextCapture(true, 0, 0, 0, 0); // TODO: get position. Probably needs to update in the draw call
 		mEnterString = textbuffer;
 		mEnterSize = maxlen;
 		mInputGridOkay = (showgrid && (m_showinputgrid == 0)) || (m_showinputgrid >= 1);
@@ -83,7 +86,6 @@ class TextEnterMenu : Menu
 		return me;
 	}
 
-
 	//=============================================================================
 	//
 	//
@@ -100,6 +102,11 @@ class TextEnterMenu : Menu
 		return mInputGridOkay;
 	}
 
+	void Close()
+	{
+		SetTextCapture(false, 0, 0, 0, 0);
+		super.Close();
+	}
 
 	//=============================================================================
 	//

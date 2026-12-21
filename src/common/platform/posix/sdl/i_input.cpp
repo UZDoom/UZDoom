@@ -23,6 +23,8 @@
 */
 
 #include <SDL2/SDL.h>
+#include <SDL_keyboard.h>
+#include <SDL_rect.h>
 #include <assert.h>
 #include <ctype.h>
 #include <stdio.h>
@@ -35,12 +37,15 @@
 #include "dikeys.h"
 #include "engineerrors.h"
 #include "i_input.h"
+#include "g_input.h"
 #include "i_interface.h"
 #include "keydef.h"
 #include "m_haptics.h"
 #include "m_joy.h"
+#include "printf.h"
 #include "tarray.h"
 #include "utf8.h"
+#include "v_draw.h"
 #include "v_video.h"
 #include "version.h"
 
@@ -693,4 +698,18 @@ void I_ProcessJoysticks ();
 void I_StartFrame ()
 {
 	I_ProcessJoysticks();
+}
+
+void I_SetTextCapture(int x, int y, int w, int h)
+{
+	Printf("On %d %d %d %d\n", x, y, w, h);
+	SDL_Rect rect { x, y, w, h }; // TODO: Does this need to be relative to the screen?
+	SDL_SetTextInputRect((rect.x|rect.y|rect.w|rect.h == 0)? nullptr: &rect);
+	SDL_StartTextInput();
+}
+
+void I_ReleaseTextCapture()
+{
+	Printf("Off\n");
+	SDL_StopTextInput();
 }

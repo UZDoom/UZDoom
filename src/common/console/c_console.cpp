@@ -89,7 +89,6 @@ void C_SetNotifyFontScale(double scale)
 	NotifyFontScale = scale;
 }
 
-
 FConsoleBuffer *conbuffer;
 
 static FTextureID conback;
@@ -780,6 +779,8 @@ void C_DrawConsole ()
 
 void C_FullConsole ()
 {
+	int text_height = FFont::GetConsoleFont(CurrentConsoleFont)->GetHeight();
+	I_SetTextCapture(0, twod->GetHeight() - text_height*3, twod->GetWidth(), text_height*3);
 	ConsoleState = c_down;
 	HistPos = NULL;
 	TabbedLast = false;
@@ -802,6 +803,8 @@ void C_ToggleConsole ()
 	}
 	else if (!chatmodeon && (ConsoleState == c_up || ConsoleState == c_rising) && (menuactive == MENU_Off || menuactive == MENU_GameplayMenu))
 	{
+		int text_height = FFont::GetConsoleFont(CurrentConsoleFont)->GetHeight();
+		I_SetTextCapture(0, twod->GetHeight()/2 - text_height*2, twod->GetWidth(), text_height*3);
 		ConsoleState = c_falling;
 		HistPos = NULL;
 		TabbedLast = false;
@@ -810,6 +813,7 @@ void C_ToggleConsole ()
 	}
 	else if (gamestate != GS_FULLCONSOLE && gamestate != GS_STARTUP)
 	{
+		I_ReleaseTextCapture();
 		ConsoleState = c_rising;
 		C_FlushDisplay();
 		togglestate = c_rising;
@@ -1105,6 +1109,7 @@ static bool C_HandleKey (event_t *ev, FCommandBuffer &buffer)
 			}
 			else if (gamestate == GS_FULLCONSOLE)
 			{
+				I_ReleaseTextCapture();
 				C_DoCommand ("menu_main");
 			}
 			else
