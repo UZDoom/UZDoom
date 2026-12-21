@@ -35,11 +35,11 @@ void D_ConfirmSendStats()
 extern const char* sys_ostype;
 #else
 extern FString sys_ostype;
-#ifdef __APPLE__
+#ifdef SDL_PLATFORM_APPLE
 #include <CoreFoundation/CoreFoundation.h>
-#else // !__APPLE__
-#include <SDL2/SDL.h>
-#endif // __APPLE__
+#else // !SDL_PLATFORM_APPLE
+#include <SDL3/SDL.h>
+#endif // SDL_PLATFORM_APPLE
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <netinet/in.h>
@@ -201,7 +201,7 @@ static FString GetOSVersion()
 	return FStringf("Windows %s ARM", sys_ostype);
 #endif
 
-#elif defined __APPLE__
+#elif defined SDL_PLATFORM_APPLE
 
 #if defined(__aarch64__)
 	return sys_ostype + " ARM";
@@ -391,7 +391,7 @@ void D_ConfirmSendStats()
 
 #ifdef _WIN32
 	enabled.Int = MessageBoxA(mainwindow.GetHandle(), MESSAGE_TEXT, TITLE_TEXT, MB_ICONQUESTION | MB_YESNO) == IDYES;
-#elif defined __APPLE__
+#elif defined SDL_PLATFORM_APPLE
 	const CFStringRef messageString = CFStringCreateWithCStringNoCopy(kCFAllocatorDefault, MESSAGE_TEXT, kCFStringEncodingASCII, kCFAllocatorNull);
 	const CFStringRef titleString = CFStringCreateWithCStringNoCopy(kCFAllocatorDefault, TITLE_TEXT, kCFStringEncodingASCII, kCFAllocatorNull);
 	if (messageString != nullptr && titleString != nullptr)
@@ -403,7 +403,7 @@ void D_ConfirmSendStats()
 		CFRelease(titleString);
 		CFRelease(messageString);
 	}
-#else // !__APPLE__
+#else // !SDL_PLATFORM_APPLE
 	const SDL_MessageBoxButtonData buttons[] =
 	{
 		{ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Yes" },
