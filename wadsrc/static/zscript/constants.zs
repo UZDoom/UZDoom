@@ -1520,6 +1520,8 @@ enum ECompatFlags
 	COMPATF2_BOOMSCROLLSTRICT	= 1 << 27, // Use strict(er) Boom scroller physics
 	COMPATF2_NOCOUNTLOST		= 1 << 28, // Lost souls no longer count towards total monster count in a map
 	COMPATF2_GAPSQUEEZE			= 1 << 29,	// Emulate vanilla/Boom angled-wall slide projection (gap squeeze)
+	COMPATF2_MBFFRICTION		= 1 << 30,	// Use MBF sector friction calculations
+	COMPATF2_BOOMFRICTION		= 1 << 31,	// Use Boom sector friction behavior
 };
 
 enum HitWaterFlags

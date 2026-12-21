@@ -680,53 +680,61 @@ double P_GetFriction(const AActor *mo, double *frictionfactor)
 		// floor height that have different frictions, use the lowest
 		// friction value (muddy has precedence over icy).
 
-		for (m = mo->touching_sectorlist; m; m = m->m_tnext)
+		const bool boomFriction = !!(mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION);
+		if (!boomFriction || mo->player)
 		{
-			sec = m->m_sector;
-			DVector3 pos = mo->PosRelative(sec);
-
-			// 3D floors must be checked, too
-			for (unsigned i = 0; i < sec->e->XFloor.ffloors.Size(); i++)
+			for (m = mo->touching_sectorlist; m; m = m->m_tnext)
 			{
-				F3DFloor *rover = sec->e->XFloor.ffloors[i];
-				if (!(rover->flags & FF_EXISTS)) continue;
+				sec = m->m_sector;
+				DVector3 pos = mo->PosRelative(sec);
 
-				if (rover->flags & FF_SOLID)
+				// 3D floors must be checked, too
+				for (unsigned i = 0; i < sec->e->XFloor.ffloors.Size(); i++)
 				{
-					// Must be standing on a solid floor
-					if (!mo->isAtZ(rover->top.plane->ZatPoint(pos))) continue;
-				}
-				else if (rover->flags & FF_SWIMMABLE)
-				{
-					// Or on or inside a swimmable floor (e.g. in shallow water)
-					if (mo->Z() > rover->top.plane->ZatPoint(pos) ||
-						(mo->Top()) < rover->bottom.plane->ZatPoint(pos))
+					F3DFloor *rover = sec->e->XFloor.ffloors[i];
+					if (!(rover->flags & FF_EXISTS)) continue;
+
+					if (rover->flags & FF_SOLID)
+					{
+						// Must be standing on a solid floor
+						if (!mo->isAtZ(rover->top.plane->ZatPoint(pos))) continue;
+					}
+					else if (rover->flags & FF_SWIMMABLE)
+					{
+						// Or on or inside a swimmable floor (e.g. in shallow water)
+						if (mo->Z() > rover->top.plane->ZatPoint(pos) ||
+							(mo->Top()) < rover->bottom.plane->ZatPoint(pos))
+							continue;
+					}
+					else
 						continue;
-				}
-				else
-					continue;
 
-				newfriction = rover->model->GetFriction(rover->top.isceiling, &newmf);
-				if (newfriction < friction || friction == ORIG_FRICTION)
+					newfriction = rover->model->GetFriction(rover->top.isceiling, &newmf);
+					if (newfriction < friction || friction == ORIG_FRICTION)
+					{
+						friction = newfriction;
+						movefactor = newmf;
+					}
+				}
+
+				if (!(sec->Flags & SECF_FRICTION) &&
+					(boomFriction || Terrains[sec->GetTerrain(sector_t::floor)].Friction == 0))
+				{
+					continue;
+				}
+				newfriction = sec->GetFriction(sector_t::floor, &newmf);
+				if (boomFriction && newfriction == ORIG_FRICTION)
+				{
+					continue;
+				}
+				if ((newfriction < friction || friction == ORIG_FRICTION) &&
+					(mo->Z() <= sec->floorplane.ZatPoint(pos) ||
+					(!boomFriction && sec->GetHeightSec() != NULL &&
+					mo->Z() <= sec->heightsec->floorplane.ZatPoint(pos))))
 				{
 					friction = newfriction;
 					movefactor = newmf;
 				}
-			}
-
-			if (!(sec->Flags & SECF_FRICTION) &&
-				Terrains[sec->GetTerrain(sector_t::floor)].Friction == 0)
-			{
-				continue;
-			}
-			newfriction = sec->GetFriction(sector_t::floor, &newmf);
-			if ((newfriction < friction || friction == ORIG_FRICTION) &&
-				(mo->Z() <= sec->floorplane.ZatPoint(pos) ||
-				(sec->GetHeightSec() != NULL &&
-				mo->Z() <= sec->heightsec->floorplane.ZatPoint(pos))))
-			{
-				friction = newfriction;
-				movefactor = newmf;
 			}
 		}
 	}
@@ -766,7 +774,9 @@ double P_GetMoveFactor(const AActor *mo, double *frictionp)
 		// phares 3/11/98: you start off slowly, then increase as
 		// you get better footing
 
-		double velocity = mo->VelXYToSpeed();
+		double velocity = (mo->Level->i_compatflags2 & (COMPATF2_MBFFRICTION | COMPATF2_BOOMFRICTION))
+			? P_AproxDistance(mo->Vel.X, mo->Vel.Y)
+			: mo->VelXYToSpeed();
 
 		if (velocity > MORE_FRICTION_VELOCITY * 4)
 			movefactor *= 8;
@@ -3027,12 +3037,26 @@ void FSlide::HitSlideLine(line_t* ld)
 	// Check for the special cases of horz or vert walls.
 
 	// killough 10/98: only bounce if hit hard (prevents wobbling)
-	icyfloor =
-		!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
-		tmmove.LengthSquared() > 4*4 &&
-		var_friction &&  // killough 8/28/98: calc friction on demand
-		slidemo->Z() <= slidemo->floorz &&
-		P_GetFriction(slidemo, NULL) > ORIG_FRICTION;
+	if (slidemo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION)
+	{
+		icyfloor =
+			!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
+			var_friction &&
+			slidemo->player &&
+			slidemo->Z() <= slidemo->floorz &&
+			P_GetFriction(slidemo, NULL) > ORIG_FRICTION;
+	}
+	else
+	{
+		icyfloor =
+			!(slidemo->flags8 & MF8_NOFRICTIONBOUNCE) &&
+			((slidemo->Level->i_compatflags2 & COMPATF2_MBFFRICTION)
+				? P_AproxDistance(tmmove.X, tmmove.Y) > 4.
+				: tmmove.LengthSquared() > 4*4) &&
+			var_friction &&  // killough 8/28/98: calc friction on demand
+			slidemo->Z() <= slidemo->floorz &&
+			P_GetFriction(slidemo, NULL) > ORIG_FRICTION;
+	}
 
 	if (ld->Delta().X == 0)
 	{ // ST_VERTICAL
@@ -3098,10 +3122,7 @@ void FSlide::HitSlideLine(line_t* ld)
 	{
 		if (slidemo->Level->i_compatflags2 & COMPATF2_GAPSQUEEZE)
 		{
-			// simulates original P_AproxDistance
-			double adx = fabs(tmmove.X);
-			double ady = fabs(tmmove.Y);
-			double approxlen = adx > ady ? adx + ady * 0.5 : ady + adx * 0.5;
+			double approxlen = P_AproxDistance(tmmove.X, tmmove.Y);
 			DAngle d = deltaangle;
 			if (d.Degrees() < 0) d += DAngle::fromDeg(180.);
 			double newlen = approxlen * d.Cos();
