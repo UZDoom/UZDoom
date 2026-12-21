@@ -3,7 +3,7 @@
 #include "window/stub/stub_open_folder_dialog.h"
 #include "window/stub/stub_open_file_dialog.h"
 #include "window/stub/stub_save_file_dialog.h"
-#include "window/sdl2nativehandle.h"
+#include "window/sdl3nativehandle.h"
 #include "core/widget.h"
 #include <stdexcept>
 
@@ -93,16 +93,16 @@ std::unique_ptr<DisplayBackend> DisplayBackend::TryCreateBackend()
 		{
 			backend = TryCreateWin32();
 		}
-		else if (backendSelectionStr == "SDL2")
+		else if (backendSelectionStr == "SDL3")
 		{
-			backend = TryCreateSDL2();
+			backend = TryCreateSDL3();
 		}
 	}
 
 	if (!backend)
 	{
 		backend = TryCreateWin32();
-		if (!backend) backend = TryCreateSDL2();
+		if (!backend) backend = TryCreateSDL3();
 	}
 
 	return backend;
@@ -126,18 +126,18 @@ std::unique_ptr<DisplayBackend> DisplayBackend::TryCreateWin32()
 
 #endif
 
-#ifdef USE_SDL2
+#ifdef USE_SDL3
 
-#include "sdl2/sdl2_display_backend.h"
+#include "sdl3/sdl3_display_backend.h"
 
-std::unique_ptr<DisplayBackend> DisplayBackend::TryCreateSDL2()
+std::unique_ptr<DisplayBackend> DisplayBackend::TryCreateSDL3()
 {
-	return std::make_unique<SDL2DisplayBackend>();
+	return std::make_unique<SDL3DisplayBackend>();
 }
 
 #else
 
-std::unique_ptr<DisplayBackend> DisplayBackend::TryCreateSDL2()
+std::unique_ptr<DisplayBackend> DisplayBackend::TryCreateSDL3()
 {
 	return nullptr;
 }

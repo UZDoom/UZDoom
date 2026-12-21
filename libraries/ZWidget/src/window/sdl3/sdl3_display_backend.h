@@ -2,10 +2,10 @@
 
 #include "window/window.h"
 
-class SDL2DisplayBackend : public DisplayBackend
+class SDL3DisplayBackend : public DisplayBackend
 {
 public:
-	SDL2DisplayBackend();
+	SDL3DisplayBackend();
 
 	std::unique_ptr<DisplayWindow> Create(DisplayWindowHost* windowHost, DisplayWindow* owner, RenderAPI renderAPI, struct WindowParams) override;
 	void ProcessEvents() override;
@@ -17,7 +17,7 @@ public:
 
 	Size GetScreenSize() override;
 
-	bool IsSDL2() override { return true; }
+	bool IsSDL3() override { return true; }
 
 private:
 	double UIScale = 1.0;

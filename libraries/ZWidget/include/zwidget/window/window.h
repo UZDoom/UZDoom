@@ -231,14 +231,14 @@ public:
 	static void Set(std::unique_ptr<DisplayBackend> instance);
 
 	static std::unique_ptr<DisplayBackend> TryCreateWin32();
-	static std::unique_ptr<DisplayBackend> TryCreateSDL2();
+	static std::unique_ptr<DisplayBackend> TryCreateSDL3();
 
 	static std::unique_ptr<DisplayBackend> TryCreateBackend();
 
 	virtual ~DisplayBackend() = default;
 
 	virtual bool IsWin32() { return false; }
-	virtual bool IsSDL2() { return false; }
+	virtual bool IsSDL3() { return false; }
 
 	virtual std::unique_ptr<DisplayWindow> Create(DisplayWindowHost* windowHost, DisplayWindow* owner, RenderAPI renderAPI, struct WindowParams) = 0;
 	virtual void ProcessEvents() = 0;

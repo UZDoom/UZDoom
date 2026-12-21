@@ -5,7 +5,7 @@
 
 struct SDL_Window;
 
-class SDL2NativeHandle
+class SDL3NativeHandle
 {
 public:
 	SDL_Window* window = nullptr;
