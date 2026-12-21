@@ -120,8 +120,8 @@ static const SDL_Keycode DIKToKeySym[256] =
 	SDLK_RGUI,     SDLK_MENU,         SDLK_POWER,        SDLK_SLEEP,
 	SDLK_UNKNOWN,  SDLK_UNKNOWN,      SDLK_UNKNOWN,      SDLK_UNKNOWN,
 	SDLK_UNKNOWN,  SDLK_AC_SEARCH,    SDLK_AC_BOOKMARKS, SDLK_AC_REFRESH,
-	SDLK_AC_STOP,  SDLK_AC_FORWARD,   SDLK_AC_BACK,      SDLK_COMPUTER,
-	SDLK_MAIL,     SDLK_MEDIA_SELECT,  SDLK_UNKNOWN,      SDLK_UNKNOWN,
+	SDLK_AC_STOP,  SDLK_AC_FORWARD,   SDLK_AC_BACK,      SDLK_UNKNOWN,
+	SDLK_UNKNOWN,  SDLK_MEDIA_SELECT, SDLK_UNKNOWN,      SDLK_UNKNOWN,
 	SDLK_UNKNOWN,  SDLK_UNKNOWN,      SDLK_UNKNOWN,      SDLK_UNKNOWN,
 	SDLK_UNKNOWN,  SDLK_UNKNOWN,      SDLK_UNKNOWN,      SDLK_UNKNOWN,
 	SDLK_UNKNOWN,  SDLK_UNKNOWN,      SDLK_UNKNOWN,      SDLK_UNKNOWN,
@@ -188,8 +188,8 @@ static const SDL_Scancode DIKToKeyScan[256] =
 	SDL_SCANCODE_RGUI,       SDL_SCANCODE_MENU,         SDL_SCANCODE_POWER,        SDL_SCANCODE_SLEEP,
 	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
 	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_AC_SEARCH,    SDL_SCANCODE_AC_BOOKMARKS, SDL_SCANCODE_AC_REFRESH,
-	SDL_SCANCODE_AC_STOP,    SDL_SCANCODE_AC_FORWARD,   SDL_SCANCODE_AC_BACK,      SDL_SCANCODE_COMPUTER,
-	SDL_SCANCODE_MAIL,       SDL_SCANCODE_MEDIA_SELECT,  SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
+	SDL_SCANCODE_AC_STOP,    SDL_SCANCODE_AC_FORWARD,   SDL_SCANCODE_AC_BACK,      SDL_SCANCODE_UNKNOWN,
+	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_MEDIA_SELECT, SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
 	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
 	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
 	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
@@ -228,6 +228,9 @@ static TMap<SDL_Scancode, uint8_t> InitKeyScanMap ()
 }
 static const TMap<SDL_Scancode, uint8_t> KeyScanToDIK(InitKeyScanMap());
 
+extern SDL_Window *I_GetSDLWindow();
+extern void ProcessSDLWindowEvent(const SDL_WindowEvent &);
+
 static void I_CheckGUICapture ()
 {
 	bool wantCapt = sysCallbacks.WantGuiCapture && sysCallbacks.WantGuiCapture();
@@ -239,6 +242,14 @@ static void I_CheckGUICapture ()
 		{
 			buttonMap.ResetButtonStates();
 		}
+	}
+
+	if (SDL_Window *win = I_GetSDLWindow())
+	{
+		if (GUICapture && !SDL_TextInputActive(win))
+			SDL_StartTextInput(win);
+		else if (!GUICapture && SDL_TextInputActive(win))
+			SDL_StopTextInput(win);
 	}
 }
 
@@ -256,10 +267,13 @@ void I_ReleaseMouseCapture()
 
 static void MouseRead ()
 {
-	int x, y;
+	static float accumX = 0.0f, accumY = 0.0f;
+	float x, y;
 
 	if (NativeMouse)
 	{
+		accumX = 0.0f;
+		accumY = 0.0f;
 		return;
 	}
 
@@ -267,7 +281,14 @@ static void MouseRead ()
 
 	if (joykey_stop_conflict > 0) return;
 
-	PostMouseMove (x, y);
+	accumX += x;
+	accumY += y;
+	int ix = static_cast<int>(accumX);
+	int iy = static_cast<int>(accumY);
+	accumX -= ix;
+	accumY -= iy;
+
+	PostMouseMove (ix, iy);
 }
 
 static void I_CheckNativeMouse ()
@@ -283,12 +304,19 @@ static void I_CheckNativeMouse ()
 	if (wantNative != NativeMouse)
 	{
 		NativeMouse = wantNative;
-		SDL_ShowCursor (wantNative);
-		if (wantNative) {
-			SDL_SetRelativeMouseMode (false);
-		} else {
-			SDL_GetRelativeMouseState (NULL, NULL);
-			SDL_SetRelativeMouseMode (true);
+		if (wantNative)
+			SDL_ShowCursor();
+		else
+			SDL_HideCursor();
+
+		if (SDL_Window *win = I_GetSDLWindow())
+		{
+			if (wantNative) {
+				SDL_SetWindowRelativeMouseMode (win, false);
+			} else {
+				SDL_GetRelativeMouseState (NULL, NULL);
+				SDL_SetWindowRelativeMouseMode (win, true);
+			}
 		}
 	}
 }
@@ -296,8 +324,6 @@ static void I_CheckNativeMouse ()
 
 void MessagePump (const SDL_Event &sev)
 {
-	static int lastx = 0, lasty = 0;
-	int x, y;
 	event_t event = { 0,0,0,0,0,0,0 };
 
 	if (joykey_stop_conflict == -1 || joykey_stop_conflict == 1)
@@ -305,13 +331,14 @@ void MessagePump (const SDL_Event &sev)
 		const int threshold = 1;
 
 		static SDL_Window *window;
-		static unsigned eventTimestamp;
+		static Uint64 eventTimestamp;
 		static bool seenKeyEvent, seenJoyEvent;
 		static int duplicateEvents;
 
 		if (eventTimestamp == 0)
 		{
-			eventTimestamp = duplicateEvents = 0;
+			eventTimestamp = 0;
+			duplicateEvents = 0;
 			seenKeyEvent = seenJoyEvent = false;
 
 			if (joykey_stop_conflict == 1)
@@ -320,11 +347,12 @@ void MessagePump (const SDL_Event &sev)
 
 		if (joykey_stop_conflict == -1)
 		{
-			if (eventTimestamp != sev.common.timestamp)
+			Uint64 timestampMs = sev.common.timestamp / 1000000;
+			if (eventTimestamp != timestampMs)
 			{
 				if (seenKeyEvent != seenJoyEvent)
 					duplicateEvents = 0;
-				eventTimestamp = sev.common.timestamp;
+				eventTimestamp = timestampMs;
 				seenKeyEvent = seenJoyEvent = false;
 			}
 
@@ -363,15 +391,16 @@ void MessagePump (const SDL_Event &sev)
 		}
 	}
 
+	if (sev.type >= SDL_EVENT_WINDOW_FIRST && sev.type <= SDL_EVENT_WINDOW_LAST)
+	{
+		ProcessSDLWindowEvent(sev.window);
+		return;
+	}
+
 	switch (sev.type)
 	{
 	case SDL_EVENT_QUIT:
 		throw CExitEvent(0);
-
-	case SDL_WINDOWEVENT:
-		extern void ProcessSDLWindowEvent(const SDL_WindowEvent &);
-		ProcessSDLWindowEvent(sev.window);
-		break;
 
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
 	case SDL_EVENT_MOUSE_BUTTON_UP:
@@ -401,12 +430,12 @@ void MessagePump (const SDL_Event &sev)
 		}
 		else if ((sev.button.button >= SDL_BUTTON_LEFT && sev.button.button <= SDL_BUTTON_X2))
 		{
-			int x, y;
+			float x, y;
 			SDL_GetMouseState(&x, &y);
 
 			event.type = EV_GUI_Event;
-			event.data1 = x;
-			event.data2 = y;
+			event.data1 = static_cast<int>(x);
+			event.data2 = static_cast<int>(y);
 
 			screen->ScaleCoordsFromWindow(event.data1, event.data2);
 
@@ -448,8 +477,8 @@ void MessagePump (const SDL_Event &sev)
 		if (joykey_stop_conflict > 0) break;
 		if (GUICapture)
 		{
-			event.data1 = sev.motion.x;
-			event.data2 = sev.motion.y;
+			event.data1 = static_cast<int>(sev.motion.x);
+			event.data2 = static_cast<int>(sev.motion.y);
 
 			screen->ScaleCoordsFromWindow(event.data1, event.data2);
 
@@ -514,16 +543,16 @@ void MessagePump (const SDL_Event &sev)
 			// If that fails, then we'll do a lookup against the scan code,
 			// which may not return the right key, but at least the key should
 			// work in the game.
-			if (const uint8_t *dik = KeySymToDIK.CheckKey (sev.key.keysym.sym))
+			if (const uint8_t *dik = KeySymToDIK.CheckKey (sev.key.key))
 				event.data1 = *dik;
-			else if (const uint8_t *dik = KeyScanToDIK.CheckKey (sev.key.keysym.scancode))
+			else if (const uint8_t *dik = KeyScanToDIK.CheckKey (sev.key.scancode))
 				event.data1 = *dik;
 
 			if (event.data1)
 			{
-				if (sev.key.keysym.sym < 256)
+				if (sev.key.key < 256u)
 				{
-					event.data2 = sev.key.keysym.sym;
+					event.data2 = static_cast<int16_t>(sev.key.key);
 				}
 				SDL_Keymod kmod = SDL_GetModState();
 				event.data3 = ((kmod & SDL_KMOD_SHIFT) ? GKM_SHIFT : 0) |
@@ -546,7 +575,7 @@ void MessagePump (const SDL_Event &sev)
 				event.subtype = EV_GUI_KeyRepeat;
 			}
 
-			switch (sev.key.keysym.sym)
+			switch (sev.key.key)
 			{
 			case SDLK_KP_ENTER:	event.data1 = GK_RETURN;	break;
 			case SDLK_PAGEUP:	event.data1 = GK_PGUP;		break;
@@ -572,9 +601,9 @@ void MessagePump (const SDL_Event &sev)
 			case SDLK_F11:		event.data1 = GK_F11;		break;
 			case SDLK_F12:		event.data1 = GK_F12;		break;
 			default:
-				if (sev.key.keysym.sym < 256)
+				if (sev.key.key < 256u)
 				{
-					event.data1 = sev.key.keysym.sym;
+					event.data1 = static_cast<int16_t>(sev.key.key);
 				}
 				break;
 			}
@@ -588,7 +617,7 @@ void MessagePump (const SDL_Event &sev)
 
 	case SDL_EVENT_TEXT_INPUT:
 		if (joykey_stop_conflict > 0 && sev.type == SDL_EVENT_TEXT_INPUT) break;
-		if (GUICapture)
+		if (GUICapture && sev.text.text)
 		{
 			int size;
 
@@ -606,18 +635,18 @@ void MessagePump (const SDL_Event &sev)
 
 	case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
 	case SDL_EVENT_JOYSTICK_BUTTON_UP:
-		if (SDL_GetGamepadFromID(sev.jdevice.which))
-			break; // let SDL_CONTROLLERBUTTON* handle this
+		if (SDL_GetGamepadFromID(sev.jbutton.which))
+			break; // let SDL_EVENT_GAMEPAD_BUTTON_* handle this
 		event.type = sev.type == SDL_EVENT_JOYSTICK_BUTTON_DOWN ? EV_KeyDown : EV_KeyUp;
 		event.data1 = KEY_FIRSTJOYBUTTON + sev.jbutton.button;
 		if(event.data1 != 0)
-			I_JoyConsumeEvent(sev.jdevice.which, &event);
+			I_JoyConsumeEvent(sev.jbutton.which, &event);
 		break;
 
 	case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
 	case SDL_EVENT_GAMEPAD_BUTTON_UP:
 		event.type = sev.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN ? EV_KeyDown : EV_KeyUp;
-		switch (sev.cbutton.button)
+		switch (sev.gbutton.button)
 		{
 			case SDL_GAMEPAD_BUTTON_SOUTH:             event.data1 = KEY_PAD_A;          break;
 			case SDL_GAMEPAD_BUTTON_EAST:             event.data1 = KEY_PAD_B;          break;
@@ -643,7 +672,7 @@ void MessagePump (const SDL_Event &sev)
 			default:                                  event.data1 = 0;
 		}
 		if(event.data1 != 0)
-			I_JoyConsumeEvent(sev.cbutton.which, &event);
+			I_JoyConsumeEvent(sev.gbutton.which, &event);
 		break;
 
 	case SDL_EVENT_JOYSTICK_ADDED:

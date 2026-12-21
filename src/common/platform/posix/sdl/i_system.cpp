@@ -56,7 +56,7 @@
 #include "widgets/errorwindow.h"
 #include "widgets/launcherwindow.h"
 
-#if defined(SDL_PLATFORM_APPLE)
+#if defined(__APPLE__)
 int I_PickIWad_Cocoa (WadStuff *wads, int numwads, bool showwin, int defaultiwad);
 #endif
 
@@ -101,7 +101,7 @@ bool SDL_I_CheckForRestart(void)
 	return ret;
 }
 
-#ifdef SDL_PLATFORM_APPLE
+#ifdef __APPLE__
 void Mac_I_FatalError(const char* errortext);
 #endif
 
@@ -139,7 +139,7 @@ void Unix_I_FatalError(const char* errortext)
 
 void I_ShowFatalError(const char *message)
 {
-#ifdef SDL_PLATFORM_APPLE
+#ifdef __APPLE__
 	Mac_I_FatalError(message);
 #elif defined __unix__
 	Unix_I_FatalError(message);
@@ -315,8 +315,6 @@ bool HoldingQueryKey(const char* key)
 
 	auto window = SDL_CreateWindow(
 		"HoldingQueryKey",
-		SDL_WINDOWPOS_UNDEFINED,
-		SDL_WINDOWPOS_UNDEFINED,
 		1, 1,
 		SDL_WINDOW_HIDDEN
 	);
@@ -341,7 +339,7 @@ bool I_PickIWad (bool showwin, FStartupSelectionInfo& info)
 		return true;
 	}
 
-#ifdef SDL_PLATFORM_APPLE
+#ifdef __APPLE__
 	const int ret = I_PickIWad_Cocoa(&(*info.Wads)[0], (int)info.Wads->Size(), showwin, info.DefaultIWAD);
 	if (ret >= 0)
 	{
@@ -418,7 +416,7 @@ void I_OpenShellFolder(const char* infolder)
 		if (longsavemessages)
 			Printf("Opening folder: %s\n", infolder);
 
-#ifdef SDL_PLATFORM_HAIKU
+#ifdef __HAIKU__
 		std::ignore = std::system("open .");
 #else
 		std::ignore = std::system("xdg-open .");
