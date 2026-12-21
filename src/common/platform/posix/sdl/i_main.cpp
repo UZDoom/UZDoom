@@ -24,7 +24,7 @@
 
 // HEADER FILES ------------------------------------------------------------
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <csignal>
 #include <fcntl.h>
 #include <locale.h>
@@ -54,7 +54,7 @@
 
 extern "C" int cc_install_handlers(int, char**, int, int*, const char*, int(*)(char*, char*));
 
-#ifdef __APPLE__
+#ifdef SDL_PLATFORM_APPLE
 void Mac_I_FatalError(const char* errortext);
 #endif
 
@@ -180,12 +180,12 @@ void I_StartupJoysticks();
 
 int main (int argc, char **argv)
 {
-#if !defined (__APPLE__)
+#if !defined (SDL_PLATFORM_APPLE)
 	{
 		int s[4] = { SIGSEGV, SIGILL, SIGFPE, SIGBUS };
 		cc_install_handlers(argc, argv, 4, s, GAMENAMELOWERCASE "-crash.log", GetCrashInfo);
 	}
-#endif // !__APPLE__
+#endif // !SDL_PLATFORM_APPLE
 
 	signal(SIGINT, SignalHandler);
 	signal(SIGTERM, SignalHandler);
@@ -237,7 +237,7 @@ int main (int argc, char **argv)
 		I_TryRestart(argv);
 	}
 
-	SDL_SetRelativeMouseMode(SDL_FALSE);
+	SDL_SetRelativeMouseMode(false);
 	SDL_Quit();
 
 	return result;

@@ -22,7 +22,7 @@
 */
 
 #include <CoreFoundation/CoreFoundation.h>
-#include "SDL.h"
+#include <SDL3/SDL.h>
 
 void Mac_I_FatalError(const char* errortext)
 {

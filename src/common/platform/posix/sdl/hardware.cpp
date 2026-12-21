@@ -22,7 +22,7 @@
 **
 */
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <signal.h>
 
 #include "c_console.h"
@@ -53,9 +53,9 @@ void I_ShutdownGraphics ()
 
 void I_InitGraphics ()
 {
-#ifdef __APPLE__
+#ifdef SDL_PLATFORM_APPLE
 	SDL_SetHint(SDL_HINT_VIDEO_MAC_FULLSCREEN_SPACES, "0");
-#endif // __APPLE__
+#endif // SDL_PLATFORM_APPLE
 	SDL_SetHint(SDL_HINT_VIDEO_MINIMIZE_ON_FOCUS_LOSS, "0");
 
 	if (SDL_InitSubSystem (SDL_INIT_VIDEO) < 0)

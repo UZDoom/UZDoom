@@ -23,9 +23,9 @@
 
 #include <cstring>
 
-#include <SDL2/SDL_events.h>
-#include <SDL2/SDL_mouse.h>
-#include <SDL2/SDL_surface.h>
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_surface.h>
 
 #include "basics.h"
 #include "bitmap.h"
@@ -66,7 +66,7 @@ bool I_SetCursor(FGameTexture *cursorpic)
 		SDL_UnlockSurface(cursorSurface);
 
 		if (cursor)
-			SDL_FreeCursor (cursor);
+			SDL_DestroyCursor (cursor);
 		cursor = SDL_CreateColorCursor (cursorSurface, xhot, yhot);
 		SDL_SetCursor (cursor);
 		SDL_ShowCursor(SDL_ENABLE);
@@ -76,12 +76,12 @@ bool I_SetCursor(FGameTexture *cursorpic)
 		if (cursor)
 		{
 			SDL_SetCursor (NULL);
-			SDL_FreeCursor (cursor);
+			SDL_DestroyCursor (cursor);
 			cursor = NULL;
 		}
 		if (cursorSurface != NULL)
 		{
-			SDL_FreeSurface(cursorSurface);
+			SDL_DestroySurface(cursorSurface);
 			cursorSurface = NULL;
 		}
 	}

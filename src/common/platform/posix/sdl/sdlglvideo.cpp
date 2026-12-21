@@ -24,10 +24,10 @@
 
 // HEADER FILES ------------------------------------------------------------
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 #ifdef HAVE_VULKAN
-#include <SDL2/SDL_vulkan.h>
+#include <SDL3/SDL_vulkan.h>
 #include <zvulkan/vulkanbuilders.h>
 #include <zvulkan/vulkandevice.h>
 #include <zvulkan/vulkaninstance.h>
@@ -246,10 +246,10 @@ CUSTOM_CVAR(Int, vid_adapter, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINITC
 			// TODO This not works. For some reason keeps stuck on the previus screen
 			/*
 			SDL_DisplayMode currentDisplayMode;
-			SDL_GetWindowDisplayMode(Priv::window, &currentDisplayMode);
+			SDL_GetWindowFullscreenMode(Priv::window, &currentDisplayMode);
 			currentDisplayMode.w = win_w;
 			currentDisplayMode.h = win_h;
-			if ( 0 != SDL_SetWindowDisplayMode(Priv::window, &currentDisplayMode)) {
+			if ( 0 != SDL_SetWindowFullscreenMode(Priv::window, &currentDisplayMode)) {
 				Printf("A problem occured trying to change of display %s\n", SDL_GetError());
 			}
 			*/
@@ -268,7 +268,7 @@ CUSTOM_CVAR(Int, vid_adapter, 0, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINITC
 			SDL_SetWindowPosition(Priv::window, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
 		}
 
-	display = SDL_GetWindowDisplayIndex(Priv::window);
+	display = SDL_GetDisplayForWindow(Priv::window);
 	if (display >= 0) {
 			Printf("New display is %d\n", display );
 		} else {
@@ -307,14 +307,14 @@ bool I_GetVulkanPlatformExtensions(unsigned int *count, const char **names)
 {
 	assert(Priv::vulkanEnabled);
 	assert(Priv::window != nullptr);
-	return SDL_Vulkan_GetInstanceExtensions(Priv::window, count, names) == SDL_TRUE;
+	return SDL_Vulkan_GetInstanceExtensions(Priv::window, count, names) == true;
 }
 
 bool I_CreateVulkanSurface(VkInstance instance, VkSurfaceKHR *surface)
 {
 	assert(Priv::vulkanEnabled);
 	assert(Priv::window != nullptr);
-	return SDL_Vulkan_CreateSurface(Priv::window, instance, surface) == SDL_TRUE;
+	return SDL_Vulkan_CreateSurface(Priv::window, instance, surface) == true;
 }
 #endif
 
@@ -582,7 +582,7 @@ SystemGLFrameBuffer::~SystemGLFrameBuffer ()
 	{
 		if (GLContext)
 		{
-			SDL_GL_DeleteContext(GLContext);
+			SDL_GL_DestroyContext(GLContext);
 		}
 
 		Priv::DestroyWindow();
@@ -605,7 +605,7 @@ int SystemGLFrameBuffer::GetClientHeight()
 
 void SystemGLFrameBuffer::SetVSync( bool vsync )
 {
-#if defined (__APPLE__)
+#if defined (SDL_PLATFORM_APPLE)
 	const GLint value = vsync ? 1 : 0;
 	CGLSetParameter( CGLGetCurrentContext(), kCGLCPSwapInterval, &value );
 #else
@@ -633,17 +633,17 @@ void ProcessSDLWindowEvent(const SDL_WindowEvent &event)
 	{
 	extern bool AppActive;
 
-	case SDL_WINDOWEVENT_FOCUS_GAINED:
+	case SDL_EVENT_WINDOW_FOCUS_GAINED:
 		S_SetSoundPaused(1);
 		AppActive = true;
 		break;
 
-	case SDL_WINDOWEVENT_FOCUS_LOST:
+	case SDL_EVENT_WINDOW_FOCUS_LOST:
 		S_SetSoundPaused(0);
 		AppActive = false;
 		break;
 
-	case SDL_WINDOWEVENT_MOVED:
+	case SDL_EVENT_WINDOW_MOVED:
 		if (!vid_fullscreen)
 		{
 			int top = 0, left = 0;
@@ -653,7 +653,7 @@ void ProcessSDLWindowEvent(const SDL_WindowEvent &event)
 		}
 		break;
 
-	case SDL_WINDOWEVENT_RESIZED:
+	case SDL_EVENT_WINDOW_RESIZED:
 		if (!vid_fullscreen && !Priv::fullscreenSwitch)
 		{
 			win_w = event.data1;
@@ -661,11 +661,11 @@ void ProcessSDLWindowEvent(const SDL_WindowEvent &event)
 		}
 		break;
 
-	case SDL_WINDOWEVENT_MAXIMIZED:
+	case SDL_EVENT_WINDOW_MAXIMIZED:
 		win_maximized = true;
 		break;
 
-	case SDL_WINDOWEVENT_RESTORED:
+	case SDL_EVENT_WINDOW_RESTORED:
 		win_maximized = false;
 		break;
 	}
