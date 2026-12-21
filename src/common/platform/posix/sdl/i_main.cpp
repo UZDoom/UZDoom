@@ -97,7 +97,8 @@ void SignalHandler(int signal);
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
-extern const char * const BACKEND = "SDL3";
+static char BackendBuffer[32] = "SDL3";
+extern const char * const BACKEND = BackendBuffer;
 
 // PUBLIC DATA DEFINITIONS -------------------------------------------------
 FString sys_ostype;
@@ -199,6 +200,10 @@ int main (int argc, char **argv)
 		fprintf (stderr, "Could not initialize SDL:\n%s\n", SDL_GetError());
 		return -1;
 	}
+
+	const int sdlVer = SDL_GetVersion();
+	snprintf(BackendBuffer, sizeof(BackendBuffer), "SDL3 (%d.%d.%d)",
+		SDL_VERSIONNUM_MAJOR(sdlVer), SDL_VERSIONNUM_MINOR(sdlVer), SDL_VERSIONNUM_MICRO(sdlVer));
 
 	Args = new FArgs(argc, argv);
 
