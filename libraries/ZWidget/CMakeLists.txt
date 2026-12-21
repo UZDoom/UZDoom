@@ -9,12 +9,12 @@ if (UNIX AND NOT APPLE)
 	endif()
 endif()
 
-# SDL2 finding stuff
+# SDL3 finding stuff
 # Optional on all platforms
-find_package(SDL2 QUIET)
-if(NOT ${SDL2_FOUND})
+find_package(SDL3 CONFIG QUIET)
+if(NOT SDL3_FOUND)
 	include(FindPkgConfig)
-	pkg_search_module(SDL2 sdl2)
+	pkg_search_module(SDL3 sdl3)
 endif()
 
 set(ZWIDGET_THIRDPARTY_SOURCES
@@ -96,7 +96,7 @@ set(ZWIDGET_INCLUDES
 	include/zwidget/widgets/tabwidget/tabwidget.h
 	include/zwidget/window/window.h
 	include/zwidget/window/win32nativehandle.h
-	include/zwidget/window/sdl2nativehandle.h
+	include/zwidget/window/sdl3nativehandle.h
 	include/zwidget/systemdialogs/open_folder_dialog.h
 	include/zwidget/systemdialogs/open_file_dialog.h
 	include/zwidget/systemdialogs/save_file_dialog.h
@@ -128,11 +128,11 @@ set(ZWIDGET_DBUS_SOURCES
 set(ZWIDGET_COCOA_SOURCES
 )
 
-set(ZWIDGET_SDL2_SOURCES
-	src/window/sdl2/sdl2_display_backend.cpp
-	src/window/sdl2/sdl2_display_backend.h
-	src/window/sdl2/sdl2_display_window.cpp
-	src/window/sdl2/sdl2_display_window.h
+set(ZWIDGET_SDL3_SOURCES
+	src/window/sdl3/sdl3_display_backend.cpp
+	src/window/sdl3/sdl3_display_backend.h
+	src/window/sdl3/sdl3_display_window.cpp
+	src/window/sdl3/sdl3_display_window.h
 )
 
 source_group("src" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/.+")
@@ -157,7 +157,7 @@ source_group("src\\widgets\\tabwidget" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURC
 source_group("src\\window" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/window/.+")
 source_group("src\\window\\stub" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/window/stub/.+")
 source_group("src\\window\\win32" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/window/win32/.+")
-source_group("src\\window\\sdl2" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/window/sdl2/.+")
+source_group("src\\window\\sdl3" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/window/sdl3/.+")
 source_group("src\\window\\dbus" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/window/dbus/.+")
 source_group("src\\systemdialogs" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/src/systemdialogs/.+")
 source_group("include" REGULAR_EXPRESSION "${CMAKE_CURRENT_SOURCE_DIR}/include/zwidget/.+")
@@ -212,9 +212,9 @@ else()
 	endif()
 endif()
 
-if(SDL2_FOUND AND NOT WIN32)
-	set(ZWIDGET_SOURCES ${ZWIDGET_SOURCES} ${ZWIDGET_SDL2_SOURCES})
-	set(ZWIDGET_DEFINES ${ZWIDGET_DEFINES} -DUSE_SDL2)
+if(SDL3_FOUND AND NOT WIN32)
+	set(ZWIDGET_SOURCES ${ZWIDGET_SOURCES} ${ZWIDGET_SDL3_SOURCES})
+	set(ZWIDGET_DEFINES ${ZWIDGET_DEFINES} -DUSE_SDL3)
 endif()
 
 add_library(zwidget STATIC ${ZWIDGET_SOURCES} ${ZWIDGET_INCLUDES})
@@ -223,12 +223,12 @@ target_compile_definitions(zwidget PRIVATE ${ZWIDGET_DEFINES})
 target_include_directories(zwidget PRIVATE ${ZWIDGET_INCLUDE_DIRS})
 target_link_options(zwidget PRIVATE ${ZWIDGET_LINK_OPTIONS})
 target_link_libraries(zwidget PRIVATE ${ZWIDGET_LIBS})
-if(SDL2_FOUND)
-	if(TARGET SDL2::SDL2)
-		target_link_libraries(zwidget PRIVATE SDL2::SDL2)
-	else() # needed for gzdoom compat for now
-		target_include_directories(zwidget PRIVATE ${SDL2_INCLUDE_DIR} ${SDL2_INCLUDE_DIRS})
-		target_link_libraries(zwidget PRIVATE ${SDL2_LIBRARY})
+if(SDL3_FOUND AND NOT WIN32)
+	if(TARGET SDL3::SDL3)
+		target_link_libraries(zwidget PRIVATE SDL3::SDL3)
+	else()
+		target_include_directories(zwidget PRIVATE ${SDL3_INCLUDE_DIR} ${SDL3_INCLUDE_DIRS})
+		target_link_libraries(zwidget PRIVATE ${SDL3_LIBRARIES})
 	endif()
 endif()
 set_target_properties(zwidget PROPERTIES CXX_STANDARD 20)
@@ -271,8 +271,12 @@ if(ZWIDGET_BUILD_EXAMPLE)
 		target_link_libraries(zwidget_example PRIVATE ${ZWIDGET_LIBS})
 	endif()
 
-	if(SDL2_FOUND)
-		target_link_libraries(zwidget_example PRIVATE SDL2::SDL2)
+	if(SDL3_FOUND AND NOT WIN32)
+		if(TARGET SDL3::SDL3)
+			target_link_libraries(zwidget_example PRIVATE SDL3::SDL3)
+		else()
+			target_link_libraries(zwidget_example PRIVATE ${SDL3_LIBRARIES})
+		endif()
 	endif()
 
 	set_target_properties(zwidget_example PROPERTIES CXX_STANDARD 20)
