@@ -209,7 +209,7 @@ extend class Actor
 			}
 		}
 
-		morphed.SetMorphTics((duration ? duration : DEFMORPHTICS) + Random[morphmonst]());
+		morphed.SetMorphTics((duration ? duration : 40 * GameTicRate) + Random[morphmonst]());
 		morphed.SetMorphStyle(style);
 		morphed.SetMorphExitFlash(exitFlash);
 		morphed.PremorphProperties = (bSolid * MPROP_SOLID) | (bShootable * MPROP_SHOOTABLE)
@@ -279,7 +279,7 @@ extend class Actor
 			// Didn't fit.
 			if (!res)
 			{
-				SetMorphTics(5 * TICRATE);
+				SetMorphTics(5 * GameTicRate);
 				return false;
 			}
 		}

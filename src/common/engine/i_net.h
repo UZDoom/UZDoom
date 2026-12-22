@@ -36,6 +36,7 @@ inline constexpr int SMAXPLAYERS = static_cast<int>(MAXPLAYERS);
 EXTERN_FARG(host);
 EXTERN_FARG(join);
 
+// TODO: variable ticrate here
 enum ENetConstants
 {
 	BACKUPTICS = 35 * 5,	// Remember up to 5 seconds of data.
