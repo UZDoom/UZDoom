@@ -72,7 +72,7 @@ extend class Actor
 		if (player != null)
 		{
 			Weapon weap = player.ReadyWeapon;
-			if (weap != null && !weap.bDehAmmo && invoker == weap && stateinfo != null && stateinfo.mStateType == STATE_Psprite)
+			if (weap != null && !weap.bDehAmmo && !weap.bDehAmmoPerShot && invoker == weap && stateinfo != null && stateinfo.mStateType == STATE_Psprite)
 			{
 				if (!weap.DepleteAmmo (weap.bAltFire))
 					return;
