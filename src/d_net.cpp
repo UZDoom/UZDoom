@@ -533,6 +533,10 @@ double Net_ModifyParticleFrac(particle_t* part, double ticFrac)
 
 void Net_ResetCommands(bool midTic)
 {
+	// Demos already have the inputs recorded as needed, so skip this.
+	if (demoplayback)
+		return;
+
 	bCommandsReset = midTic;
 	++CurrentLobbyID;
 	SkipCommandTimer = SkipCommandAmount = CommandsAhead = 0;
