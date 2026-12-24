@@ -3051,6 +3051,7 @@ void G_TimeDemo (const char* name)
 	nodrawers = !!Args->CheckParm (FArg_nodraw);
 	noblit = !!Args->CheckParm (FArg_noblit);
 	timingdemo = true;
+	singletics = true;
 
 	defdemoname = name;
 	gameaction = (gameaction == ga_loadgame) ? ga_loadgameplaydemo : ga_playdemo;
