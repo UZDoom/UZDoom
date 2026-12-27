@@ -32,6 +32,7 @@ struct FBrokenLines
 	FString  Text;
 };
 
+// If maxwidth <= 0, only breaks newlines
 TArray<FBrokenLines> V_BreakLines (FFont *font, int maxwidth, const uint8_t *str, bool preservecolor = false);
 inline TArray<FBrokenLines> V_BreakLines (FFont *font, int maxwidth, const char *str, bool preservecolor = false)
  { return V_BreakLines (font, maxwidth, (const uint8_t *)str, preservecolor); }
