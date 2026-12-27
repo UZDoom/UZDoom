@@ -99,7 +99,7 @@ TArray<FBrokenLines> V_BreakLines (FFont *font, int maxwidth, const uint8_t *str
 
 		nw = font->GetCharWidth (c);
 
-		if ((w > 0 && w + nw > maxwidth && maxwidth > 0) || c == '\n')
+		if ((maxwidth > 0 && w > 0 && w + nw > maxwidth) || c == '\n')
 		{ // Time to break the line
 			if (!space)
 			{
