@@ -104,6 +104,18 @@
 
 	<releases>
 		<!-- Keep 2 minor releases of full descriptions (at least 5 revisions), and at least 2 years of releases with just urls -->
+		<release version="5.0.5" date="2026-12-27">
+			<description>
+				<p>**Bugfixes**</p>
+				<ul>
+				<li>Fix critical bug causing application to crash during startup on some systems</li>
+				<li>Fix regression in rendering portals</li>
+				<li>Fix oversight allowing incompatible demos to be played</li>
+				<li>Fix -timedemo not working as intended</li>
+				</ul>
+			</description>
+			<url>https://github.com/UZDoom/UZDoom/releases/tag/5.0.5</url>
+		</release>
 		<release version="5.0.4" date="2026-12-17">
 			<description>
 				<p>**Security fixes**</p>
