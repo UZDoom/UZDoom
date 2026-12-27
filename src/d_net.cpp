@@ -533,6 +533,10 @@ double Net_ModifyParticleFrac(particle_t* part, double ticFrac)
 
 void Net_ResetCommands(bool midTic)
 {
+	// Demos already have the inputs recorded as needed, so skip this.
+	if (demoplayback)
+		return;
+
 	bCommandsReset = midTic;
 	++CurrentLobbyID;
 	SkipCommandTimer = SkipCommandAmount = CommandsAhead = 0;
@@ -2204,10 +2208,17 @@ void TryRunTics()
 	}
 
 	bool doWait = (cl_capfps || pauseext || (!netgame && r_NoInterpolate && !M_IsAnimated()));
-	if (vid_dontdowait && (vid_maxfps > 0 || vid_vsync))
+	if (singletics)
+	{
 		doWait = false;
-	if (!netgame && !AppActive && vid_lowerinbackground)
-		doWait = true;
+	}
+	else
+	{
+		if (vid_dontdowait && (vid_maxfps > 0 || vid_vsync))
+			doWait = false;
+		if (!netgame && !AppActive && vid_lowerinbackground)
+			doWait = true;
+	}
 
 	// Get the full number of tics the client can run.
 	if (doWait)
@@ -2216,9 +2227,7 @@ void TryRunTics()
 		EnterTic = I_GetTime();
 
 	const int startCommand = ClientTic;
-	int totalTics = EnterTic - LastEnterTic;
-	if (totalTics > 1 && singletics)
-		totalTics = 1;
+	const int totalTics = singletics ?  1 : EnterTic - LastEnterTic;
 
 	// Listen for other clients and send out data as needed. This is also
 	// needed for singleplayer! But is instead handled entirely through local
@@ -2263,10 +2272,10 @@ void TryRunTics()
 	// If the amount of tics to run is falling behind the amount of available tics,
 	// speed the playsim up a bit to help catch up.
 	int runTics = min<int>(totalTics, availableTics);
-	if (!singletics && totalTics > 0)
+	if (totalTics > 0)
 	{
 		CalculateNetStabilityBuffer(availableTics - totalTics);
-		if (totalTics < availableTics - StabilityBuffer)
+		if (!singletics && totalTics < availableTics - StabilityBuffer)
 			++runTics;
 	}
 

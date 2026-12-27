@@ -24,7 +24,7 @@
 
 // HEADER FILES ------------------------------------------------------------
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #include <csignal>
 #include <fcntl.h>
 #include <locale.h>
@@ -97,7 +97,8 @@ void SignalHandler(int signal);
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
-extern const char * const BACKEND = "SDL2";
+static char BackendBuffer[32] = "SDL3";
+extern const char * const BACKEND = BackendBuffer;
 
 // PUBLIC DATA DEFINITIONS -------------------------------------------------
 FString sys_ostype;
@@ -171,13 +172,6 @@ FString I_DetectOS()
 
 void I_StartupJoysticks();
 
-#define SDL_SETENV(k, v)                                           \
-	do {                                                           \
-		auto old = SDL_getenv(k);                                  \
-		if (old) DEBUG_LOG("%s already set as '%s'", k, old);      \
-		if (SDL_setenv(k, v, 0)) DEBUG_LOG("Failed to set %s", k); \
-	} while (0);
-
 int main (int argc, char **argv)
 {
 #if !defined (__APPLE__)
@@ -200,13 +194,16 @@ int main (int argc, char **argv)
 
 	setlocale (LC_ALL, "C");
 
-	// despite the name, this also sets the wayland app_id
-	SDL_SETENV("SDL_VIDEO_X11_WMCLASS", APPID);
-	if (SDL_Init (0) < 0)
+	SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_IDENTIFIER_STRING, APPID);
+	if (!SDL_Init (0))
 	{
 		fprintf (stderr, "Could not initialize SDL:\n%s\n", SDL_GetError());
 		return -1;
 	}
+
+	const int sdlVer = SDL_GetVersion();
+	snprintf(BackendBuffer, sizeof(BackendBuffer), "SDL3 (%d.%d.%d)",
+		SDL_VERSIONNUM_MAJOR(sdlVer), SDL_VERSIONNUM_MINOR(sdlVer), SDL_VERSIONNUM_MICRO(sdlVer));
 
 	Args = new FArgs(argc, argv);
 
@@ -237,7 +234,6 @@ int main (int argc, char **argv)
 		I_TryRestart(argv);
 	}
 
-	SDL_SetRelativeMouseMode(SDL_FALSE);
 	SDL_Quit();
 
 	return result;
