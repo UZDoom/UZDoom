@@ -67,6 +67,7 @@ CVAR(Bool, con_4bitansi, false, CVAR_GLOBALCONFIG|CVAR_ARCHIVE);
 EXTERN_CVAR(Bool, longsavemessages)
 
 extern FStartupScreen *StartWindow;
+extern SDL_Window *I_GetSDLWindow();
 
 static TArray<FString> g_AllPrintOutput;
 
@@ -123,6 +124,13 @@ void Unix_I_FatalError(const char* errortext)
 		alltext.reserve(totalsize);
 		for (const FString& line : g_AllPrintOutput)
 			alltext.append(line.GetChars(), line.Len());
+
+		// Hide the game window so the error window is not covered by it,
+		// especially when a fullscreen startup screen is being shown.
+		if (SDL_Window *window = I_GetSDLWindow())
+		{
+			SDL_HideWindow(window);
+		}
 
 		g_QueueRestart = ErrorWindow::ExecModal(errortext, alltext);
 	}
