@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
@@ -129,7 +131,7 @@ class FGameTexture
 	ETextureType UseType = ETextureType::Wall;	// This texture's primary purpose
 	SpritePositioningInfo* spi = nullptr;
 
-	ISoftwareTexture* SoftwareTexture = nullptr;
+	std::atomic<ISoftwareTexture*> SoftwareTexture{ nullptr };
 	FMaterial* Material[5] = {  };
 
 	// Material properties
@@ -226,11 +228,11 @@ public:
 
 	ISoftwareTexture* GetSoftwareTexture()
 	{
-		return SoftwareTexture;
+		return SoftwareTexture.load(std::memory_order_acquire);
 	}
 	void SetSoftwareTexture(ISoftwareTexture* swtex)
 	{
-		SoftwareTexture = swtex;
+		SoftwareTexture.store(swtex, std::memory_order_release);
 	}
 
 	FMaterial* GetMaterial(int num)
