@@ -855,20 +855,13 @@ void SBar_DrawString(DStatusBarCore* self, DHUDFont* font, const FString& string
 	FFont *renderFont = font->mFont;
 	assert(renderFont);
 
-	if (wrapwidth > 0)
+	// if wrapwidth <= 0, no wrap happens, we just break newlines
+	auto brk = V_BreakLines(renderFont, int(wrapwidth * scaleX), string, true);
+	for (auto &line : brk)
 	{
-		auto brk = V_BreakLines(renderFont, int(wrapwidth * scaleX), string, true);
-		for (auto &line : brk)
-		{
-			self->DrawString(renderFont, line.Text, x, y, flags, alpha, trans, font->mSpacing, font->mMonospacing,
-			                 font->mShadowX, font->mShadowY, scaleX, scaleY, pt, style);
-			y += (renderFont->GetHeight() + linespacing) * scaleY;
-		}
-	}
-	else
-	{
-		self->DrawString(renderFont, string, x, y, flags, alpha, trans, font->mSpacing, font->mMonospacing,
+		self->DrawString(renderFont, line.Text, x, y, flags, alpha, trans, font->mSpacing, font->mMonospacing,
 		                 font->mShadowX, font->mShadowY, scaleX, scaleY, pt, style);
+		y += (renderFont->GetHeight() + linespacing) * scaleY;
 	}
 }
 
