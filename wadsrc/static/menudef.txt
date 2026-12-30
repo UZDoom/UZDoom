@@ -1178,6 +1178,13 @@ OptionMenu CustomResolutionMenu protected
 	StaticText "$VIDMNU_ASPECT219"
 	Command  "1920x810",         "menu_resolution_set_custom 1920 810"
 	Command "2560x1080",         "menu_resolution_set_custom 2560 1080"
+	Command "3440x1440",		"menu_resolution_set_custom 3440 1440"
+	Command "5120x2160",		"menu_resolution_set_custom 5120 2160"
+	StaticText ""
+	StaticText "$VIDMNU_ASPECT329"
+	Command "3840x1080",		"menu_resolution_set_custom 3840 1080"
+	Command "5120x1440",		"menu_resolution_set_custom 5120 1440"
+	Command "7680x2160",		"menu_resolution_set_custom 7680 2160"
 }
 
 OptionValue "FilterModes"
