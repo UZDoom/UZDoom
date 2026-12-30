@@ -119,8 +119,8 @@ extend class Actor
 		mo.Vel3DFromAngle(mo.Speed, mo.angle, Pitch);
 
 		// adjust position
-		double x = Spawnofs_xy * cos(self.angle);
-		double y = Spawnofs_xy * sin(self.angle);
+		double x = Spawnofs_xy * sin(self.angle);
+		double y = Spawnofs_xy * cos(self.angle);
 		mo.SetOrigin(mo.Vec3Offset(x, y, Spawnofs_z), false);
 
 		// always set the 'tracer' field, so this pointer
