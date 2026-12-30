@@ -184,7 +184,7 @@ function( add_pk3 PK3_NAME )
 		COMMAND Python3::Interpreter -B -E -s
 			${CMAKE_SOURCE_DIR}/tools/zipdir.py
 			-p "zs txt"
-			-dm ${CMAKE_BINARY_DIR}/gitinfo.h
+			-m ${CMAKE_BINARY_DIR}/gitinfo.h
 			${PK3_ZIPDIR_OPTIONS}
 			${ZDOOM_OUTPUT_DIR}/${PK3_NAME}
 			${ARGN}

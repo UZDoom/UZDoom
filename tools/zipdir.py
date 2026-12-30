@@ -112,12 +112,11 @@ def main(args):
         for p in args.p[1:-1].lower().split()
     ] if args.p else [])
 
-    time = None
-    if args.d:
-        try:
-            time = datetime.fromisoformat(defs["GIT_TIME"][1:-1])
-        except ValueError as e:
-            print(e)
+    time = (1980, 1, 1, 0, 0, 0)
+    try:
+        time = datetime.fromisoformat(defs["GIT_TIME"][1:-1]).timetuple()[:6]
+    except ValueError as e:
+        print(e)
 
     for d in args.directories:
         if not os.path.isdir(d):
@@ -127,18 +126,13 @@ def main(args):
     if not args.q:
         print(f"Updating: {args.zip_file}")
 
-    with zipfile.ZipFile(args.zip_file, 'w', zipfile.ZIP_DEFLATED) as zipf:
+    with zipfile.ZipFile(args.zip_file, 'w', zipfile.ZIP_STORED) as zipf:
         for filepath, arcname, name in iter_files(args.directories):
             if not args.q:
                 print(f"  adding: {arcname}")
 
-            info = zipfile.ZipInfo(arcname)
-            if time:
-                info.date_time = time.timetuple()[:6]
-            else:
-                mtime = datetime.fromtimestamp(os.path.getmtime(filepath))
-                info.date_time = mtime.timetuple()[:6]
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info = zipfile.ZipInfo(filename=arcname, date_time=time)
+            info.compress_type = zipfile.ZIP_STORED
             info.create_system = 3
             info.external_attr = (0o644 & 0xFFFF) << 16
 
@@ -150,7 +144,6 @@ def main(args):
             ) as f:
                 data = read_file(f, defs)[1] if preprocess else f.read()
                 zipf.writestr(info, data)
-
     if not args.q:
         print("Done")
 
@@ -162,7 +155,6 @@ if __name__ == '__main__':
         epilog=__doc__
     )
     parser.add_argument("-q", action="store_true", help="Do not list files")
-    parser.add_argument("-d", action="store_true", help="Normalize date")
     parser.add_argument("-m", type=pathlib.Path, help="Macro file")
     parser.add_argument("-f", type=ascii, help="Extra flags")
     parser.add_argument("-p", type=ascii, help="Filetypes to preprocess")
