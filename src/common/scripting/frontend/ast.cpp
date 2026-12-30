@@ -648,16 +648,6 @@ static void PrintExprFunctionPtrCast(FLispString &out, const ZCC_TreeNode *node)
 	out.Close();
 }
 
-static void PrintStaticArray(FLispString &out, const ZCC_TreeNode *node)
-{
-	ZCC_StaticArrayStatement *enode = (ZCC_StaticArrayStatement *)node;
-	out.Open("static-array-stmt");
-	PrintNodes(out, enode->Type, false);
-	out.AddName(enode->Id);
-	PrintNodes(out, enode->Values, false);
-	out.Close();
-}
-
 static void PrintExprMemberAccess(FLispString &out, const ZCC_TreeNode *node)
 {
 	ZCC_ExprMemberAccess *enode = (ZCC_ExprMemberAccess *)node;
@@ -818,13 +808,6 @@ static void PrintCaseStmt(FLispString &out, const ZCC_TreeNode *node)
 	out.Open("case-stmt");
 	PrintNodes(out, snode->Condition, false);
 	out.Close();
-}
-
-static void BadAssignOp(FLispString &out, int op)
-{
-	char buf[32];
-	size_t len = mysnprintf(buf, countof(buf), "assign-op-%d", op);
-	out.Add(buf, len);
 }
 
 static void PrintAssignStmt(FLispString &out, const ZCC_TreeNode *node)

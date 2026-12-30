@@ -27,7 +27,14 @@
 #include "tarray.h"
 #include "zstring.h"
 
+#ifdef _MSC_VER
+#pragma warning(push)
+#pragma warning(disable : 4702)
+#endif
 #include "absl/container/flat_hash_map.h"
+#ifdef _MSC_VER
+#pragma warning(pop)
+#endif
 
 enum ENamedName
 {

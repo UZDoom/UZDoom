@@ -271,7 +271,9 @@ int P_CheckMeleeRange (AActor* actor, double range)
 		return false;
 
 	// [RH] Don't melee things too far above or below actor.
-	if (!(actor->flags5 & MF5_NOVERTICALMELEERANGE))
+	if (!(actor->flags5 & MF5_NOVERTICALMELEERANGE) &&
+		!(actor->Level->i_compatflags & COMPATF_NO_PASSMOBJ) &&
+		!(actor->Level->i_compatflags2 & COMPATF2_INFINITEMELEE))
 	{
 		if (pl->Z() > actor->Top())
 			return false;
@@ -3154,14 +3156,14 @@ DEFINE_ACTION_FUNCTION(AActor, A_MonsterRail)
 //
 //---------------------------------------------------------------------------
 
-AActor *P_DropItem (AActor *source, PClassActor *type, int dropamount, int chance)
+AActor *P_DropItem (AActor *source, PClassActor *type, int dropamount, int chance, bool nomodifydrop)
 {
 	IFVM(Actor, A_DropItem)
 	{
-		VMValue params[] = { source, type, dropamount, chance };
+		VMValue params[] = { source, type, dropamount, chance, nomodifydrop };
 		AActor *retval;
 		VMReturn ret((void**)&retval);
-		VMCall(func, params, 4, &ret, 1);
+		VMCall(func, params, 5, &ret, 1);
 		return retval;
 	}
 	return NULL;

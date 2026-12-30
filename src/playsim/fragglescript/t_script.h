@@ -178,7 +178,7 @@ public:
 
 	void GetValue(svalue_t &result);
 	void SetValue(FLevelLocals *Level, const svalue_t &newvalue);
-	void Serialize(FSerializer &ar);
+	void Serialize(FSerializer &ar) override;
 };
 
 //==========================================================================
@@ -227,7 +227,7 @@ public:
 		next = nullptr;
 	}
 
-	void Serialize(FSerializer &ar);
+	void Serialize(FSerializer &ar) override;
 };
 
 
@@ -276,7 +276,7 @@ public:
 // throw this object to regularly terminate a script's execution.
 class CFsTerminator
 {
-	int fill;
+	[[maybe_unused]] int fill;
 };
 
 //==========================================================================
@@ -326,7 +326,7 @@ public:
 
 	DFsScript();
 	void OnDestroy() override;
-	void Serialize(FSerializer &ar);
+	void Serialize(FSerializer &ar) override;
 
 	DFsVariable *NewVariable(const char *name, int vtype);
 	void NewFunction(const char *name, void (FParser::*handler)());
@@ -652,7 +652,7 @@ class DRunningScript : public DObject
 public:
 	DRunningScript(AActor *trigger=NULL, DFsScript *owner = NULL, int index = 0) ;
 	void OnDestroy() override;
-	void Serialize(FSerializer &arc);
+	void Serialize(FSerializer &arc) override;
 
 	TObjPtr<DFsScript*> script;
 
@@ -692,11 +692,11 @@ public:
 	void OnDestroy() override;
 
 
-	void Serialize(FSerializer & arc);
-	void Tick();
+	void Serialize(FSerializer & arc) override;
+	void Tick() override;
 	void InitFunctions();
-	size_t PropagateMark();
-	size_t PointerSubstitution (DObject *old, DObject *notOld, bool nullOnFail);
+	size_t PropagateMark() override;
+	size_t PointerSubstitution(DObject *old, DObject *notOld, bool nullOnFail) override;
 	bool wait_finished(DRunningScript *script);
 	void AddRunningScript(DRunningScript *runscr);
 
@@ -711,7 +711,7 @@ public:
 
 #include "t_fs.h"
 
-void script_error(const char *s, ...) GCCPRINTF(1,2);
+void script_error(const char *s, ...) PRINTFISH(1, 2);
 void FS_EmulateCmd(FLevelLocals *l, char * string);
 
 #endif

@@ -450,20 +450,6 @@ int MatchString (const char *in, const char **strings)
 
 //==========================================================================
 //
-// Get access to scripted pointers.
-// They need a bit more work than other variables.
-//
-//==========================================================================
-
-static bool PointerCheck(PType *symtype, PType *checktype)
-{
-	auto symptype = PType::toClassPointer(symtype);
-	auto checkptype = PType::toClassPointer(checktype);
-	return symptype != nullptr && checkptype != nullptr && symptype->ClassRestriction->IsDescendantOf(checkptype->ClassRestriction);
-}
-
-//==========================================================================
-//
 // Info Property handlers
 //
 //==========================================================================
@@ -727,6 +713,7 @@ DEFINE_PROPERTY(dropitem, S_i_i, Actor)
 	di->Name = type;
 	di->Probability = 255;
 	di->Amount = -1;
+	di->NoModifyDrop = false;
 
 	if (PROP_PARM_COUNT > 1)
 	{
@@ -888,7 +875,6 @@ DEFINE_PROPERTY(bouncetype, S, Actor)
 	if (match < 0)
 	{
 		I_Error("Unknown bouncetype %s", id);
-		match = 0;
 	}
 	defaults->BounceFlags &= ~(BOUNCE_TypeMask | BOUNCE_UseSeeSound);
 	defaults->BounceFlags |= flags[match];
@@ -1301,7 +1287,6 @@ DEFINE_CLASS_PROPERTY(bobstyle, S, Weapon)
 	if (match < 0)
 	{
 		I_Error("Unknown bobstyle %s", id);
-		match = 0;
 	}
 	defaults->IntVar(NAME_BobStyle) = (int)styles[match];
 }
@@ -1766,6 +1751,7 @@ DEFINE_CLASS_PROPERTY_PREFIX(player, startitem, S_i, PlayerPawn)
 	di->Name = str;
 	di->Probability = 255;
 	di->Amount = 1;
+	di->NoModifyDrop = false;
 	if (PROP_PARM_COUNT > 1)
 	{
 		PROP_INT_PARM(amt, 1);

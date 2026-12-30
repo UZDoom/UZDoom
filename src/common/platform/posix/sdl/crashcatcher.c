@@ -169,7 +169,8 @@ static void gdb_info(pid_t pid)
 		printf("Executing: %s\n", cmd_buf);
 		fflush(stdout);
 
-		system(cmd_buf);
+		int ret = system(cmd_buf);
+		(void)ret;
 		/* Clean up */
 		remove(respfile);
 	}
@@ -185,16 +186,6 @@ static void gdb_info(pid_t pid)
 	}
 	fflush(stdout);
 }
-
-static void sys_info(void)
-{
-#ifdef __unix__
-	system("echo \"System: `uname -a`\"");
-	putchar('\n');
-	fflush(stdout);
-#endif
-}
-
 
 static size_t safe_write(int fd, const void *buf, size_t len)
 {
@@ -376,8 +367,6 @@ static void crash_handler(const char *logfile)
 		fflush(stdout);
 	}
 
-	sys_info();
-
 	crash_info.buf[sizeof(crash_info.buf)-1] = '\0';
 	printf("%s\n", crash_info.buf);
 	fflush(stdout);
@@ -399,7 +388,8 @@ static void crash_handler(const char *logfile)
 		else
 			snprintf(buf, sizeof(buf), "xmessage -buttons \"Okay:0\" -center -file \"%s\"", logfile);
 
-		system(buf);
+		int ret = system(buf);
+		(void)ret;
 	}
 	exit(0);
 }
@@ -419,7 +409,8 @@ int cc_install_handlers(int argc, char **argv, int num_signals, int *signals, co
 		snprintf(argv0, sizeof(argv0), "%s", argv[0]);
 	else
 	{
-		getcwd(argv0, sizeof(argv0));
+		char *ret = getcwd(argv0, sizeof(argv0));
+		(void)ret;
 		retval = strlen(argv0);
 		snprintf(argv0+retval, sizeof(argv0)-retval, "/%s", argv[0]);
 	}

@@ -133,13 +133,13 @@ protected:
 //==========================================================================
 
 CoreMIDIDevice::CoreMIDIDevice(int dev_id, bool precache)
-	: DeviceID{dev_id}
+	: Precache{precache}
 	, MidiDestination{0}
+	, DeviceID{dev_id}
 	, InitialTempo{500000}      // Default: 120 BPM (500,000 µs per quarter note)
 	, Division{100}       // Default PPQN
 	, Events{nullptr}
 	, Position{0}
-	, Precache{precache}
 {
 }
 

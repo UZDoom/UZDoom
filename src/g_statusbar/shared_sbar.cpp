@@ -1413,15 +1413,6 @@ CCMD (showpop)
 	}
 }
 
-static DObject *InitObject(PClass *type, int paramnum, VM_ARGS)
-{
-	auto obj =  type->CreateNew();
-	// Todo: init
-	return obj;
-}
-
-
-
 //---------------------------------------------------------------------------
 //
 // Weapons List

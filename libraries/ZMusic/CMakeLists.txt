@@ -77,7 +77,7 @@ if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
 	set(CMAKE_INSTALL_PREFIX "/usr/local" CACHE PATH "Install path prefix" FORCE)
 endif()
 
-if(MSVC)
+if(COMPILER_ID STREQUAL "MSVC")
 	#  optionally generate assembly output for checking crash locations.
 	option(ZMUSIC_GENERATE_ASM "Generate assembly output." OFF)
 	if(ZMUSIC_GENERATE_ASM)
@@ -132,7 +132,7 @@ endif()
 # Initialize our list of find_package dependencies for configure_package_config_file
 set(ZMUSIC_PACKAGE_DEPENDENCIES "" CACHE INTERNAL "")
 
-if (WIN32 AND MINGW)
+if (WIN32 AND (MINGW OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang"))
 	add_compile_definitions(-D_UNICODE -DUNICODE)
 	add_compile_definitions(-D__USE_MINGW_ANSI_STDIO=1)
 endif()

@@ -357,11 +357,10 @@ public:
 	virtual void EnableNetworking(const bool enable);
 };
 
-
 // When you write to a pointer to an Object, you must call this for
 // proper bookkeeping in case the Object holding this pointer has
 // already been processed by the GC.
-static inline void GC::WriteBarrier(DObject *pointing, DObject *pointed)
+inline void GC::WriteBarrier(DObject *pointing, DObject *pointed)
 {
 	if (pointed != NULL && pointed->IsWhite() && pointing->IsBlack())
 	{
@@ -369,7 +368,7 @@ static inline void GC::WriteBarrier(DObject *pointing, DObject *pointed)
 	}
 }
 
-static inline void GC::WriteBarrier(DObject *pointed)
+inline void GC::WriteBarrier(DObject *pointed)
 {
 	if (pointed != NULL && State == GCS_Propagate && pointed->IsWhite())
 	{

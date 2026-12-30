@@ -128,10 +128,10 @@ namespace GC
 	void Barrier(DObject *pointing, DObject *pointed);
 
 	// Handles a write barrier.
-	static inline void WriteBarrier(DObject *pointing, DObject *pointed);
+	inline void WriteBarrier(DObject *pointing, DObject *pointed);
 
 	// Handles a write barrier for a pointer that isn't inside an object.
-	static inline void WriteBarrier(DObject *pointed);
+	inline void WriteBarrier(DObject *pointed);
 
 	// Handles a read barrier.
 	template<class T> inline T *ReadBarrier(T *&obj)

@@ -125,7 +125,6 @@ VkTextureImage* VkTextureManager::GetTexture(const PPTextureType& type, PPTextur
 	else
 	{
 		I_FatalError("VkPPRenderState::GetTexture not implemented yet for this texture type");
-		return nullptr;
 	}
 }
 

@@ -22,6 +22,12 @@
 **
 */
 
+#pragma once
+
+#include "image.h"
+
+struct PalEntry;
+
 // This is a font character that reads RLE compressed data.
 class FFontChar2 : public FImageSource
 {
@@ -29,7 +35,7 @@ public:
 	FFontChar2 (int sourcelump, int sourcepos, int width, int height, int leftofs=0, int topofs=0);
 
 	PalettedPixels CreatePalettedPixels(int conversion, int frame = 0) override;
-	int CopyPixels(FBitmap* bmp, int conversion, int frame = 0);
+	int CopyPixels(FBitmap* bmp, int conversion, int frame = 0) override;
 
 	void SetSourceRemap(const PalEntry* sourceremap)
 	{

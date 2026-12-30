@@ -250,7 +250,7 @@ bool WildMidi_SetupConfig(const char* args)
 		if (f)
 		{
 			char test[12] = {};
-			fread(test, 1, 12, f);
+			std::ignore = fread(test, 1, 12, f);
 			fclose(f);
 			// Also try zipped GUS patch sets.
 			if (memcmp(test, "PK\3\4", 4) == 0)

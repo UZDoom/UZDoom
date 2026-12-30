@@ -1,4 +1,4 @@
-cmake_minimum_required( VERSION 3.16.0 )
+cmake_minimum_required( VERSION 3.16 )
 
 include(precompiled_headers)
 
@@ -13,7 +13,7 @@ include( CheckIncludeFile )
 include( CheckIncludeFiles )
 include( CheckLibraryExists )
 
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	option( NO_STRIP "Do not strip Release or MinSizeRel builds" )
 	# At least some versions of Xcode fail if you strip with the linker
 	# instead of the separate strip utility.
@@ -69,11 +69,11 @@ if( WIN32 )
 		wsock32
 	)
 
-	if(MSVC)
+	if( COMPILER_ID STREQUAL "MSVC" )
 		list(APPEND PROJECT_LIBRARIES legacy_stdio_definitions)
 	endif()
 
-	if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+	if( COMPILER_ID STREQUAL "GNU" )
 		if( DX_dxguid_LIBRARY )
 			list( APPEND PROJECT_LIBRARIES "${DX_dxguid_LIBRARY}" )
 		endif()
@@ -96,10 +96,8 @@ else()
 
 	# Non-Windows version also needs SDL except native OS X backend
 	if( NOT APPLE OR NOT OSX_COCOA_BACKEND )
-		find_package( SDL2 REQUIRED )
-		include_directories( SYSTEM "${SDL2_INCLUDE_DIR}" )
-		link_directories(${SDL2_LINK_DIR})
-		set( PROJECT_LIBRARIES ${PROJECT_LIBRARIES} "${SDL2_LIBRARY}" )
+		find_package( SDL3 REQUIRED CONFIG COMPONENTS SDL3 )
+		list( APPEND PROJECT_LIBRARIES SDL3::SDL3 )
 	endif()
 
 endif()
@@ -152,15 +150,14 @@ if( NOT HAVE_PARALLEL_FOR )
 endif()
 
 # Set up flags for MSVC
-if (MSVC)
-	if (NOT CMAKE_GENERATOR MATCHES "Ninja")
+if( COMPILER_ID STREQUAL "MSVC" )
+	if(MSVC AND NOT CMAKE_GENERATOR MATCHES "Ninja")
 		set( CMAKE_CXX_FLAGS "/MP ${CMAKE_CXX_FLAGS}" )
-	endif()
-endif (MSVC)
+	endif ()
+endif()
 
 # Set up flags for GCC
-
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	if( PROFILE )
 		set( CMAKE_C_FLAGS_DEBUG "${CMAKE_C_FLAGS_DEBUG} -pg" )
 		set( CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -pg" )
@@ -204,17 +201,8 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 	set( CMAKE_C_FLAGS "${SANITIZER_FLAG} ${CMAKE_C_FLAGS}" )
 	set( CMAKE_EXE_LINKER_FLAGS "${SANITIZER_FLAG} ${CMAKE_EXE_LINKER_FLAGS}" )
 
-	if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER "4.5")
-		set( CMAKE_C_FLAGS "-Wno-unused-result ${CMAKE_C_FLAGS}" )
-		set( CMAKE_CXX_FLAGS "-Wno-unused-result ${CMAKE_CXX_FLAGS}" )
-	endif()
-	if( CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
-		if( APPLE OR CMAKE_CXX_COMPILER_VERSION VERSION_GREATER "3.6" )
-			set( CMAKE_CXX_FLAGS "-Wno-inconsistent-missing-override ${CMAKE_CXX_FLAGS}" )
-		endif()
-	endif()
-	set( CMAKE_C_FLAGS "-Wall -Wextra -Wno-unused -Wno-unused-parameter -Wno-missing-field-initializers -ffp-contract=off ${CMAKE_C_FLAGS}" )
-	set( CMAKE_CXX_FLAGS "-Wall -Wextra -Wno-unused -Wno-unused-parameter -Wno-missing-field-initializers -ffp-contract=off ${CMAKE_CXX_FLAGS}" )
+	set( CMAKE_C_FLAGS "-ffp-contract=off ${CMAKE_C_FLAGS}" )
+	set( CMAKE_CXX_FLAGS "-ffp-contract=off ${CMAKE_CXX_FLAGS}" )
 
 	if( NOT X64 AND NOT CAN_DO_MFPMATH )
 		set( CMAKE_C_FLAGS "-DNO_SSE ${CMAKE_C_FLAGS}" )
@@ -226,7 +214,6 @@ if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
 	# which is a royal pain. The previous version I had been using was fine with them.
 	# MinGW: switch to the Windows Unicode API.
 	if( WIN32 )
-		set( CMAKE_CXX_FLAGS "-Wno-unknown-pragmas -Wno-comment -Wno-format ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_CXX_FLAGS "-D_UNICODE -DUNICODE ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_CXX_FLAGS "-D_WIN32_WINNT=0x0600 ${CMAKE_CXX_FLAGS}" )
 		set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -municode" )
@@ -258,7 +245,7 @@ endif()
 gz_require_stricmp()
 gz_require_strnicmp()
 
-if( NOT MSVC )
+if( COMPILER_ID STREQUAL "GNU" )
 	add_definitions( -D__forceinline=inline )
 endif()
 
@@ -294,9 +281,9 @@ if (HAVE_VULKAN)
 	list( APPEND PROJECT_LIBRARIES "zvulkan" )
 endif()
 
-add_subdirectory("common/thirdparty/freetype-2.13.3")
-add_subdirectory("common/thirdparty/harfbuzz-7.3.0")
-add_subdirectory("utility/trex")
+add_subdirectory("common/thirdparty/freetype-2.13.3" SYSTEM)
+add_subdirectory("common/thirdparty/harfbuzz-7.3.0" SYSTEM)
+add_subdirectory("utility/trex" SYSTEM)
 list( APPEND PROJECT_LIBRARIES "trex" )
 list( APPEND PROJECT_LIBRARIES "zmusic" )
 list( APPEND PROJECT_LIBRARIES "zwidget" )
@@ -316,7 +303,7 @@ endif()
 
 # VPX
 
-if( MSVC AND NOT VPX_FOUND )
+if( WIN32 AND NOT VPX_FOUND )
 	# Use prebuilt library
 	set( VPX_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../bin/Windows/vpx" )
 	set( VPX_INCLUDE_DIR ${VPX_ROOT_PATH}/include )
@@ -389,7 +376,7 @@ endif()
 if (NOT ${TARGET_ARCHITECTURE} MATCHES "arm" )
 	set (PLAT_WIN32_SOURCES ${PLAT_WIN32_SOURCES} common/platform/win32/i_crash.cpp )
 endif()
-if (MSVC AND ${TARGET_ARCHITECTURE} MATCHES "arm")
+if (COMPILER_ID STREQUAL "MSVC" AND ${TARGET_ARCHITECTURE} MATCHES "arm")
 	set (PLAT_WIN32_SOURCES ${PLAT_WIN32_SOURCES} common/platform/win32/i_crash_arm.cpp )
 	add_definitions( -DNO_SSE -D__ARM__ -DRAPIDJSON_ENDIAN=RAPIDJSON_LITTLEENDIAN)
 endif()
@@ -425,9 +412,15 @@ set( PLAT_COCOA_SOURCES
 if( WIN32 )
 	set( SYSTEM_SOURCES_DIR common/platform/win32 )
 	set( SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} )
+	set( SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} )
 	set( OTHER_SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_SDL_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
 
-	set( SYSTEM_SOURCES ${SYSTEM_SOURCES} win32/zdoom.rc )
+	message("apple ${COMPILER_ID} ${CMAKE_CXX_COMPILER_ID}")
+	if( NOT ( COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" ) )
+		# cmake + clang on windows is currently incompatible with our manifest
+		# https://discourse.cmake.org/t/disable-manifest-on-windows-when-using-clang/15421
+		set( SYSTEM_SOURCES ${SYSTEM_SOURCES} win32/zdoom.rc )
+	endif()
 elseif( APPLE )
 	if( OSX_COCOA_BACKEND )
 		set( SYSTEM_SOURCES_DIR common/platform/posix common/platform/posix/cocoa )
@@ -460,19 +453,19 @@ if( HAVE_MMX )
 	add_definitions( -DHAVE_MMX=1 )
 
 	set( SYSTEM_SOURCES ${SYSTEM_SOURCES}
-		common/textures/hires/hqnx_asm/hq2x_asm.cpp
-		common/textures/hires/hqnx_asm/hq3x_asm.cpp
-		common/textures/hires/hqnx_asm/hq4x_asm.cpp
-		common/textures/hires/hqnx_asm/hqnx_asm_Image.cpp)
+		common/thirdparty/hqnx_asm/hq2x_asm.cpp
+		common/thirdparty/hqnx_asm/hq3x_asm.cpp
+		common/thirdparty/hqnx_asm/hq4x_asm.cpp
+		common/thirdparty/hqnx_asm/hqnx_asm_Image.cpp)
 
-	if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+	if( COMPILER_ID STREQUAL "GNU" )
 		set_source_files_properties(
-			common/textures/hires/hqnx_asm/hq2x_asm.cpp
-			common/textures/hires/hqnx_asm/hq3x_asm.cpp
-			common/textures/hires/hqnx_asm/hq4x_asm.cpp
-			common/textures/hires/hqresize.cpp
+			common/thirdparty/hqnx_asm/hq2x_asm.cpp
+			common/thirdparty/hqnx_asm/hq3x_asm.cpp
+			common/thirdparty/hqnx_asm/hq4x_asm.cpp
+			common/textures/hqresize.cpp
 			PROPERTIES COMPILE_FLAGS "-mmmx" )
-	endif( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+	endif()
 endif( HAVE_MMX )
 
 if( HAVE_PARALLEL_FOR )
@@ -552,15 +545,15 @@ file( GLOB HEADER_FILES
 	common/models/*.h
 	common/textures/*.h
 	common/startscreen/*.h
-	common/textures/hires/hqnx/*.h
-	common/textures/hires/hqnx_asm/*.h
-	common/textures/hires/xbr/*.h
 	common/thirdparty/*.h
+	common/thirdparty/hqnx/*.h
+	common/thirdparty/hqnx_asm/*.h
+	common/thirdparty/libsmackerdec/include/*.h
+	common/thirdparty/math/*h
 	common/thirdparty/rapidjson/*.h
 	common/thirdparty/rapidxml/*.hpp
-	common/thirdparty/math/*h
-	common/thirdparty/libsmackerdec/include/*.h
 	common/thirdparty/utf8proc/*.h
+	common/thirdparty/xbr/*.h
 	common/rendering/*.h
 	common/rendering/gl_load/*.h
 	common/rendering/gl/*.h
@@ -682,12 +675,12 @@ set( VM_JIT_SOURCES
 set( FASTMATH_SOURCES
 	rendering/swrenderer/r_all.cpp
 	rendering/swrenderer/r_swscene.cpp
-	common/textures/hires/hqnx/init.cpp
-	common/textures/hires/hqnx/hq2x.cpp
-	common/textures/hires/hqnx/hq3x.cpp
-	common/textures/hires/hqnx/hq4x.cpp
-	common/textures/hires/xbr/xbrz.cpp
-	common/textures/hires/xbr/xbrz_old.cpp
+	common/thirdparty/hqnx/init.cpp
+	common/thirdparty/hqnx/hq2x.cpp
+	common/thirdparty/hqnx/hq3x.cpp
+	common/thirdparty/hqnx/hq4x.cpp
+	common/thirdparty/xbr/xbrz.cpp
+	common/thirdparty/xbr/xbrz_old.cpp
 	common/rendering/gl_load/gl_load.c
 	rendering/hwrenderer/hw_dynlightdata.cpp
 	rendering/hwrenderer/scene/hw_bsp.cpp
@@ -1046,7 +1039,7 @@ set (PCH_SOURCES
 	common/textures/formats/startscreentexture.cpp
 	common/textures/formats/qoitexture.cpp
 	common/textures/formats/webptexture.cpp
-	common/textures/hires/hqresize.cpp
+	common/textures/hqresize.cpp
 	common/models/models_md3.cpp
 	common/models/models_md2.cpp
 	common/models/models_voxel.cpp
@@ -1210,7 +1203,7 @@ set (PCH_SOURCES
 	utility/nodebuilder/nodebuild_utility.cpp
 	utility/sc_include.cpp
 	utility/system_theme.cpp
-	utility/simdutf/simdutf.cpp
+	utility/thirdparty/simdutf/simdutf.cpp
 )
 
 if( ${HAVE_VM_JIT} )
@@ -1289,7 +1282,7 @@ set_source_files_properties( ${FASTMATH_SOURCES} PROPERTIES COMPILE_FLAGS ${ZD_F
 set_source_files_properties( xlat/parse_xlat.cpp PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/xlat_parser.c" )
 set_source_files_properties( common/engine/sc_man.cpp PROPERTIES OBJECT_DEPENDS "${CMAKE_CURRENT_BINARY_DIR}/sc_man_scanner.h" )
 set_source_files_properties( ${NOT_COMPILED_SOURCE_FILES} PROPERTIES HEADER_FILE_ONLY TRUE )
-set_source_files_properties( ${GAME_NONPCH_SOURCES} common/textures/hires/hqresize.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS TRUE )
+set_source_files_properties( ${GAME_NONPCH_SOURCES} common/textures/hqresize.cpp PROPERTIES SKIP_PRECOMPILE_HEADERS TRUE )
 
 option(ENABLE_IWYU "Enable Include-What-You-Use analysis" ON)
 if (ENABLE_IWYU)
@@ -1339,7 +1332,6 @@ include_directories(
 	common/thirdparty/utf8proc
 	common/textures
 	common/textures/formats
-	common/textures/hires
 	common/textures
 	common/models
 	common/filesystem/include
@@ -1382,7 +1374,7 @@ include_directories(
 	xlat
 	utility
 	utility/nodebuilder
-	utility/simdutf
+	utility/thirdparty/simdutf
 	scripting
 	scripting/zscript
 	rendering
@@ -1396,11 +1388,7 @@ include_directories(
 set_target_properties( zdoom PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${ZDOOM_OUTPUT_DIR} )
 set_target_properties( zdoom PROPERTIES OUTPUT_NAME ${ZDOOM_EXE_NAME} )
 
-if(NOT MINGW AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-	set_target_properties(zdoom PROPERTIES LINK_FLAGS "-z nostart-stop-gc")
-endif()
-
-if( MSVC )
+if( COMPILER_ID STREQUAL "MSVC" )
 	option ( CONSOLE_MODE "Compile as a console application" OFF )
 	if ( CONSOLE_MODE )
 		set_target_properties( zdoom PROPERTIES WIN32_EXECUTABLE FALSE )
@@ -1452,14 +1440,15 @@ else()
 endif()
 
 add_custom_command(TARGET zdoom POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E make_directory "${ZDOOM_RESOURCE_DIR}"
+	COMMAND ${CMAKE_COMMAND} -E rm -rf "${ZDOOM_RESOURCE_DIR}/soundfonts"
 	COMMAND ${CMAKE_COMMAND} -E copy_directory
 		"${CMAKE_SOURCE_DIR}/soundfont"
 		"${ZDOOM_RESOURCE_DIR}/soundfonts"
-
+	COMMAND ${CMAKE_COMMAND} -E rm -rf "${ZDOOM_RESOURCE_DIR}/fm_banks"
 	COMMAND ${CMAKE_COMMAND} -E copy_directory
 		"${CMAKE_SOURCE_DIR}/fm_banks"
 		"${ZDOOM_RESOURCE_DIR}/fm_banks"
-
 	VERBATIM
 )
 
@@ -1472,9 +1461,13 @@ if( WIN32 )
 else()
 	set( INSTALL_SOUNDFONT_PATH share/games/${ZDOOM_EXE_NAME} CACHE STRING "Directory where soundfonts and WOPL/WOPN banks will be placed during install." )
 endif()
-install(DIRECTORY "${PROJECT_BINARY_DIR}/soundfonts" "${PROJECT_BINARY_DIR}/fm_banks"
-		DESTINATION ${INSTALL_SOUNDFONT_PATH}
-		COMPONENT "Soundfont resources")
+install(
+	DIRECTORY
+		"${ZDOOM_RESOURCE_DIR}/soundfonts"
+		"${ZDOOM_RESOURCE_DIR}/fm_banks"
+	DESTINATION "${INSTALL_SOUNDFONT_PATH}"
+	COMPONENT "Soundfont_Resources"
+)
 
 # Install Linux desktop launcher, icon and metadata
 if( UNIX AND NOT APPLE )
@@ -1496,7 +1489,7 @@ if( UNIX AND NOT APPLE )
 	# update-desktop-database
 endif()
 
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	# Need to enable intrinsics for these files.
 	set_property( SOURCE
 		common/utility/palette.cpp
@@ -1539,6 +1532,115 @@ endif()
 target_compile_options(zdoom PRIVATE
 	$<$<CXX_COMPILER_ID:AppleClang>:-fconstexpr-steps=100000000> )
 
+set(WARNING_FLAGS
+	$<IF:$<STREQUAL:${COMPILER_ID},MSVC>,/W4,-Wall -Wextra -pedantic>
+	$<$<BOOL:${STRICT_WARNINGS}>:$<IF:$<STREQUAL:${COMPILER_ID},MSVC>,/WX,-Werror>>
+)
+if(STRICT_WARNINGS)
+	# these are the warnings that the project currently emits
+	# the goal is to remove this block, but that takes time
+	# please don't add new things here unless you intend to remove them soon
+	# if a warning is meant to be allowed indefinitely, leave a note as to why
+	# some warnings are so noisy, I've temporarily silenced them
+	set(_MSVC_WARNS
+		/wd4100 # unreferenced parameter
+		/wd4101 # unreferenced local variable
+		/wd4189 # local variable is initialized but not referenced
+		/wd4201 # nonstandard extension used: nameless struct/union
+		/wd4210 # nonstandard extension used: function given file scope
+		/wd4244 # conversion with possible loss of data
+		/wd4245 # conversion with signed/unsigned mismatch
+		/wd4267 # conversion with possible loss of data
+		/wd4310 # cast truncates constant value
+		/wd4324 # structure was padded due to alignment specifier
+		/wd4456 # declaration hides previous local declaration
+		/wd4457 # declaration hides function parameter
+		/wd4458 # declaration hides class member
+		/wd4459 # declaration hides global declaration
+		/wd4701 # potentially uninitialized local variable used
+		/wd4703 # potentially uninitialized local pointer variable used
+		/wd4996 # symbol was declared deprecated
+		/wd5054 # operator deprecated between enumerations of different types
+	)
+	set(_COMMON_WARNS
+		-Wno-error=array-bounds
+		-Wno-cast-function-type
+		-Wno-error=deprecated-declarations
+		-Wno-error=enum-compare
+		-Wno-free-nonheap-object
+		-Wno-error=ignored-attributes
+		-Wno-error=implicit-fallthrough
+		-Wno-error=int-in-bool-context
+		-Wno-missing-field-initializers
+		-Wno-error=overflow
+		-Wno-error=pedantic
+		-Wno-error=return-type
+		-Wno-error=sequence-point
+		-Wno-error=strict-aliasing
+		-Wno-error=switch
+		-Wno-error=type-limits
+		-Wno-error=unused-but-set-variable
+		-Wno-error=unused-local-typedefs
+		-Wno-unused-parameter
+		-Wno-error=unused-value
+		-Wno-unused-variable
+		$<$<COMPILE_LANGUAGE:CXX>:
+			-Wno-error=deprecated-enum-enum-conversion
+			-Wno-extra-semi
+			-Wno-error=invalid-offsetof
+		>
+	)
+	set(_CLANG_WARNS ${_COMMON_WARNS}
+		-Wno-error=c++11-narrowing
+		-Wno-error=constant-conversion
+		-Wno-error=deprecated-anon-enum-enum-conversion
+		-Wno-error=deprecated-enum-compare
+		-Wno-double-promotion
+		-Wno-gnu-anonymous-struct
+		-Wno-gnu-label-as-value
+		-Wno-error=nan-infinity-disabled
+		-Wno-nested-anon-types
+		-Wno-error=non-pod-varargs
+		-Wno-nullability-extension
+		-Wno-reserved-identifier
+		-Wno-reserved-macro-identifier
+		-Wno-sign-conversion
+		-Wno-undef
+		-Wno-unsafe-buffer-usage
+		-Wno-error=unsequenced
+		-Wno-error=unused-local-typedef
+		$<$<VERSION_GREATER_EQUAL:$<CXX_COMPILER_VERSION>,20>:
+			-Wno-error=nontrivial-memcall
+		>
+	)
+	set(_GNU_WARNS ${_COMMON_WARNS}
+		-Wno-error=dangling-pointer
+		-Wno-error=maybe-uninitialized
+		-Wno-pedantic # Clang breaks this up into more useful warnings
+		-Wno-error=stringop-truncation
+		-Wno-error=switch-outside-range
+		$<$<COMPILE_LANGUAGE:CXX>:
+			-Wno-error=class-memaccess
+			-Wno-error=interference-size
+		>
+	)
+	set(WARNING_FLAGS
+		${WARNING_FLAGS}
+		$<$<STREQUAL:${COMPILER_ID},MSVC>:${_MSVC_WARNS}>
+		$<$<OR:$<CXX_COMPILER_ID:Clang>,$<CXX_COMPILER_ID:AppleClang>>:${_CLANG_WARNS}>
+		$<$<CXX_COMPILER_ID:GNU>:${_GNU_WARNS}>
+	)
+endif(STRICT_WARNINGS)
+target_compile_options(zdoom PRIVATE ${WARNING_FLAGS})
+target_compile_options(zmusic PRIVATE ${WARNING_FLAGS})
+target_compile_options(zvulkan PRIVATE ${WARNING_FLAGS})
+target_compile_options(zwidget PRIVATE ${WARNING_FLAGS})
+foreach(src IN LISTS GAME_SOURCES)
+	if(src MATCHES "thirdparty|include")
+		set_property(SOURCE ${src} APPEND PROPERTY COMPILE_OPTIONS $<IF:$<STREQUAL:${COMPILER_ID},MSVC>,/WX-,-Wno-error>)
+	endif()
+endforeach()
+
 if( WIN32 )
 	set( INSTALL_PATH . CACHE STRING "Directory where the executable will be placed during install." )
 else()
@@ -1546,99 +1648,98 @@ else()
 endif()
 install(TARGETS zdoom
 		DESTINATION ${INSTALL_PATH}
-		COMPONENT "Game executable")
+		COMPONENT "Game_Executable")
 
 add_dependencies( zdoom revision_check )
 
 source_group("Audio Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/sound/.+")
 source_group("Game Data" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/gamedata/.+")
-source_group("Game Data\\Fonts" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/gamedata/fonts/.+")
+source_group("Game Data/Fonts" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/gamedata/fonts/.+")
 source_group("Intermission" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/intermission/.+")
 source_group("Map Loader" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/maploader/.+")
 source_group("Menu" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/menu/.+")
 source_group("Console" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/console/.+")
 source_group("Playsim" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/playsim/.+")
-source_group("Playsim\\Bots" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/playsim/bots/.+")
-source_group("Playsim\\FraggleScript" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/playsim/fragglescript/.+")
-source_group("Playsim\\Map Thinkers" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/playsim/mapthinkers/.+")
+source_group("Playsim/Bots" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/playsim/bots/.+")
+source_group("Playsim/FraggleScript" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/playsim/fragglescript/.+")
+source_group("Playsim/Map Thinkers" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/playsim/mapthinkers/.+")
 source_group("Rendering" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/.+")
-source_group("Rendering\\2D" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/2d/.+")
-source_group("Rendering\\Hardware Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/gl/.+")
-source_group("Rendering\\Hardware Renderer\\Scene" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/hwrenderer/scene/.+")
-source_group("Rendering\\Software Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/.+")
-source_group("Rendering\\Software Renderer\\Drawers" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/drawers/.+")
-source_group("Rendering\\Software Renderer\\Scene" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/scene/.+")
-source_group("Rendering\\Software Renderer\\Segments" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/segments/.+")
-source_group("Rendering\\Software Renderer\\Line" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/line/.+")
-source_group("Rendering\\Software Renderer\\Plane" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/plane/.+")
-source_group("Rendering\\Software Renderer\\Things" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/things/.+")
-source_group("Rendering\\Software Renderer\\Viewport" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/viewport/.+")
+source_group("Rendering/2D" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/2d/.+")
+source_group("Rendering/Hardware Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/gl/.+")
+source_group("Rendering/Hardware Renderer/Scene" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/hwrenderer/scene/.+")
+source_group("Rendering/Software Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/.+")
+source_group("Rendering/Software Renderer/Drawers" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/drawers/.+")
+source_group("Rendering/Software Renderer/Scene" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/scene/.+")
+source_group("Rendering/Software Renderer/Segments" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/segments/.+")
+source_group("Rendering/Software Renderer/Line" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/line/.+")
+source_group("Rendering/Software Renderer/Plane" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/plane/.+")
+source_group("Rendering/Software Renderer/Things" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/things/.+")
+source_group("Rendering/Software Renderer/Viewport" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/rendering/swrenderer/viewport/.+")
 source_group("Render Data" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/r_data/.+")
 source_group("Render Interface" FILES r_defs.h r_renderer.h r_sky.cpp r_sky.h r_state.h r_utility.cpp r_utility.h)
-source_group("Platforms\\POSIX Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/posix/.+")
-source_group("Platforms\\Win32 Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/win32/.+")
-source_group("Scripting\\Decorate frontend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/scripting/decorate/.+")
-source_group("Scripting\\ZScript frontend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/scripting/zscript/.+")
-source_group("Scripting\\Compiler backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/scripting/backend/.+")
+source_group("Platforms/POSIX Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/posix/.+")
+source_group("Platforms/Win32 Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/win32/.+")
+source_group("Scripting/Decorate frontend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/scripting/decorate/.+")
+source_group("Scripting/ZScript frontend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/scripting/zscript/.+")
+source_group("Scripting/Compiler backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/scripting/backend/.+")
 source_group("Scripting" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/scripting/.+")
 source_group("Common" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/.+")
-source_group("Common\\Audio" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/.+")
-source_group("Common\\Audio\\Sound" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/sound/.+")
-source_group("Common\\Audio\\Sound\\Third-party" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/sound/thirdparty/.+")
-source_group("Common\\Audio\\Music" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/music.+")
-source_group("Common\\Console" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/console/.+")
-source_group("Common\\Utility" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/utility/.+")
-source_group("Common\\Engine" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/engine/.+")
-source_group("Common\\2D" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/2d/.+")
-source_group("Common\\Cutscenes" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/cutscenes/.+")
-source_group("Common\\Objects" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/objects/.+")
-source_group("Common\\Menu" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/menu/.+")
-source_group("Common\\Fonts" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/fonts/.+")
-source_group("Common\\File System" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/filesystem/.+")
-source_group("Common\\File System\\Include" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/filesystem/include/.+")
-source_group("Common\\File System\\Source" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/filesystem/source/.+")
-source_group("Common\\Startscreen" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/startscreen/.+")
-source_group("Common\\Scripting" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/.+")
-source_group("Common\\Scripting\\Interface" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/interface/.+")
-source_group("Common\\Scripting\\Frontend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/frontend/.+" FILES ${CMAKE_CURRENT_BINARY_DIR}/zcc-parse.c ${CMAKE_CURRENT_BINARY_DIR}/zcc-parse.h)
-source_group("Common\\Scripting\\Backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/backend/.+")
-source_group("Common\\Scripting\\Core" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/core/.+")
-source_group("Common\\Scripting\\JIT" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/jit/.+")
-source_group("Common\\Scripting\\VM" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/vm/.+")
-source_group("Common\\Platforms\\Cocoa Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/cocoa/.+")
-source_group("Common\\Platforms\\OS X Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/osx/.+")
-source_group("Common\\Platforms\\Unix Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/unix/.+")
-source_group("Common\\Platforms\\SDL Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/sdl/.+")
-source_group("Common\\Platforms\\Win32 Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/win32/.+")
-source_group("Common\\Rendering" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/.+")
-source_group("Common\\Rendering\\Hardware Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/hwrenderer/.+")
-source_group("Common\\Rendering\\Hardware Renderer\\Data" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/hwrenderer/data/.+")
-source_group("Common\\Rendering\\Hardware Renderer\\Postprocessing" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/hwrenderer/postprocessing/.+")
-source_group("Common\\Rendering\\OpenGL Loader" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/gl_load/.+")
-source_group("Common\\Rendering\\OpenGL Backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/gl/.+")
-source_group("Common\\Rendering\\GLES Backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/gles/.+")
-source_group("Common\\Rendering\\Vulkan Renderer\\System" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/system/.+")
-source_group("Common\\Rendering\\Vulkan Renderer\\Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/renderer/.+")
-source_group("Common\\Rendering\\Vulkan Renderer\\Shaders" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/shaders/.+")
-source_group("Common\\Rendering\\Vulkan Renderer\\Textures" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/textures/.+")
-source_group("Common\\Models" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/models/.+")
-source_group("Common\\Textures" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/.+")
-source_group("Common\\Textures\\Hires" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/.+")
-source_group("Common\\Textures\\Hires\\HQ Resize" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/hqnx/.+")
-source_group("Common\\Textures\\Hires\\HQ Resize MMX version" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/hqnx_asm/.+")
-source_group("Common\\Textures\\Hires\\XBRZ" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/hires/xbr/.+")
-source_group("Common\\Textures\\Formats" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/formats/.+")
-source_group("Common\\Third Party" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/.+")
-source_group("Common\\Third Party\\Math" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/math/.+")
-source_group("Common\\Third Party\\RapidJSON" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/rapidjson/.+")
-source_group("Common\\Third Party\\RapidXML" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/rapidxml/.+")
-source_group("Common\\Third Party\\stb" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/stb/.+")
-source_group("Common\\Third Party\\utf8proc" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/utf8proc/.+")
+source_group("Common/Audio" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/.+")
+source_group("Common/Audio/Sound" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/sound/.+")
+source_group("Common/Audio/Sound/Third-party" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/sound/thirdparty/.+")
+source_group("Common/Audio/Music" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/audio/music.+")
+source_group("Common/Console" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/console/.+")
+source_group("Common/Utility" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/utility/.+")
+source_group("Common/Engine" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/engine/.+")
+source_group("Common/2D" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/2d/.+")
+source_group("Common/Cutscenes" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/cutscenes/.+")
+source_group("Common/Objects" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/objects/.+")
+source_group("Common/Menu" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/menu/.+")
+source_group("Common/Fonts" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/fonts/.+")
+source_group("Common/File System" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/filesystem/.+")
+source_group("Common/File System/Include" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/filesystem/include/.+")
+source_group("Common/File System/Source" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/filesystem/source/.+")
+source_group("Common/Startscreen" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/startscreen/.+")
+source_group("Common/Scripting" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/.+")
+source_group("Common/Scripting/Interface" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/interface/.+")
+source_group("Common/Scripting/Frontend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/frontend/.+" FILES ${CMAKE_CURRENT_BINARY_DIR}/zcc-parse.c ${CMAKE_CURRENT_BINARY_DIR}/zcc-parse.h)
+source_group("Common/Scripting/Backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/backend/.+")
+source_group("Common/Scripting/Core" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/core/.+")
+source_group("Common/Scripting/JIT" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/jit/.+")
+source_group("Common/Scripting/VM" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/scripting/vm/.+")
+source_group("Common/Platforms/Cocoa Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/cocoa/.+")
+source_group("Common/Platforms/OS X Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/osx/.+")
+source_group("Common/Platforms/Unix Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/unix/.+")
+source_group("Common/Platforms/SDL Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/posix/sdl/.+")
+source_group("Common/Platforms/Win32 Files" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/platform/win32/.+")
+source_group("Common/Rendering" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/.+")
+source_group("Common/Rendering/Hardware Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/hwrenderer/.+")
+source_group("Common/Rendering/Hardware Renderer/Data" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/hwrenderer/data/.+")
+source_group("Common/Rendering/Hardware Renderer/Postprocessing" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/hwrenderer/postprocessing/.+")
+source_group("Common/Rendering/OpenGL Loader" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/gl_load/.+")
+source_group("Common/Rendering/OpenGL Backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/gl/.+")
+source_group("Common/Rendering/GLES Backend" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/gles/.+")
+source_group("Common/Rendering/Vulkan Renderer/System" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/system/.+")
+source_group("Common/Rendering/Vulkan Renderer/Renderer" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/renderer/.+")
+source_group("Common/Rendering/Vulkan Renderer/Shaders" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/shaders/.+")
+source_group("Common/Rendering/Vulkan Renderer/Textures" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/rendering/vulkan/textures/.+")
+source_group("Common/Models" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/models/.+")
+source_group("Common/Textures" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/.+")
+source_group("Common/Textures/Formats" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/textures/formats/.+")
+source_group("Common/Third Party" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/.+")
+source_group("Common/Third Party/HQ Resize MMX version" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/hqnx_asm/.+")
+source_group("Common/Third Party/HQ Resize" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/hqnx/.+")
+source_group("Common/Third Party/Math" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/math/.+")
+source_group("Common/Third Party/RapidJSON" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/rapidjson/.+")
+source_group("Common/Third Party/RapidXML" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/rapidxml/.+")
+source_group("Common/Third Party/XBRZ" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/xbr/.+")
+source_group("Common/Third Party/stb" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/stb/.+")
+source_group("Common/Third Party/utf8proc" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/common/thirdparty/utf8proc/.+")
 source_group("Utility" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/utility/.+")
-source_group("Utility\\Node Builder" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/utility/nodebuilder/.+")
-source_group("Utility\\Smackerdec" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/smackerdec/.+")
-source_group("Utility\\Smackerdec\\Headers" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/libsmackerdec/include/.+")
-source_group("Utility\\Smackerdec\\Sources" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/libsmackerdec/src/.+")
+source_group("Utility/Node Builder" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/utility/nodebuilder/.+")
+source_group("Utility/Smackerdec" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/smackerdec/.+")
+source_group("Utility/Smackerdec/Headers" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/libsmackerdec/include/.+")
+source_group("Utility/Smackerdec/Sources" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/libsmackerdec/src/.+")
 source_group("Statusbar" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/g_statusbar/.+")
 source_group("Widgets" REGULAR_EXPRESSION "^${CMAKE_CURRENT_SOURCE_DIR}/widgets/.+")
 source_group("Versioning" FILES version.h win32/zdoom.rc)

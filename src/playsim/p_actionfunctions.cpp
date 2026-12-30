@@ -1380,9 +1380,7 @@ DEFINE_ACTION_FUNCTION(AActor, A_LogFloat)
 	PARAM_BOOL(local);
 
 	if (local && !self->CheckLocalView()) return 0;
-	IGNORE_FORMAT_PRE
 	Printf("%g\n", num);
-	IGNORE_FORMAT_POST
 	return 0;
 }
 
@@ -7245,7 +7243,6 @@ DEFINE_ACTION_FUNCTION(AActor, CalculateAnimation)
 	if(oob)
 	{
 		ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, oob_message.GetChars());
-		ACTION_RETURN_POINTER(nullptr);
 	}
 
 	ACTION_RETURN_POINTER(calc);
@@ -7273,7 +7270,6 @@ DEFINE_ACTION_FUNCTION(AActor, CalculateAnimationUI)
 	if(oob)
 	{
 		ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, oob_message.GetChars());
-		ACTION_RETURN_POINTER(nullptr);
 	}
 
 	ACTION_RETURN_POINTER(calc);
@@ -7302,7 +7298,6 @@ DEFINE_ACTION_FUNCTION(AActor, CalculateAnimationFrame)
 	{
 		int oob = (iframe->frame1 >= max) ? iframe->frame1 : iframe->frame2;
 		ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, "Frame %d is out of bounds (%d is the max)", oob, max);
-		ACTION_RETURN_POINTER(nullptr);
 	}
 
 	ModelAnimFrame frame = mdl->PrecalculateFrame(nullptr, {iframe->inter, iframe->frame1, iframe->frame2}, -1, mdl->AttachAnimationData());

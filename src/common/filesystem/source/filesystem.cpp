@@ -63,21 +63,6 @@ static uint32_t MakeHash(const char* str, size_t length = SIZE_MAX)
 	return hash;
 }
 
-static void md5Hash(FileReader& reader, uint8_t* digest)
-{
-	using namespace md5;
-
-	md5_state_t state;
-	md5_init(&state);
-	md5_byte_t buffer[4096];
-	while (auto len = reader.Read(buffer, 4096))
-	{
-		md5_append(&state, buffer, len);
-	}
-	md5_finish(&state, digest);
-}
-
-
 struct FileSystem::LumpRecord
 {
 	FResourceFile *resfile;

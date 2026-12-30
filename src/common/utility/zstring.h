@@ -34,24 +34,8 @@
 #include <utf8.h>
 #endif
 
+#include "printf.h"
 #include "tarray.h"
-
-#ifdef __GNUC__
-#define PRINTFISH(x) __attribute__((format(printf, 2, x)))
-#else
-#define PRINTFISH(x)
-#endif
-
-#ifdef __GNUC__
-#define IGNORE_FORMAT_PRE \
-	_Pragma("GCC diagnostic push") \
-	_Pragma("GCC diagnostic ignored \"-Wformat\"") \
-	_Pragma("GCC diagnostic ignored \"-Wformat-extra-args\"")
-#define IGNORE_FORMAT_POST _Pragma("GCC diagnostic pop")
-#else
-#define IGNORE_FORMAT_PRE
-#define IGNORE_FORMAT_POST
-#endif
 
 struct FStringData
 {
@@ -338,10 +322,10 @@ public:
 	bool Substitute (const char *oldstr, const char *newstr);
 	bool Substitute (const char *oldstr, const char *newstr, size_t oldstrlen, size_t newstrlen);
 
-	void Format (const char *fmt, ...) PRINTFISH(3);
-	void AppendFormat (const char *fmt, ...) PRINTFISH(3);
-	void VFormat (const char *fmt, va_list arglist) PRINTFISH(0);
-	void VAppendFormat (const char *fmt, va_list arglist) PRINTFISH(0);
+	void Format (const char *fmt, ...) PRINTFISH(2, 3);
+	void AppendFormat (const char *fmt, ...) PRINTFISH(2, 3);
+	void VFormat (const char *fmt, va_list arglist) PRINTFISH(2, 0);
+	void VAppendFormat (const char *fmt, va_list arglist) PRINTFISH(2, 0);
 
 	bool IsInt () const;
 	bool IsFloat () const;
@@ -499,8 +483,6 @@ namespace StringFormat
 	int Worker (OutputFunc output, void *outputData, const char *fmt, ...);
 };
 */
-
-#undef PRINTFISH
 
 // Hash FStrings on their contents. (used by TMap)
 #include "superfasthash.h"

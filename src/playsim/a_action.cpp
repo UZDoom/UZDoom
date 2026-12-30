@@ -72,7 +72,7 @@ void A_Unblock(AActor *self, bool drop)
 					PClassActor *ti = PClass::FindActor(di->Name);
 					if (ti != NULL)
 					{
-						P_DropItem (self, ti, di->Amount, di->Probability);
+						P_DropItem (self, ti, di->Amount, di->Probability, di->NoModifyDrop);
 					}
 				}
 				di = di->Next;

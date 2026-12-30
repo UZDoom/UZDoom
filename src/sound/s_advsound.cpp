@@ -185,7 +185,6 @@ static int S_FindPlayerClass (const char *name);
 static FSoundID S_LookupPlayerSound (int classidx, int gender, FSoundID refid);
 static void S_ParsePlayerSoundCommon (FScanner &sc, FString &pclass, int &gender, FSoundID &refid);
 static void S_AddSNDINFO (int lumpnum);
-static void S_AddBloodSFX (int lumpnum);
 static void S_AddStrifeVoice (int lumpnum);
 static FSoundID S_AddSound (const char *logicalname, int lumpnum, FScanner *sc=NULL);
 

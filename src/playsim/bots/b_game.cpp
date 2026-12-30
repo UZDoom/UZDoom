@@ -359,7 +359,7 @@ bool FCajunMaster::DoAddBot (FLevelLocals *Level, TArrayView<uint8_t> info, bots
 
 	if (bnum == MAXPLAYERS)
 	{
-		Printf ("The maximum of %lu players/bots has been reached\n", MAXPLAYERS);
+		Printf ("The maximum of %u players/bots has been reached\n", MAXPLAYERS);
 		return false;
 	}
 

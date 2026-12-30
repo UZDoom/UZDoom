@@ -477,7 +477,7 @@ void MapLoader::LoadGLZSegs (FileReader &data, int type)
 
 			if (partner != 0xffffffffu && partner >= Level->segs.Size())
 			{
-				I_Error("partner seg index out of range for subsector %d, seg %lu", i, j);
+				I_Error("partner seg index out of range for subsector %d, seg %zu", i, j);
 			}
 
 			if (type >= 2)
@@ -1609,6 +1609,7 @@ void MapLoader::FinishLoadingLineDef(line_t *ld, int alpha)
 				}
 			}
 		}
+		ld->flags2 |= ML2_STATIC_SPECIAL;
 		ld->special = 0;
 		break;
 	}

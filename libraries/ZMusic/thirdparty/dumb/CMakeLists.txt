@@ -100,22 +100,12 @@ use_fast_math(dumb)
 
 target_include_directories(dumb PUBLIC include)
 
-if(COMPILER_IS_GNUC_COMPATIBLE)
-	target_compile_options(dumb
-	PRIVATE
-		-Wall -Wno-pointer-sign -Wno-uninitialized
-	)
-	if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND CMAKE_C_COMPILER_VERSION VERSION_GREATER "4.5")
-		target_compile_options(dumb PRIVATE -Wno-unused-but-set-variable)
-	endif()
-endif()
-
 check_function_exists(itoa ITOA_EXISTS)
 if(NOT ITOA_EXISTS)
 	target_compile_definitions(dumb PRIVATE NEED_ITOA=1)
 endif()
 
-if(COMPILER_IS_GNUCXX_COMPATIBLE)
+if(COMPILER_ID STREQUAL "GNU")
 	check_cxx_compiler_flag(-msse DUMB_CAN_USE_SSE)
 
 	if(DUMB_CAN_USE_SSE)

@@ -49,7 +49,10 @@ inline constexpr T DefVal()
 	{
 		return FQuaternion(0,0,0,1);
 	}
-	return {};
+	else
+	{
+		return {};
+	}
 }
 
 template<typename T, T(*Lerp)(const T &from, const T &to, float t, float invt), T(*Add)(const T &from, const T &to)>

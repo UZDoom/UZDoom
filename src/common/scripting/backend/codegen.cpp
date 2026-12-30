@@ -5625,7 +5625,7 @@ FxExpression *FxAbs::Resolve(FCompileContext &ctx)
 
 ExpEmit FxAbs::Emit(VMFunctionBuilder *build)
 {
-	assert(ValueType == val->ValueType);
+	assert(ValueType->GetRegType() == val->ValueType->GetRegType());
 	ExpEmit from = val->Emit(build);
 	ExpEmit to;
 	assert(from.Konst == 0);
@@ -5641,7 +5641,7 @@ ExpEmit FxAbs::Emit(VMFunctionBuilder *build)
 		to = from;
 	}
 
-	if (ValueType->GetRegType() == REGT_INT)
+	if (from.RegType == REGT_INT)
 	{
 		build->Emit(OP_ABS, to.RegNum, from.RegNum, 0);
 	}
@@ -5881,17 +5881,14 @@ static DObject *BuiltinNew(PClass *cls, int outerside, int backwardscompatible)
 	if (cls == nullptr)
 	{
 		ThrowAbortException(X_OTHER, "New without a class");
-		return nullptr;
 	}
 	if (cls->ConstructNative == nullptr)
 	{
 		ThrowAbortException(X_OTHER, "Class %s requires native construction", cls->TypeName.GetChars());
-		return nullptr;
 	}
 	if (cls->bAbstract)
 	{
 		ThrowAbortException(X_OTHER, "Cannot instantiate abstract class %s", cls->TypeName.GetChars());
-		return nullptr;
 	}
 	// [ZZ] validate readonly and between scope construction
 	if (outerside) FScopeBarrier::ValidateNew(cls, outerside - 1);

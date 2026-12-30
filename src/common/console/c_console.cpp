@@ -564,7 +564,7 @@ void DebugLog(std::string_view file, size_t line, const char * format, ...)
 	FString data;
 	data.VFormat(format, argptr);
 	va_end(argptr);
-	DPrintf(DMSG_SPAMMY, PRINT_HIGH, "%s:%lu : %s\n", file.data(), line, data.GetChars());
+	DPrintf(DMSG_SPAMMY, PRINT_HIGH, "%s:%zu : %s\n", file.data(), line, data.GetChars());
 }
 }
 

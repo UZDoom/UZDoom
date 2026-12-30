@@ -4,19 +4,14 @@ include(CheckFunctionExists)
 
 # BEGIN: Variables
 
-set(COMPILER_ID_GNU_COMPATIBLE "AppleClang;Clang;GNU")
-
 # Replacement variables for a possible long list of C/C++ compilers compatible with GCC
-if(CMAKE_C_COMPILER_ID IN_LIST COMPILER_ID_GNU_COMPATIBLE)
-	set(COMPILER_IS_GNUC_COMPATIBLE TRUE)
+# when minimum cmake version is >= 3.26, replace all occurrences of `COMPILER_ID` with `CMAKE_CXX_COMPILER_FRONTEND_VARIANT`
+if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT)
+	set(COMPILER_ID "${CMAKE_CXX_COMPILER_FRONTEND_VARIANT}")
+elseif(MSVC)
+	set(COMPILER_ID "MSVC")
 else()
-	set(COMPILER_IS_GNUC_COMPATIBLE FALSE)
-endif()
-
-if(CMAKE_CXX_COMPILER_ID IN_LIST COMPILER_ID_GNU_COMPATIBLE)
-	set(COMPILER_IS_GNUCXX_COMPATIBLE TRUE)
-else()
-	set(COMPILER_IS_GNUCXX_COMPATIBLE FALSE)
+	set(COMPILER_ID "GNU")
 endif()
 
 # BEGIN: Functions

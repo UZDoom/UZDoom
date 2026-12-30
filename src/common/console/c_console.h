@@ -29,6 +29,7 @@
 
 #include "basics.h"
 #include "c_tabcomplete.h"
+#include "printf.h"
 #include "textureid.h"
 
 struct event_t;
@@ -59,7 +60,7 @@ void C_Ticker (void);
 void AddToConsole (int printlevel, const char *string);
 int PrintString (int printlevel, const char *string);
 int PrintStringHigh (const char *string);
-int VPrintf (int printlevel, const char *format, va_list parms) GCCFORMAT(2);
+int VPrintf (int printlevel, const char *format, va_list parms) PRINTFISH(2, 0);
 
 void C_DrawConsole ();
 void C_ToggleConsole (void);
@@ -81,7 +82,7 @@ extern int chatmodeon;
 namespace detail
 {
 // Don't call me directly
-void DebugLog(std::string_view, size_t, const char *, ...) ATTRIBUTE((format(printf,3,4)));
+void DebugLog(std::string_view, size_t, const char *, ...) PRINTFISH(3, 4);
 }
 
 // Heavy print statement that knows where it was called from

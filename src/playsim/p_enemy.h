@@ -78,7 +78,7 @@ void P_NewChaseDir (AActor *actor);
 void P_RandomChaseDir(AActor *actor);;
 int P_IsVisible(AActor *lookee, AActor *other, INTBOOL allaround, FLookExParams *params);
 
-AActor *P_DropItem (AActor *source, PClassActor *type, int special, int chance);
+AActor *P_DropItem (AActor *source, PClassActor *type, int special, int chance, bool nomodifydrop = false);
 int P_LookForMonsters(AActor *actor);
 int P_LookForTID(AActor *actor, INTBOOL allaround, FLookExParams *params);
 int P_LookForEnemies(AActor *actor, INTBOOL allaround, FLookExParams *params);

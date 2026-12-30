@@ -124,7 +124,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (o == nullptr)
 		{
 			ThrowAbortException(X_READ_NIL, nullptr);
-			return 0;
 		}
 		reg.a[a] = o->GetClass();
 		NEXTOP;
@@ -137,7 +136,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (o == nullptr)
 		{
 			ThrowAbortException(X_READ_NIL, nullptr);
-			return 0;
 		}
 		reg.a[a] = o->GetClass()->Meta;
 		NEXTOP;
@@ -838,7 +836,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 			if (o == nullptr)
 			{
 				ThrowAbortException(X_READ_NIL, nullptr);
-				return 0;
 			}
 			auto p = o->GetClass();
 			if(p->Virtuals.Size() <= 0) ThrowAbortException(X_OTHER,"Attempted to call an invalid virtual function in class %s",p->TypeName.GetChars());
@@ -853,7 +850,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 			if (o == nullptr)
 			{
 				ThrowAbortException(X_READ_NIL, nullptr);
-				return 0;
 			}
 			FScopeBarrier::ValidateCall(o->GetClass(), (VMFunction*)konsta[C].v, B - 1);
 		}
@@ -969,13 +965,10 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 			assert(AssertObject(konsta[B].o));
 			ThrowVMException((VMException *)konsta[B].o);
 		}
-		else
 #endif
-		{
-			ThrowAbortException(EVMAbortException(BC), nullptr);
-		}
-		NEXTOP;
+		ThrowAbortException(EVMAbortException(BC), nullptr);
 #if 0
+		NEXTOP;
 	OP(CATCH):
 		// This instruction is handled by our own catch handler and should
 		// not be executed by the normal VM code.
@@ -987,12 +980,10 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[a] >= BC)
 		{
 			ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, "Size = %u, current index = %u\n", BC, reg.d[a]);
-			return 0;
 		}
 		else if (reg.d[a] < 0)
 		{
 			ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, "Negative current index = %i\n", reg.d[a]);
-			return 0;
 		}
 		NEXTOP;
 
@@ -1001,12 +992,10 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[a] >= konstd[BC])
 		{
 			ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, "Size = %u, current index = %u\n", konstd[BC], reg.d[a]);
-			return 0;
 		}
 		else if (reg.d[a] < 0)
 		{
 			ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, "Negative current index = %i\n", reg.d[a]);
-			return 0;
 		}
 		NEXTOP;
 
@@ -1015,12 +1004,10 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[a] >= reg.d[B])
 		{
 			ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, "Size = %u, current index = %u\n", reg.d[B], reg.d[a]);
-			return 0;
 		}
 		else if (reg.d[a] < 0)
 		{
 			ThrowAbortException(X_ARRAY_OUT_OF_BOUNDS, "Negative current index = %i\n", reg.d[a]);
-			return 0;
 		}
 		NEXTOP;
 
@@ -1168,7 +1155,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = reg.d[B] / reg.d[C];
 		NEXTOP;
@@ -1177,7 +1163,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (konstd[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = reg.d[B] / konstd[C];
 		NEXTOP;
@@ -1186,7 +1171,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = konstd[B] / reg.d[C];
 		NEXTOP;
@@ -1196,7 +1180,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = int((unsigned)reg.d[B] / (unsigned)reg.d[C]);
 		NEXTOP;
@@ -1205,7 +1188,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (konstd[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = int((unsigned)reg.d[B] / (unsigned)konstd[C]);
 		NEXTOP;
@@ -1214,7 +1196,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = int((unsigned)konstd[B] / (unsigned)reg.d[C]);
 		NEXTOP;
@@ -1224,7 +1205,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = reg.d[B] % reg.d[C];
 		NEXTOP;
@@ -1233,7 +1213,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (konstd[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = reg.d[B] % konstd[C];
 		NEXTOP;
@@ -1242,7 +1221,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = konstd[B] % reg.d[C];
 		NEXTOP;
@@ -1252,7 +1230,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = int((unsigned)reg.d[B] % (unsigned)reg.d[C]);
 		NEXTOP;
@@ -1261,7 +1238,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (konstd[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = int((unsigned)reg.d[B] % (unsigned)konstd[C]);
 		NEXTOP;
@@ -1270,7 +1246,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.d[C] == 0)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.d[a] = int((unsigned)konstd[B] % (unsigned)reg.d[C]);
 		NEXTOP;
@@ -1444,7 +1419,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.f[C] == 0.)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.f[a] = reg.f[B] / reg.f[C];
 		NEXTOP;
@@ -1453,7 +1427,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (konstf[C] == 0.)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.f[a] = reg.f[B] / konstf[C];
 		NEXTOP;
@@ -1462,7 +1435,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (reg.f[C] == 0.)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.f[a] = konstf[B] / reg.f[C];
 		NEXTOP;
@@ -1474,7 +1446,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (fc == 0.)
 		{
 			ThrowAbortException(X_DIVISION_BY_ZERO, nullptr);
-			return 0;
 		}
 		reg.f[a] = luai_nummod(fb, fc);
 		NEXTOP;
@@ -1941,7 +1912,6 @@ static int ExecScriptFunc(VMFrameStack *stack, VMReturn *ret, int numret)
 		if (PA == nullptr)
 		{
 			ThrowAbortException(X_WRITE_NIL, nullptr);
-			return 0;
 		}
 		NEXTOP;
 

@@ -921,7 +921,6 @@ static inline double ListGetDouble(VMVa_List &tags)
 static inline FSpecialColormap * ListGetSpecialColormap(VMVa_List &tags)
 {
 	ThrowAbortException(X_OTHER, "Invalid tag in draw function");
-	return nullptr;
 }
 
 //==========================================================================

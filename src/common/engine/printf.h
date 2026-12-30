@@ -23,14 +23,24 @@
 */
 
 #pragma once
+
 #include <stdarg.h>
 
-#include "basics.h"
 #include "stb_sprintf.h"
 
+#if defined __GNUC__
+# if defined __MINGW32__
+#  define PRINTFISH(fmt_index, arg_index) __attribute__((format(gnu_printf, fmt_index, arg_index)))
+# else
+#  define PRINTFISH(fmt_index, arg_index) __attribute__((format(printf, fmt_index, arg_index)))
+# endif
+#else
+# define PRINTFISH(fmt_index, arg_index)
+#endif
+
 // This header collects all things printf, so that this doesn't need to pull in other, far more dirty headers, just for outputting some text.
-extern "C" int mysnprintf(char* buffer, size_t count, const char* format, ...) ATTRIBUTE((format(printf, 3, 4)));
-extern "C" int myvsnprintf(char* buffer, size_t count, const char* format, va_list argptr) ATTRIBUTE((format(printf, 3, 0)));
+extern "C" int mysnprintf(char* buffer, size_t count, const char* format, ...) PRINTFISH(3, 4);
+extern "C" int myvsnprintf(char* buffer, size_t count, const char* format, va_list argptr) PRINTFISH(3, 0);
 
 #define TEXTCOLOR_ESCAPE		'\034'
 #define TEXTCOLOR_ESCAPESTR		"\034"
@@ -98,18 +108,18 @@ enum DPrintLevel
 	DMSG_SPAMMY,	// for those who want to see everything, regardless of its usefulness.
 };
 
-[[noreturn]] void I_Error(const char *fmt, ...) ATTRIBUTE((format(printf,1,2)));
-[[noreturn]] void I_FatalError(const char* fmt, ...) ATTRIBUTE((format(printf, 1, 2)));
+[[noreturn]] void I_Error(const char *fmt, ...) PRINTFISH(1, 2);
+[[noreturn]] void I_FatalError(const char* fmt, ...) PRINTFISH(1, 2);
 
 // This really could need some cleanup - the main problem is that it'd create
 // lots of potential for merge conflicts.
 
 int PrintString (PrintFlag iprintlevel, const char *outline);
 int VPrintf(PrintFlag printlevel, const char* format, va_list parms);
-int Printf (PrintFlag printlevel, const char *format, ...) ATTRIBUTE((format(printf,2,3)));
-int Printf (const char *format, ...) ATTRIBUTE((format(printf,1,2)));
-int DPrintf (DPrintLevel level, PrintFlag printlevel, const char *format, ...) ATTRIBUTE((format(printf,3,4)));
-int DPrintf (DPrintLevel level, const char *format, ...) ATTRIBUTE((format(printf,2,3)));
+int Printf (PrintFlag printlevel, const char *format, ...) PRINTFISH(2, 3);
+int Printf (const char *format, ...) PRINTFISH(1, 2);
+int DPrintf (DPrintLevel level, PrintFlag printlevel, const char *format, ...) PRINTFISH(3, 4);
+int DPrintf (DPrintLevel level, const char *format, ...) PRINTFISH(2, 3);
 
 void I_DebugPrint(const char* cp);
 void I_DebugPrintf(const char* fmt, ...);	// Prints to the debugger's log.

@@ -294,6 +294,7 @@ TArray<VMLocalVariable> VMScriptFunction::GetLocalVariableBlocksAt(const VMOP *p
 	return ret;
 }
 
+#ifdef HAVE_VM_JIT
 static bool CanJit(VMScriptFunction *func)
 {
 	// Asmjit has a 256 register limit. Stay safely away from it as the jit compiler uses a few for temporaries as well.
@@ -309,6 +310,7 @@ static bool CanJit(VMScriptFunction *func)
 
 	return false;
 }
+#endif
 
 void VMScriptFunction::JitCompile()
 {

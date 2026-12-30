@@ -675,6 +675,6 @@ void DumpFunction(FILE *dump, VMScriptFunction *sfunc, const char *label, int la
 	fprintf(dump, "\nInteger regs: %-3d  Float regs: %-3d  Address regs: %-3d  String regs: %-3d\nStack size: %d\n",
 		sfunc->NumRegD, sfunc->NumRegF, sfunc->NumRegA, sfunc->NumRegS, sfunc->MaxParam);
 	VMDumpConstants(dump, sfunc);
-	fprintf(dump, "\nDisassembly @ %p:\n", sfunc->Code);
+	fprintf(dump, "\nDisassembly @ %p:\n", static_cast<void*>(sfunc->Code));
 	VMDisasm(dump, sfunc->Code, sfunc->CodeSize, sfunc);
 }

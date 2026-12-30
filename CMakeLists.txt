@@ -10,13 +10,41 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(TESTING_FEATURES ON "Enable development features")
+macro(FEATURE NAME DESCRIPTION)
+	option( FEATURE_${NAME} "Feature: ${DESCRIPTION}" NO )
+	set( HAS_FEATURES TRUE )
+	list( APPEND ALL_FEATURES ${NAME} )
+	if ( ${FEATURE_${NAME}} OR ${TESTING_FEATURES} )
+		list(APPEND USED_FEATURES "FEATURE_${NAME}")
+	endif()
+endmacro()
+
+## BEGIN FEATURE FLAGS
+## set feature flags like: FEATURE(FOO "does something cool")
+## these are for indev features to allow for piecemeal PRs
+
+## END set feature flags here
+
+# when minimum cmake version is >= 3.26, replace all occurrences of `COMPILER_ID` with `CMAKE_CXX_COMPILER_FRONTEND_VARIANT`
+if (CMAKE_CXX_COMPILER_FRONTEND_VARIANT)
+	set(COMPILER_ID "${CMAKE_CXX_COMPILER_FRONTEND_VARIANT}")
+elseif(MSVC)
+	set(COMPILER_ID "MSVC")
+else()
+	set(COMPILER_ID "GNU")
+endif()
+message(STATUS "Compiler flags format: ${COMPILER_ID}")
+
 macro(FLAGS CONFIG CL_FLAGS CC_FLAGS)
-	if(MSVC)
+	if( COMPILER_ID STREQUAL "MSVC" )
 		set(CMAKE_C_FLAGS_${CONFIG} ${CL_FLAGS} CACHE STRING "${CONFIG} C flags" FORCE)
 		set(CMAKE_CXX_FLAGS_${CONFIG} ${CL_FLAGS} CACHE STRING "${CONFIG} C++ flags" FORCE)
-	else()
+	elseif( COMPILER_ID STREQUAL "GNU" )
 		set(CMAKE_C_FLAGS_${CONFIG} ${CC_FLAGS} CACHE STRING "${CONFIG} C flags" FORCE)
 		set(CMAKE_CXX_FLAGS_${CONFIG} ${CC_FLAGS} CACHE STRING "${CONFIG} C++ flags" FORCE)
+	else()
+		message(FATAL_ERROR "Unknown compiler type!")
 	endif()
 endmacro()
 FLAGS(DEBUG           "/MTd /Zi /Od /RTC1"    "-g3")
@@ -31,6 +59,29 @@ add_compile_definitions("CMAKE_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\"")
 string(TOUPPER "${CMAKE_BUILD_TYPE}" BUILD_TYPE)
 message(STATUS "CMAKE_C_FLAGS_${BUILD_TYPE}: ${CMAKE_C_FLAGS} ${CMAKE_C_FLAGS_${BUILD_TYPE}}")
 message(STATUS "CMAKE_CXX_FLAGS_${BUILD_TYPE}: ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${BUILD_TYPE}}")
+message(STATUS "The C linker identification is ${CMAKE_C_COMPILER_LINKER_ID} ${CMAKE_C_COMPILER_LINKER_VERSION}") # needs 3.29
+message(STATUS "The CXX linker identification is ${CMAKE_CXX_COMPILER_LINKER_ID} ${CMAKE_CXX_COMPILER_LINKER_VERSION}")
+
+# So I'm somehow unable to configure the project to selectively disable CMAKE_COMPILE_WARNING_AS_ERROR,
+# instead I'm forcing it off and then enabling it through flags manually. This way we have more control.
+# I would **really** like to not do this, but the only solution I ever land on it to re-write our
+# cmakelists from scratch. While I think that should eventually be done, I do not have it in me currently.
+set(STRICT_WARNINGS OFF CACHE BOOL "" FORCE)
+if(CMAKE_COMPILE_WARNING_AS_ERROR)
+	set(STRICT_WARNINGS ON CACHE BOOL "" FORCE)
+	set(CMAKE_COMPILE_WARNING_AS_ERROR OFF CACHE BOOL "" FORCE)
+endif()
+
+option(COMPACT_DIAGNOSTICS OFF)
+mark_as_advanced(COMPACT_DIAGNOSTICS)
+if (COMPACT_DIAGNOSTICS)
+	add_compile_options(
+		$<$<CXX_COMPILER_ID:MSVC>:/diagnostics:column>
+		$<$<CXX_COMPILER_ID:GNU>:-fdiagnostics-plain-output>
+		$<$<CXX_COMPILER_ID:Clang>:-Xclang>
+		$<$<CXX_COMPILER_ID:Clang>:-fno-caret-diagnostics>
+	)
+endif()
 
 set(ABSL_BUILD_TESTING OFF) # don't build/run abseil tests
 
@@ -62,7 +113,7 @@ if(USE_UPDATER)
 	if (WIN32)
 		option( LOAD_CURL_AT_RUNTIME "load curl at runtime instead of linking" ON )
 
-		if (NOT MSVC)
+		if (NOT COMPILER_ID STREQUAL "MSVC")
 			# NOTE: not a big issue for now but will need to be fixed if we switch over to mingw as the
 			#       primary windows compiler (which we'll probably have to do eventually for C++26 support)
 			message( FATAL_ERROR "updater.exe currently only builds with msvc" )
@@ -78,6 +129,7 @@ find_package(Python3 3.6 REQUIRED)
 
 list( APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake )
 include( FindPackageHandleStandardArgs )
+include( CheckSourceCompiles )
 
 # Support cross compiling
 option( FORCE_CROSSCOMPILE "Turn on cross compiling." NO )
@@ -115,7 +167,12 @@ endfunction()
 
 option( PK3_QUIET_ZIPDIR "Do not list files processed by zipdir" NO )
 if( PK3_QUIET_ZIPDIR )
-	set( PK3_ZIPDIR_OPTIONS "-q" )
+	list( APPEND PK3_ZIPDIR_OPTIONS "-q" )
+endif()
+
+if( USED_FEATURES )
+	string( REPLACE ";" " " USED_FEATURES_STR "${USED_FEATURES}" )
+	list( APPEND PK3_ZIPDIR_OPTIONS "-f" "${USED_FEATURES_STR}" )
 endif()
 
 # Simplify pk3 building, add_pk3(filename srcdirectory [srcdirectory2 ...])
@@ -124,8 +181,14 @@ function( add_pk3 PK3_NAME )
 	string( REPLACE "." "_" PK3_TARGET ${PK3_NAME} )
 
 	add_custom_command( OUTPUT ${ZDOOM_OUTPUT_DIR}/${PK3_NAME}
-		COMMAND zipdir -udf ${PK3_ZIPDIR_OPTIONS} ${ZDOOM_OUTPUT_DIR}/${PK3_NAME} ${ARGN}
-		DEPENDS zipdir )
+		COMMAND Python3::Interpreter -B -E -s
+			${CMAKE_SOURCE_DIR}/tools/zipdir.py
+			-p "zs txt"
+			-dm ${CMAKE_BINARY_DIR}/gitinfo.h
+			${PK3_ZIPDIR_OPTIONS}
+			${ZDOOM_OUTPUT_DIR}/${PK3_NAME}
+			${ARGN}
+		DEPENDS ${CMAKE_SOURCE_DIR}/tools/zipdir.py ${CMAKE_BINARY_DIR}/gitinfo.h )
 
 	# Create a list of source files for this PK3, for use in the IDE
 	# Phase 1: Create a list of all source files for this PK3 archive, except
@@ -152,10 +215,8 @@ function( add_pk3 PK3_NAME )
 	endforeach()
 
 	# Phase 2: Create the PK3 build rule, including the source file list for the IDE
-	# Touch the zipdir executable here so that the pk3s are forced to
-	# rebuild each time since their dependency has "changed."
 	add_custom_target( ${PK3_TARGET} ALL
-		COMMAND ${CMAKE_COMMAND} -E touch $<TARGET_FILE:zipdir>
+		COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_SOURCE_DIR}/tools/zipdir.py
 		DEPENDS ${ZDOOM_OUTPUT_DIR}/${PK3_NAME}
 		SOURCES ${PK3_SRCS})
 
@@ -180,7 +241,7 @@ function( add_pk3 PK3_NAME )
 	endif()
 	install(FILES "${PROJECT_BINARY_DIR}/${PK3_NAME}"
 		DESTINATION ${INSTALL_PK3_PATH}
-		COMPONENT "Game resources")
+		COMPONENT "Game_Resources")
 endfunction()
 
 macro( generate_language_files target destination identifier )
@@ -220,28 +281,15 @@ else()
 	set(ZDOOM_RESOURCE_DIR "${PROJECT_BINARY_DIR}")
 endif()
 
-# Replacement variables for a possible long list of C/C++ compilers compatible with GCC
-if( "${CMAKE_C_COMPILER_ID}" STREQUAL "GNU" OR "${CMAKE_C_COMPILER_ID}" MATCHES "Clang" )
-	set( ZD_CMAKE_COMPILER_IS_GNUC_COMPATIBLE TRUE )
-else()
-	set( ZD_CMAKE_COMPILER_IS_GNUC_COMPATIBLE FALSE )
-endif()
-
-if( "${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" OR "${CMAKE_CXX_COMPILER_ID}" MATCHES "Clang" )
-	set( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE TRUE )
-else()
-	set( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE FALSE )
-endif()
-
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	set( PROFILE 0 CACHE BOOL "Enable profiling with gprof for Debug and RelWithDebInfo build types." )
 endif()
 
 # Fast math flags, required by some subprojects
 set( ZD_FASTMATH_FLAG "" )
-if( DEM_CMAKE_COMPILER_IS_GNUCXX_COMPATIBLE )
+if( COMPILER_ID STREQUAL "GNU" )
 	set( ZD_FASTMATH_FLAG "-ffast-math -ffp-contract=fast" )
-elseif( MSVC )
+else()
 	set( ZD_FASTMATH_FLAG "/fp:fast" )
 endif()
 
@@ -278,7 +326,7 @@ endif()
 
 if (CURL_REQUIRED)
 	find_package( CURL )
-	if( MSVC AND NOT CURL_FOUND )
+	if( WIN32 AND NOT CURL_FOUND )
 		# Use prebuilt library
 		if ( ARM64 )
 			set( CURL_ROOT_PATH "${CMAKE_CURRENT_SOURCE_DIR}/bin/Windows/curl/arm64" )
@@ -297,8 +345,12 @@ target_architecture(TARGET_ARCHITECTURE)
 
 if( ${TARGET_ARCHITECTURE} MATCHES "x86_64" )
 	set( HAVE_VM_JIT ON )
-	if( NOT MSVC )
+	if( COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
 		add_compile_options(-msse3)
+		if( WIN32 )
+			add_compile_options(-msse4.1) # required for webp to compile
+			                              # There are probably better solutions that don't force 2011 hardware
+		endif()
 	endif()
 endif()
 
@@ -309,7 +361,7 @@ else()
 	option (HAVE_GLES2 "Enable GLES2 support" ON)
 endif()
 
-if( MSVC )
+if( COMPILER_ID STREQUAL "MSVC" )
 	# Eliminate unreferenced functions and data
 	# Perform identical COMDAT folding
 	set( REL_LINKER_FLAGS "/opt:ref /opt:icf /nodefaultlib:msvcrt /TSAWARE /LARGEADDRESSAWARE /DEBUG" )
@@ -360,6 +412,24 @@ if( MSVC )
 		string(REPLACE "/Zi" "/Z7" CMAKE_C_FLAGS_RELWITHDEBINFO "${CMAKE_C_FLAGS_RELWITHDEBINFO}")
 	endif()
 else()
+	if(LINUX)
+		cmake_push_check_state()
+		set(CMAKE_REQUIRED_QUIET TRUE)
+		check_source_compiles(C [[
+				#include <features.h>
+				#if !defined(__GLIBC__) && !defined(__UCLIBC__) && !defined(__ANDROID__)
+					int main() { return 0; }
+				#endif
+			]] IS_MUSL)
+		cmake_pop_check_state()
+	endif()
+
+	if(IS_MUSL)
+		# band-aid fix for Alpine not liking FString
+		# TODO: actually fix this
+		set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -U_FORTIFY_SOURCE")
+	endif()
+
 	set( REL_LINKER_FLAGS "" )
 	set( ALL_C_FLAGS "-ffp-contract=off" )
 
@@ -378,7 +448,7 @@ else()
 			pkg_check_modules( MUSL_FTS musl-fts )
 			if ( MUSL_FTS_FOUND )
 				list(JOIN MUSL_FTS_LDFLAGS " " MUSL_FTS_LDFLAGS_JOINED)
-				set ( ALL_C_FLAGS "${ALL_C_FLAGS} ${MUSL_FTS_LDFLAGS_JOINED}" )
+				set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${MUSL_FTS_LDFLAGS_JOINED}")
 			else ( MUSL_FTS_FOUND )
 				message (ERROR "fts_* functions not found in the system" )
 			endif ( MUSL_FTS_FOUND )
@@ -400,11 +470,17 @@ else()
 			# If we're compiling with a custom GCC on the Mac (which we know since g++-4.2 doesn't support C++11) statically link libgcc.
 			set( ALL_C_FLAGS "-static-libgcc" )
 		endif()
-	elseif( NOT MINGW AND NOT HAIKU AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "SunOS" )
+	elseif( NOT MINGW AND NOT WIN32 AND NOT HAIKU AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "SunOS" )
 		# Generic GCC/Clang requires position independent executable to be enabled explicitly
 		set( ALL_C_FLAGS "${ALL_C_FLAGS} -fPIE" )
 		set( CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -pie" )
 	endif( APPLE )
+endif()
+
+if ( WIN32 AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" )
+	# clang on windows is stupid
+	# https://github.com/llvm/llvm-project/issues/102982
+	set( ALL_C_FLAGS "${ALL_C_FLAGS} -Wno-c++98-compat -Wno-c++98-compat-pedantic -Wno-pre-c++14-compat")
 endif()
 
 set( CMAKE_EXE_LINKER_FLAGS_RELEASE "${CMAKE_EXE_LINKER_FLAGS_RELEASE} ${REL_LINKER_FLAGS}" )
@@ -427,14 +503,46 @@ option(FORCE_INTERNAL_BZIP2 "Use internal bzip2")
 option(FORCE_INTERNAL_CPPDAP "Use internal cppdap" ON)
 option(FORCE_INTERNAL_WEBP "Use internal webp" ON)
 
+find_package(Git QUIET)
+if(HAS_FEATURES)
+	if (USED_FEATURES)
+		add_compile_definitions(${USED_FEATURES})
+		string( REPLACE ";" " " USED_FEATURES_STR "${USED_FEATURES}" )
+		add_compile_definitions(COMPILED_FEATURES="${USED_FEATURES_STR}")
+	endif()
+	message(STATUS "Features being tested:")
+	foreach(_feat ${ALL_FEATURES})
+		if(FEATURE_${_feat} OR TESTING_FEATURES)
+			message(STATUS "  ${_feat}: Yes")
+		else()
+			message(STATUS "  ${_feat}: No")
+		endif()
+	endforeach()
+elseif(GIT_FOUND)
+	execute_process(
+		COMMAND git grep -n " FEATURE_[^\$]" -- ":!*thirdparty*" ":!*libraries*"
+		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+		OUTPUT_VARIABLE GIT_GREP_OUT
+		OUTPUT_STRIP_TRAILING_WHITESPACE )
+
+	string(REPLACE "\n" ";" GIT_GREP_LINES "${GIT_GREP_OUT}")
+	foreach(_line ${GIT_GREP_LINES})
+		string(REPLACE ":" ";" _parts "${_line}")
+		list(GET _parts 0 _filepath)
+		if(NOT _filepath STREQUAL "CMakeLists.txt")
+			message(FATAL_ERROR "Unused feature: ${_line}")
+		endif()
+	endforeach()
+endif()
+
 if (HAVE_VULKAN)
 	add_subdirectory( libraries/ZVulkan )
 endif()
 
-if( MSVC )
+if( WIN32 AND NOT MINGW )
 	set(ABSL_MSVC_STATIC_RUNTIME ON)
 endif()
-add_subdirectory( libraries/abseil )
+add_subdirectory( libraries/abseil SYSTEM )
 
 set(ZWIDGET_BUILD_EXAMPLE OFF CACHE INTERNAL "" FORCE)
 add_subdirectory( libraries/ZWidget )
@@ -455,16 +563,22 @@ endif( HAVE_VM_JIT AND UNIX )
 
 if( ${HAVE_VM_JIT} )
 	set( SKIP_INSTALL_ALL TRUE ) # Avoid installing asmjit alongside zdoom
-	add_subdirectory( libraries/asmjit )
+	add_subdirectory( libraries/asmjit SYSTEM )
 	set( ASMJIT_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/libraries/asmjit )
 	set( ASMJIT_LIBRARIES asmjit )
+	if( CMAKE_CXX_COMPILER_ID MATCHES "Clang" ) # FIXME
+		target_compile_options( asmjit PRIVATE -Wno-c++11-narrowing )
+	endif()
+	if( NOT MSVC )
+		target_compile_options( asmjit PRIVATE -Wno-nullability-extension ) # super noisy, outright disable for now
+	endif()
 endif()
 
 if( BZIP2_FOUND AND NOT FORCE_INTERNAL_BZIP2 )
 	message( STATUS "Using system bzip2 library, includes found at ${BZIP2_INCLUDE_DIR}" )
 else()
 	message( STATUS "Using internal bzip2 library" )
-	add_subdirectory( libraries/bzip2 )
+	add_subdirectory( libraries/bzip2 SYSTEM )
 	set( BZIP2_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/bzip2" )
 	set( BZIP2_LIBRARIES bz2 )
 	set( BZIP2_LIBRARY bz2 )
@@ -474,7 +588,7 @@ if ( CPPDAP_FOUND AND NOT FORCE_INTERNAL_CPPDAP )
 	message( STATUS "Using system cppdap library, includes found at ${CPPDAP_INCLUDE_DIR}" )
 else()
 	message( STATUS "Using internal cppdap library" )
-	add_subdirectory( libraries/cppdap EXCLUDE_FROM_ALL )
+	add_subdirectory( libraries/cppdap EXCLUDE_FROM_ALL SYSTEM )
 	set( CPPDAP_INCLUDE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/libraries/cppdap" )
 	set( CPPDAP_LIBRARIES cppdap )
 	set( CPPDAP_LIBRARY cppdap )
@@ -486,7 +600,7 @@ if ( WEBP_FOUND AND NOT FORCE_INTERNAL_WEBP )
 	set( WEBP_TARGET PkgConfig::WEBP )
 else()
 	message( STATUS "Using internal webp library" )
-	add_subdirectory( libraries/webp )
+	add_subdirectory( libraries/webp SYSTEM )
 	set( WEBP_TARGET webp )
 endif()
 
@@ -522,8 +636,8 @@ option( DYN_OPENAL "Dynamically load OpenAL" ON )
 option( BUILD_NONFREE "Build non-free assets used by commercial games" ON )
 
 add_subdirectory( src )
-add_subdirectory( libraries/lzma )
-add_subdirectory( tools )
+add_subdirectory( libraries/lzma SYSTEM )
+add_subdirectory( tools SYSTEM )
 add_subdirectory( wadsrc )
 add_subdirectory( wadsrc_bm )
 add_subdirectory( wadsrc_lights )

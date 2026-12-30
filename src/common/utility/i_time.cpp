@@ -61,7 +61,7 @@ static uint64_t GetClockTimeNS()
 	else return uint64_t(tp / 1000 * TimeScale * 1000);
 }
 
-static uint64_t MSToNS(unsigned int ms)
+[[maybe_unused]] static uint64_t MSToNS(unsigned int ms)
 {
 	return static_cast<uint64_t>(ms) * 1'000'000;
 }

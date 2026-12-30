@@ -371,7 +371,7 @@ void Net_ClearBuffers()
 	for (unsigned int i = 0; i < MAXPLAYERS; ++i)
 	{
 		playeringame[i] = false;
-		players[i].waiting = players[i].inconsistant = false;
+		players[i].waiting = (players[i].inconsistant = false);
 
 		auto& state = ClientStates[i];
 		state.AverageLatency = state.CurrentLatency = 0u;
@@ -533,6 +533,10 @@ double Net_ModifyParticleFrac(particle_t* part, double ticFrac)
 
 void Net_ResetCommands(bool midTic)
 {
+	// Demos already have the inputs recorded as needed, so skip this.
+	if (demoplayback)
+		return;
+
 	bCommandsReset = midTic;
 	++CurrentLobbyID;
 	SkipCommandTimer = SkipCommandAmount = CommandsAhead = 0;
@@ -584,15 +588,16 @@ void Net_SetWaiting()
 //		with our variable length Command.
 static size_t GetNetBufferSize()
 {
-	if (NetBuffer[0] & NCMD_EXIT)
+	const auto type = GetPacketType(NetBuffer[0]);
+	if (type == NCMD_DISCONNECT)
 		return 1 + (RemoteClient == Net_Arbitrator);
 	// TODO: Need a skipper for this.
-	if (NetBuffer[0] & NCMD_SETUP)
+	if (type == NCMD_CONNECT)
 		return NetBufferLength;
-	if (NetBuffer[0] & (NCMD_LATENCY | NCMD_LATENCYACK))
+	if (type == NCMD_LATENCY || type == NCMD_LATENCY_ACK)
 		return 2;
 
-	if (NetBuffer[0] & NCMD_LEVELREADY)
+	if (type == NCMD_LEVEL_READY)
 	{
 		int bytes = 2;
 		if (RemoteClient == Net_Arbitrator)
@@ -602,8 +607,9 @@ static size_t GetNetBufferSize()
 	}
 
 	// Header info
+	const auto flags = GetPacketFlags(NetBuffer[0]);
 	unsigned int totalBytes = 10;
-	if (NetBuffer[0] & NCMD_QUITTERS)
+	if (flags & NCMD_FLAG_QUITTERS)
 		totalBytes += NetBuffer[totalBytes] + 1;
 
 	const int playerCount = NetBuffer[totalBytes++];
@@ -702,6 +708,7 @@ static bool HGetPacket()
 	return true;
 }
 
+#if 0
 static void ClientConnecting(int client)
 {
 	if (consoleplayer != Net_Arbitrator)
@@ -709,6 +716,7 @@ static void ClientConnecting(int client)
 
 	// TODO: Eventually...
 }
+#endif
 
 static void DisconnectClient(int clientNum)
 {
@@ -771,7 +779,7 @@ static void CheckLevelStart(int client, int delayTics)
 		if (consoleplayer == Net_Arbitrator && client != consoleplayer)
 		{
 			// Someone might've missed the previous packet, so resend it just in case.
-			NetBuffer[0] = NCMD_LEVELREADY;
+			NetBuffer[0] = NCMD_LEVEL_READY;
 			NetBuffer[1] = CurrentLobbyID;
 			NetBuffer[2] = 0;
 			NetBuffer[3] = 0;
@@ -804,7 +812,7 @@ static void CheckLevelStart(int client, int delayTics)
 		// Beyond this point a player is likely lagging out anyway.
 		constexpr uint16_t LatencyCap = 350u;
 
-		NetBuffer[0] = NCMD_LEVELREADY;
+		NetBuffer[0] = NCMD_LEVEL_READY;
 		NetBuffer[1] = CurrentLobbyID;
 		uint16_t highestAvg = 0u;
 		// Wait for enough latency info to be accepted so a better average
@@ -855,20 +863,21 @@ static void GetPackets()
 	{
 		const int clientNum =  RemoteClient;
 		auto& clientState = ClientStates[clientNum];
+		const auto type = GetPacketType(NetBuffer[0]);
 
-		if (NetBuffer[0] & NCMD_EXIT)
+		if (type == NCMD_DISCONNECT)
 		{
 			ClientQuit(clientNum, clientNum == Net_Arbitrator ? NetBuffer[1] : -1);
 			continue;
 		}
 
-		if (NetBuffer[0] & NCMD_SETUP)
+		if (type == NCMD_CONNECT)
 		{
 			HandleIncomingConnection();
 			continue;
 		}
 
-		if (NetBuffer[0] & NCMD_LATENCY)
+		if (type == NCMD_LATENCY)
 		{
 			size_t i = 0u;
 			for (; i < latencyAcks.Size(); ++i)
@@ -883,7 +892,7 @@ static void GetPackets()
 			continue;
 		}
 
-		if (NetBuffer[0] & NCMD_LATENCYACK)
+		if (type == NCMD_LATENCY_ACK)
 		{
 			if (NetBuffer[1] == clientState.CurrentLatency)
 			{
@@ -894,7 +903,7 @@ static void GetPackets()
 			continue;
 		}
 
-		if (NetBuffer[0] & NCMD_LEVELREADY)
+		if (type == NCMD_LEVEL_READY)
 		{
 			if (NetBuffer[1] == CurrentLobbyID)
 			{
@@ -908,7 +917,8 @@ static void GetPackets()
 			continue;
 		}
 
-		if (NetBuffer[0] & NCMD_RETRANSMIT)
+		const auto flags = GetPacketFlags(NetBuffer[0]);
+		if (flags & NCMD_FLAG_RETRANSMIT)
 		{
 			clientState.ResendID = NetBuffer[1];
 			clientState.Flags |= CF_RETRANSMIT;
@@ -924,7 +934,7 @@ static void GetPackets()
 		const int consistencyAck = (NetBuffer[6] << 24) | (NetBuffer[7] << 16) | (NetBuffer[8] << 8) | NetBuffer[9];
 
 		int curByte = 10;
-		if (NetBuffer[0] & NCMD_QUITTERS)
+		if (flags & NCMD_FLAG_QUITTERS)
 		{
 			int numPlayers = NetBuffer[curByte++];
 			for (int i = 0; i < numPlayers; ++i)
@@ -1051,7 +1061,7 @@ static void GetPackets()
 
 	for (const auto& ack : latencyAcks)
 	{
-		NetBuffer[0] = NCMD_LATENCYACK;
+		NetBuffer[0] = NCMD_LATENCY_ACK;
 		NetBuffer[1] = ack.Seq;
 		HSendPacket(ack.Client, 2);
 	}
@@ -1347,7 +1357,7 @@ void NetUpdate(int tics)
 			{
 				if (consoleplayer != Net_Arbitrator && IsMapLoaded())
 				{
-					NetBuffer[0] = NCMD_LEVELREADY;
+					NetBuffer[0] = NCMD_LEVEL_READY;
 					NetBuffer[1] = CurrentLobbyID;
 					HSendPacket(Net_Arbitrator, 2);
 				}
@@ -1521,7 +1531,7 @@ void NetUpdate(int tics)
 		// If player count is < 8, scale the number of commands by 1 per every 1 less player.
 		// If player count is < 4, scale the number of commands by 4 per every 1 less player.
 		constexpr size_t MaxTicsPerPacket = 2u;
-		if (players > 1u)
+		if (players > 1)
 		{
 			maxCommands = MaxTicsPerPacket;
 			if (players >= MaxPlayersPerPacket / 2 && players < MaxPlayersPerPacket)
@@ -1549,7 +1559,7 @@ void NetUpdate(int tics)
 			continue;
 
 		const bool isSelf = client == consoleplayer;
-		NetBuffer[0] = (curState.Flags & CF_MISSING) ? NCMD_RETRANSMIT : 0;
+		NetBuffer[0] = (curState.Flags & CF_MISSING) ? NCMD_FLAG_RETRANSMIT : 0;
 		curState.Flags &= ~CF_MISSING;
 
 		NetBuffer[1] = (curState.Flags & CF_RETRANSMIT_SEQ) ? curState.ResendID : CurrentLobbyID;
@@ -1615,7 +1625,7 @@ void NetUpdate(int tics)
 				size_t size = 10;
 				if (totalQuits > 0)
 				{
-					NetBuffer[0] |= NCMD_QUITTERS;
+					NetBuffer[0] |= NCMD_FLAG_QUITTERS;
 					NetBuffer[size++] = totalQuits;
 					for (int i = 0; i < totalQuits; ++i)
 						NetBuffer[size++] = quitNums[i];
@@ -1624,7 +1634,7 @@ void NetUpdate(int tics)
 				}
 				else
 				{
-					NetBuffer[0] &= ~NCMD_QUITTERS;
+					NetBuffer[0] &= ~NCMD_FLAG_QUITTERS;
 				}
 
 				int playerNums[MAXPLAYERS];
@@ -1953,7 +1963,7 @@ bool D_CheckNetGame()
 	for (auto client : NetworkClients)
 		playeringame[client] = true;
 
-	if (MaxClients > 1u)
+	if (MaxClients > 1)
 	{
 		Printf("Player %d of %d\n", consoleplayer + 1, MaxClients);
 	}
@@ -1972,7 +1982,7 @@ void D_QuitNetGame()
 		return;
 
 	// Send a bunch of packets for stability.
-	NetBuffer[0] = NCMD_EXIT;
+	NetBuffer[0] = NCMD_DISCONNECT;
 	if (consoleplayer == Net_Arbitrator)
 	{
 		// This currently doesn't really do anything, but it's being split off into its
@@ -2198,10 +2208,17 @@ void TryRunTics()
 	}
 
 	bool doWait = (cl_capfps || pauseext || (!netgame && r_NoInterpolate && !M_IsAnimated()));
-	if (vid_dontdowait && (vid_maxfps > 0 || vid_vsync))
+	if (singletics)
+	{
 		doWait = false;
-	if (!netgame && !AppActive && vid_lowerinbackground)
-		doWait = true;
+	}
+	else
+	{
+		if (vid_dontdowait && (vid_maxfps > 0 || vid_vsync))
+			doWait = false;
+		if (!netgame && !AppActive && vid_lowerinbackground)
+			doWait = true;
+	}
 
 	// Get the full number of tics the client can run.
 	if (doWait)
@@ -2210,9 +2227,7 @@ void TryRunTics()
 		EnterTic = I_GetTime();
 
 	const int startCommand = ClientTic;
-	int totalTics = EnterTic - LastEnterTic;
-	if (totalTics > 1 && singletics)
-		totalTics = 1;
+	const int totalTics = singletics ?  1 : EnterTic - LastEnterTic;
 
 	// Listen for other clients and send out data as needed. This is also
 	// needed for singleplayer! But is instead handled entirely through local
@@ -2257,10 +2272,10 @@ void TryRunTics()
 	// If the amount of tics to run is falling behind the amount of available tics,
 	// speed the playsim up a bit to help catch up.
 	int runTics = min<int>(totalTics, availableTics);
-	if (!singletics && totalTics > 0)
+	if (totalTics > 0)
 	{
 		CalculateNetStabilityBuffer(availableTics - totalTics);
-		if (totalTics < availableTics - StabilityBuffer)
+		if (!singletics && totalTics < availableTics - StabilityBuffer)
 			++runTics;
 	}
 
@@ -3225,7 +3240,7 @@ void Net_SkipCommand(int cmd, TArrayView<uint8_t>& stream)
 
 		case DEM_ZSC_CMD:
 			skip = strlen((char*)(stream.Data())) + 1;
-			skip += (stream[skip] << 8) | (stream[skip + 1]) + 2;
+			skip += (stream[skip] << 8) | ((stream[skip + 1]) + 2);
 			break;
 
 		case DEM_SUMMON2:
@@ -3533,7 +3548,7 @@ CCMD(muteall)
 		return;
 	}
 
-	for (int i = 0; i < MAXPLAYERS; ++i)
+	for (int i = 0; i < SMAXPLAYERS; ++i)
 	{
 		if (playeringame[i] && i != consoleplayer)
 			MutedClients |= (uint64_t)1u << i;

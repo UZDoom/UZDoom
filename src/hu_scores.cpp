@@ -54,11 +54,6 @@
 
 // PRIVATE FUNCTION PROTOTYPES ---------------------------------------------
 
-static void HU_DoDrawScores (player_t *, player_t *[MAXPLAYERS]);
-static void HU_DrawTimeRemaining (int y);
-static void HU_DrawPlayer(player_t *, bool, int, int, int, int, int, int, int, int, int);
-static void HU_DrawColorBar(int x, int y, int height, int playernum);
-
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
 EXTERN_CVAR (Float, timelimit)

@@ -38,7 +38,7 @@ extern FString sys_ostype;
 #ifdef __APPLE__
 #include <CoreFoundation/CoreFoundation.h>
 #else // !__APPLE__
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 #endif // __APPLE__
 #include <sys/socket.h>
 #include <sys/types.h>
@@ -420,7 +420,7 @@ void D_ConfirmSendStats()
 		nullptr
 	};
 	int buttonid;
-	enabled.Int = SDL_ShowMessageBox(&messageboxdata, &buttonid) == 0 && buttonid == 0;
+	enabled.Int = SDL_ShowMessageBox(&messageboxdata, &buttonid) && buttonid == 0;
 #endif // _WIN32
 
 	anonstats_enabled411->ForceSet(enabled, CVAR_Int);

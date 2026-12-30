@@ -22,7 +22,7 @@
 **
 */
 
-#include <SDL2/SDL.h>
+#include <SDL3/SDL.h>
 
 #include <dirent.h>
 #include <fcntl.h>
@@ -315,8 +315,6 @@ bool HoldingQueryKey(const char* key)
 
 	auto window = SDL_CreateWindow(
 		"HoldingQueryKey",
-		SDL_WINDOWPOS_UNDEFINED,
-		SDL_WINDOWPOS_UNDEFINED,
 		1, 1,
 		SDL_WINDOW_HIDDEN
 	);
@@ -403,7 +401,7 @@ unsigned int I_MakeRNGSeed()
 	}
 	if (file >= 0)
 	{
-		read(file, &seed, sizeof(seed));
+		std::ignore = read(file, &seed, sizeof(seed));
 		close(file);
 	}
 	return seed;
@@ -419,12 +417,12 @@ void I_OpenShellFolder(const char* infolder)
 			Printf("Opening folder: %s\n", infolder);
 
 #ifdef __HAIKU__
-		std::system("open .");
+		std::ignore = std::system("open .");
 #else
-		std::system("xdg-open .");
+		std::ignore = std::system("xdg-open .");
 #endif
 
-		chdir(curdir);
+		std::ignore = chdir(curdir);
 	}
 	else
 	{

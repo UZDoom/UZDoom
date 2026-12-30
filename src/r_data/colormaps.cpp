@@ -52,10 +52,6 @@ CUSTOM_CVAR(Color, cl_custominvulmapcolor2, Color::str("#a6a67a"), CVAR_ARCHIVE|
 
 TArray<FakeCmap> fakecmaps;
 
-static void FreeSpecialLights();
-
-
-
 //==========================================================================
 //
 // R_DeinitColormaps

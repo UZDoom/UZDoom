@@ -167,7 +167,15 @@ static FCompatOption Options[] =
 	{ "noacsargcheck",			COMPATF2_NOACSARGCHECK, SLOT_COMPAT2 },
 	{ "novdolllockmsg",			COMPATF2_NOVDOLLLOCKMSG, SLOT_COMPAT2 },
 	{ "emulatemikoportals",		COMPATF2_EMULATEMIKOPORTALS, SLOT_COMPAT2 },
-	{ "transfersecret",			COMPATF2_TRANSFERSECRET, SLOT_COMPAT2},
+	{ "transfersecret",			COMPATF2_TRANSFERSECRET, SLOT_COMPAT2 },
+	{ "nosoulceilbounce",		COMPATF2_NOSOULCEILBOUNCE, SLOT_COMPAT2 },
+	{ "hitscanswitches",		COMPATF2_HITSCANSWITCHES, SLOT_COMPAT2 },
+	{ "monsterprojlines",		COMPATF2_MONSTERPROJLINES, SLOT_COMPAT2 },
+	{ "infinitemelee",			COMPATF2_INFINITEMELEE, SLOT_COMPAT2 },
+	{ "boomuseblocking",		COMPATF2_BOOMUSEBLOCKING, SLOT_COMPAT2 },
+	{ "boomscrollstrict",		COMPATF2_BOOMSCROLLSTRICT, SLOT_COMPAT2 },
+	{ "nocountlost",			COMPATF2_NOCOUNTLOST, SLOT_COMPAT2 },
+	{ "gapsqueeze",				COMPATF2_GAPSQUEEZE, SLOT_COMPAT2 },
 
 	{ NULL, 0, 0 }
 };
@@ -331,7 +339,9 @@ FName MapLoader::CheckCompatibility(MapData *map)
 		if (flags != NULL)
 		{
 			Printf(", cflags = %08x, cflags2 = %08x, bflags = %08x\n",
-				flags->Flags1, flags->Flags2, flags->BugCompatFlags);
+				static_cast<unsigned>(flags->Flags1),
+				static_cast<unsigned>(flags->Flags2),
+				static_cast<unsigned>(flags->BugCompatFlags));
 		}
 		else
 		{

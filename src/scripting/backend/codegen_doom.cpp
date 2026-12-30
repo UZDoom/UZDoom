@@ -995,38 +995,29 @@ static DObject *BuiltinNewDoom(PClass *cls, int outerside, int backwardscompatib
 	if (cls == nullptr)
 	{
 		ThrowAbortException(X_OTHER, "New without a class");
-		return nullptr;
 	}
 	if (cls->ConstructNative == nullptr)
 	{
 		ThrowAbortException(X_OTHER, "Class %s requires native construction", cls->TypeName.GetChars());
-		return nullptr;
 	}
 	if (cls->bAbstract)
 	{
 		ThrowAbortException(X_OTHER, "Cannot instantiate abstract class %s", cls->TypeName.GetChars());
-		return nullptr;
 	}
-	// Creating actors here must be outright prohibited,
 	if (cls->IsDescendantOf(NAME_Actor))
-	{
+	{ // Creating actors here must be outright prohibited,
 		ThrowAbortException(X_OTHER, "Cannot create actors with 'new'. Use Actor.Spawn instead.");
-		return nullptr;
 	}
-	if (cls->IsDescendantOf(NAME_VisualThinker)) // Same for VisualThinkers.
-	{
+	if (cls->IsDescendantOf(NAME_VisualThinker))
+	{ // Same for VisualThinkers.
 		ThrowAbortException(X_OTHER, "Cannot create VisualThinker or inheriting classes with 'new'. Use 'VisualThinker.Spawn' instead.");
-		return nullptr;
 	}
-	// These don't make sense without an owning Actor so don't allow creating them.
 	if (cls->IsDescendantOf(NAME_Behavior))
-	{
+	{ // These don't make sense without an owning Actor so don't allow creating them.
 		ThrowAbortException(X_OTHER, "Behaviors must be added to existing Actors and cannot be created with 'new'");
-		return nullptr;
 	}
 	if ((vm_warnthinkercreation || !backwardscompatible) && cls->IsDescendantOf(NAME_Thinker))
-	{
-		// This must output a diagnostic warning
+	{ // This must output a diagnostic warning
 		Printf("Using 'new' to create thinkers is deprecated.");
 	}
 	// [ZZ] validate readonly and between scope construction

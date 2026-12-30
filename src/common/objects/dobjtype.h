@@ -55,7 +55,7 @@ class PObjectPointer;
 class PDynArray;
 class PMap;
 
-enum
+enum: unsigned int
 {
 	TentativeClass = UINT_MAX,
 };

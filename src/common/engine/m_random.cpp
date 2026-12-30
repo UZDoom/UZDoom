@@ -422,7 +422,7 @@ void FRandom::StaticPrintSeeds ()
 
 	while (rng != NULL)
 	{
-		Printf ("%s: 0x%016lx\n", rng->Name, rng->s);
+		Printf ("%s: 0x%016" PRIx64 "\n", rng->Name, rng->s);
 		rng = rng->Next;
 	}
 }

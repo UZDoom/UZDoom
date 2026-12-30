@@ -1,0 +1,3 @@
+[submodule "libraries/libvpx"]
+	path = libraries/libvpx
+	url = https://chromium.googlesource.com/webm/libvpx

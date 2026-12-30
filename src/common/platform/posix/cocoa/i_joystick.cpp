@@ -24,6 +24,7 @@
 #include <IOKit/IOCFPlugIn.h>
 #include <IOKit/IOMessage.h>
 #include <IOKit/hid/IOHIDLib.h>
+#include <alloca.h>
 
 #include "d_eventbase.h"
 #include "i_system.h"
@@ -33,6 +34,7 @@
 #include "v_text.h"
 #include "printf.h"
 #include "keydef.h"
+#include "zstring.h"
 
 EXTERN_CVAR(Bool, joy_axespolling)
 EXTERN_CVAR(Bool, use_joystick)
@@ -43,24 +45,17 @@ namespace
 
 FString ToFString(const CFStringRef string)
 {
-	if (NULL == string)
-	{
-		return FString();
-	}
+	if (NULL == string) return FString();
 
 	const CFIndex stringLength = CFStringGetLength(string);
 
-	if (0 == stringLength)
-	{
-		return FString();
-	}
+	if (0 == stringLength) return FString();
 
 	const size_t bufferSize = CFStringGetMaximumSizeForEncoding(stringLength, kCFStringEncodingUTF8) + 1;
 
-	char buffer[bufferSize];
-	memset(buffer, 0, bufferSize);
+	char *buffer = static_cast<char *>(alloca(bufferSize));
 
-	CFStringGetCString(string, buffer, bufferSize, kCFStringEncodingUTF8);
+	if (!CFStringGetCString(string, buffer, bufferSize, kCFStringEncodingUTF8)) return FString();
 
 	return FString(buffer);
 }

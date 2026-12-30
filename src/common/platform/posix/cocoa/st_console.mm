@@ -58,14 +58,7 @@ FConsoleWindow::FConsoleWindow()
 , m_textView([NSTextView alloc])
 , m_scrollView([NSScrollView alloc])
 , m_progressBar(nil)
-, m_netView(nil)
-, m_netMessageText(nil)
-, m_netCountText(nil)
-, m_netProgressBar(nil)
-, m_netAbortButton(nil)
 , m_characterCount(0)
-, m_netCurPos(0)
-, m_netMaxPos(0)
 {
 	const CGFloat initialWidth  = 512.0f;
 	const CGFloat initialHeight = 384.0f;

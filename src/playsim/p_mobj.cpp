@@ -78,7 +78,6 @@
 #define WATER_SINK_SMALL_FACTOR	0.25
 #define WATER_SINK_SPEED		0.5
 #define WATER_JUMP_SPEED		3.5
-#define Z_UNDERFLOW             -32768.0
 
 // EXTERNAL FUNCTION PROTOTYPES --------------------------------------------
 
@@ -2456,29 +2455,65 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 		mo->Vel.Y *= fac;
 	}
 	const double VELOCITY_THRESHOLD = 5000;	// don't let it move faster than this. Fixed point overflowed at 32768 but that's too much to make this safe.
-	if (mo->Vel.LengthSquared() >= VELOCITY_THRESHOLD*VELOCITY_THRESHOLD)
+	if (mo->Level->i_compatflags2 & COMPATF2_EMULATEMIKOPORTALS)
+	{
+		// Clamp horizontal and vertical velocity independently so unbounded
+		// Mikoportal falling speed never scales down horizontal momentum.
+		DVector2 hvel = mo->Vel.XY();
+		if (hvel.LengthSquared() >= VELOCITY_THRESHOLD * VELOCITY_THRESHOLD)
+		{
+			hvel.MakeResize(VELOCITY_THRESHOLD);
+			mo->Vel.X = hvel.X;
+			mo->Vel.Y = hvel.Y;
+		}
+		mo->Vel.Z = clamp(mo->Vel.Z, -VELOCITY_THRESHOLD, VELOCITY_THRESHOLD);
+	}
+	else if (mo->Vel.LengthSquared() >= VELOCITY_THRESHOLD*VELOCITY_THRESHOLD)
 	{
 		mo->Vel.MakeResize(VELOCITY_THRESHOLD);
 	}
-	move = mo->Vel.XY();
-	// [RH] Carrying sectors didn't work with low speeds in BOOM. This is
-	// because BOOM relied on the speed being fast enough to accumulate
-	// despite friction. If the speed is too low, then its movement will get
-	// cancelled, and it won't accumulate to the desired speed.
 	mo->flags4 &= ~MF4_SCROLLMOVE;
-	if (fabs(scroll.X) > CARRYSTOPSPEED)
+	const bool strictBoomScroll = !!(mo->Level->i_compatflags2 & COMPATF2_BOOMSCROLLSTRICT);
+	if (strictBoomScroll)
 	{
-		scroll.X *= CARRYFACTOR;
-		mo->Vel.X += scroll.X;
-		mo->flags4 |= MF4_SCROLLMOVE;
+		if (scroll.X != 0)
+		{
+			mo->Vel.X += scroll.X * CARRYFACTOR;
+			mo->flags4 |= MF4_SCROLLMOVE;
+		}
+		if (scroll.Y != 0)
+		{
+			mo->Vel.Y += scroll.Y * CARRYFACTOR;
+			mo->flags4 |= MF4_SCROLLMOVE;
+		}
+		if (mo->flags4 & MF4_SCROLLMOVE)
+		{
+			mo->Vel.X = clamp(mo->Vel.X, -maxmove, maxmove);
+			mo->Vel.Y = clamp(mo->Vel.Y, -maxmove, maxmove);
+		}
+		move = mo->Vel.XY();
 	}
-	if (fabs(scroll.Y) > CARRYSTOPSPEED)
+	else
 	{
-		scroll.Y *= CARRYFACTOR;
-		mo->Vel.Y += scroll.Y;
-		mo->flags4 |= MF4_SCROLLMOVE;
+		move = mo->Vel.XY();
+		// [RH] Carrying sectors didn't work with low speeds in BOOM. This is
+		// because BOOM relied on the speed being fast enough to accumulate
+		// despite friction. If the speed is too low, then its movement will get
+		// cancelled, and it won't accumulate to the desired speed.
+		if (fabs(scroll.X) > CARRYSTOPSPEED)
+		{
+			scroll.X *= CARRYFACTOR;
+			mo->Vel.X += scroll.X;
+			mo->flags4 |= MF4_SCROLLMOVE;
+		}
+		if (fabs(scroll.Y) > CARRYSTOPSPEED)
+		{
+			scroll.Y *= CARRYFACTOR;
+			mo->Vel.Y += scroll.Y;
+			mo->flags4 |= MF4_SCROLLMOVE;
+		}
+		move += scroll;
 	}
-	move += scroll;
 
 	if (move.isZero())
 	{
@@ -2659,12 +2694,22 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 				}
 				else
 				{ // slide against another actor
+					// In vanilla Doom, P_SlideMove's stairstep fallback never zeroes a
+					// player/voodoo doll's horizontal momentum when blocked by another actor.
+					// Actor-gated Mikoportals (e.g. KDiKDiZD) rely on this to keep sliding
+					// once the blocking actor is removed. See #2037.
+					const bool keepMikoVel = (mo->Level->i_compatflags2 & COMPATF2_EMULATEMIKOPORTALS)
+						&& player != NULL
+						&& (mo->floorz <= MIKOPORTAL_Z_UNDERFLOW
+							|| mo->Sector->floorplane.ZatPoint(mo) <= MIKOPORTAL_Z_UNDERFLOW
+							|| (mo->Z() > mo->floorz && mo->Z() + mo->Vel.Z < MIKOPORTAL_Z_UNDERFLOW));
 					DVector2 t;
 					t.X = 0, t.Y = onestep.Y;
 					walkplane = P_CheckSlopeWalk (mo, t);
 					if (P_TryMove (mo, mo->Pos().XY() + t, true, walkplane, tm))
 					{
-						mo->Vel.X = 0;
+						if (!keepMikoVel)
+							mo->Vel.X = 0;
 					}
 					else
 					{
@@ -2672,11 +2717,13 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 						walkplane = P_CheckSlopeWalk (mo, t);
 						if (P_TryMove (mo, mo->Pos().XY() + t, true, walkplane, tm))
 						{
-							mo->Vel.Y = 0;
+							if (!keepMikoVel)
+								mo->Vel.Y = 0;
 						}
 						else
 						{
-							mo->Vel.X = mo->Vel.Y = 0;
+							if (!keepMikoVel)
+								mo->Vel.X = mo->Vel.Y = 0;
 						}
 					}
 					if (player && player->mo == mo)
@@ -2957,10 +3004,12 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 
 	mo->AddZ(mo->Vel.Z);
 
-	if (mo->Level->i_compatflags2 & COMPATF2_EMULATEMIKOPORTALS && mo->Z() < Z_UNDERFLOW)
+	bool wrappedMiko = false;
+	if ((mo->Level->i_compatflags2 & COMPATF2_EMULATEMIKOPORTALS) && mo->Z() < MIKOPORTAL_Z_UNDERFLOW)
 	{
-		mo->SetZ(mo->ceilingz);
+		mo->SetZ(P_WrapMikoportalZ(mo->Z()));
 		mo->Prev.Z = mo->Z();
+		wrappedMiko = true;
 	}
 
 	mo->CallFallAndSink(grav, oldfloorz);
@@ -3159,6 +3208,10 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 		{
 			mo->BlockingCeiling = mo->Sector;
 			mo->SetZ(mo->ceilingz - mo->Height);
+			if (wrappedMiko)
+			{
+				mo->Prev.Z = mo->Z();
+			}
 			if (mo->BounceFlags & BOUNCE_Ceilings)
 			{	// ceiling bounce
 				F3DFloor* ff = nullptr;
@@ -3166,12 +3219,16 @@ static void P_ZMovement (AActor *mo, double oldfloorz)
 				mo->FloorBounceMissile(ff != nullptr ? *ff->bottom.plane : mo->ceilingsector->ceilingplane, ff != nullptr);
 				/* if (!CanJump(mo)) */ return;
 			}
-			if (mo->flags & MF_SKULLFLY)
+			if (!(mo->Level->i_compatflags2 & COMPATF2_NOSOULCEILBOUNCE) && (mo->flags & MF_SKULLFLY))
 			{	// the skull slammed into something
 				mo->Vel.Z = -mo->Vel.Z;
 			}
 			if (mo->Vel.Z > 0)
 				mo->Vel.Z = 0;
+			if ((mo->Level->i_compatflags2 & COMPATF2_NOSOULCEILBOUNCE) && (mo->flags & MF_SKULLFLY))
+			{	// Zero upward velocity before negating so skulls do not bounce off ceilings
+				mo->Vel.Z = -mo->Vel.Z;
+			}
 			if ((mo->flags & MF_MISSILE) && !(mo->flags & MF_NOCLIP))
 			{
 				if (mo->flags3 & MF3_CEILINGHUGGER)
@@ -3285,6 +3342,8 @@ static void PlayerLandedMakeRumble(AActor* self, AActor *onmobj)
 	}
 }
 
+#if 0
+// this shouldn't be unused?
 static void PlayerDiedMakeRumble(AActor* self, AActor *source)
 {
 	IFVIRTUALPTR(self, AActor, PlayerDiedMakeRumble)
@@ -3293,6 +3352,7 @@ static void PlayerDiedMakeRumble(AActor* self, AActor *source)
 		VMCall(func, params, 2, nullptr, 0);
 	}
 }
+#endif
 
 //===========================================================================
 //
@@ -4867,7 +4927,9 @@ void AActor::Tick ()
 					}
 
 					waterheight = heightsec->floorplane.ZatPoint (pos);
-					if (waterheight > height && Z() >= waterheight)
+					if ((Level->i_compatflags2 & COMPATF2_BOOMSCROLLSTRICT)
+						? (waterheight <= height || Z() >= waterheight)
+						: (waterheight > height && Z() >= waterheight))
 					{
 						continue;
 					}
@@ -4879,9 +4941,10 @@ void AActor::Tick ()
 			}
 
 			// Some levels designed with Boom in mind actually want things to accelerate
-			// at neighboring scrolling sector boundaries. But it is only important for
-			// non-player objects.
-			if (player != NULL || !(Level->i_compatflags & COMPATF_BOOMSCROLL))
+			// at neighboring scrolling sector boundaries. Under strict Boom scroller
+			// compatibility, scrollers are additive for players and voodoo dolls as well.
+			if (!(Level->i_compatflags2 & COMPATF2_BOOMSCROLLSTRICT) &&
+				(player != NULL || !(Level->i_compatflags & COMPATF_BOOMSCROLL)))
 			{
 				if (countx > 1)
 				{
@@ -5648,7 +5711,6 @@ static AActor* SpawnClientSide(PClassActor* type, double x, double y, double z, 
 	if (!GetDefaultByType(type)->IsClientSide())
 	{
 		ThrowAbortException(X_OTHER, "Tried to spawn a non-clientside Actor from a clientside spawn function.");
-		return nullptr;
 	}
 
 	return AActor::StaticSpawn(currentVMLevel, type, { x, y, z }, (replace_t)flags);
@@ -8666,6 +8728,16 @@ const char *AActor::GetCharacterName() const
 	return GetTag();
 }
 
+bool AActor::CountsAsKill() const
+{
+	if (!(flags & MF_COUNTKILL)) return false;
+	if (flags & MF_FRIENDLY) return false;
+	if ((flags9 & MF9_COMPATSOULCOUNT) && Level != nullptr && (Level->i_compatflags2 & COMPATF2_NOCOUNTLOST))
+		return false; // do NOT count actor, if it has +COMPATSOULCOUNT and the comp flag COMPATF2_NOCOUNTLOST is set
+
+	return true;
+}
+
 void AActor::ClearCounters()
 {
 	if (CountsAsKill() && health > 0)
@@ -8818,7 +8890,7 @@ void PrintMiscActorInfo(AActor *query)
 
 		FLineSpecial *spec = P_GetLineSpecialInfo(query->special);
 
-		Printf("%s @ %p has the following flags:\n   flags: %x", query->GetTag(), query, query->flags.GetValue());
+		Printf("%s @ %p has the following flags:\n   flags: %x", query->GetTag(), static_cast<void*>(query), query->flags.GetValue());
 		for (flagi = 0; flagi <= 31; flagi++)
 			if (query->flags & ActorFlags::FromInt(1<<flagi)) Printf(" %s", FLAG_NAME(1<<flagi, flags));
 		Printf("\n   flags2: %x", query->flags2.GetValue());

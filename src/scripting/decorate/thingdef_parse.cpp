@@ -413,6 +413,12 @@ static void ParseUserVariable (FScanner &sc, PSymbolTable *symt, PClassActor *cl
 			FScriptPosition::ErrorCounter++;
 			maxelems = 1;
 		}
+		else if (uint64_t(maxelems) * type->Size > 0x7fffffff)
+		{
+			sc.ScriptMessage("Array size overflow. Total size must be less than 2GB");
+			FScriptPosition::ErrorCounter++;
+			maxelems = 1;
+		}
 		type = NewArray(type, maxelems);
 	}
 	sc.MustGetToken(';');

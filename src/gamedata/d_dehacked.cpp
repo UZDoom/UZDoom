@@ -1388,9 +1388,12 @@ static int PatchThing (int thingy, int flags)
 				di->Name = drop->TypeName;
 				di->Probability = 255;
 				di->Amount = -1;
+				// In vanilla Doom / DeHackEd, only Clip, Shotgun, SuperShotgun,
+				// and Chaingun halve their ammo when dropped.
+				di->NoModifyDrop = (drop->TypeName != NAME_Clip && drop->TypeName != NAME_Shotgun && drop->TypeName != NAME_SuperShotgun && drop->TypeName != NAME_Chaingun);
 				info->GetInfo()->DropItems = di;
 			}
-			else if ((int)val == -1)
+			else if ((int)val <= 0)
 			{
 				info->GetInfo()->DropItems = nullptr;
 			}
@@ -3415,11 +3418,6 @@ static bool DoDehPatch(int flags)
 	delete[] PatchFile;
 	if (!batchrun) Printf ("Patch installed\n");
 	return true;
-}
-
-static inline bool CompareLabel (const char *want, const uint8_t *have)
-{
-	return *(uint32_t *)want == *(uint32_t *)have;
 }
 
 static void UnloadDehSupp ()

@@ -20,10 +20,3 @@ target_include_directories(wildmidi INTERFACE ${CMAKE_CURRENT_SOURCE_DIR} PRIVAT
 use_fast_math(wildmidi)
 require_stricmp(wildmidi PRIVATE)
 require_strnicmp(wildmidi PRIVATE)
-
-if(COMPILER_IS_GNUC_COMPATIBLE)
-	target_compile_options(wildmidi
-	PRIVATE
-		"-Wall" "-Wextra" "-Wno-unused-parameter" "-fomit-frame-pointer"
-	)
-endif()

@@ -93,7 +93,7 @@ void S_SerializeSounds(FSerializer &arc);
 // these must retain their integer sound IDs because they are direct native functions for ZScript.
 void A_PlaySound(AActor *self, int soundid, int channel, double volume, int looping, double attenuation, int local, double pitch);
 void A_StartSound(AActor* self, int soundid, int channel, int flags, double volume, double attenuation,  double pitch, double startTime = 0.);
-static void S_SetListener(AActor *listenactor);
+// static void S_SetListener(AActor *listenactor);
 void S_SoundReset();
 void S_ResumeSound(bool state);
 void S_PauseSound(bool state1, bool state);

@@ -84,8 +84,9 @@ void DecompressorBase::DecompressionError(const char *error, ...) const
 	{
 		va_list argptr;
 		va_start(argptr, error);
-		throw FileSystemException(error, argptr);
+		FileSystemException ex(error, argptr);
 		va_end(argptr);
+		throw ex;
 	}
 }
 
