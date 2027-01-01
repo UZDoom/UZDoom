@@ -57,7 +57,6 @@ if( WIN32 )
 		dwmapi
 		gdi32
 		ole32
-		oleaut32
 		psapi
 		user32
 		winmm

@@ -33,6 +33,7 @@
 #include <stdexcept>
 #include <process.h>
 #include <time.h>
+#include <filesystem>
 #include <map>
 
 #include <stdarg.h>
@@ -41,8 +42,6 @@
 #include <windows.h>
 #include <dwmapi.h>
 #include <wincrypt.h>
-
-#include <shellapi.h>
 
 #include "hardware.h"
 #include "printf.h"
@@ -579,23 +578,32 @@ bool I_ChDir(const char* path)
 
 void I_OpenShellFolder(const char* infolder)
 {
-	auto len = GetCurrentDirectoryW(0, nullptr);
-	TArray<wchar_t> curdir(len + 1, true);
-	if (!GetCurrentDirectoryW(len + 1, curdir.Data()))
-	{
-		Printf("Unable to retrieve current directory\n");
-	}
-	else if (SetCurrentDirectoryW(WideString(infolder).c_str()))
+	std::error_code ec;
+	std::filesystem::path p = std::filesystem::absolute(WideString(infolder), ec);
+	if (!ec && std::filesystem::is_directory(p, ec))
 	{
 		if (longsavemessages)
 			Printf("Opening folder: %s\n", infolder);
-		ShellExecuteW(NULL, L"open", L"explorer.exe", L".", NULL, SW_SHOWNORMAL);
-		SetCurrentDirectoryW(curdir.Data());
+
+		FString fullpath(p.wstring().c_str());
+		FixPathSeperator(fullpath);
+		fullpath.Substitute("%", "%25");
+		fullpath.Substitute(" ", "%20");
+		fullpath.Substitute("#", "%23");
+
+		FString url = fullpath.IndexOf("//") == 0
+			? FString("file:") + fullpath
+			: FString("file:///") + fullpath;
+
+		if (!SDL_OpenURL(url.GetChars()))
+		{
+			Printf("Unable to open folder '%s': %s\n", infolder, SDL_GetError());
+		}
 	}
 	else
 	{
 		if (longsavemessages)
-			Printf("Unable to open directory '%s\n", infolder);
+			Printf("Unable to open directory '%s'\n", infolder);
 		else
 			Printf("Unable to open requested directory\n");
 	}
@@ -603,11 +611,21 @@ void I_OpenShellFolder(const char* infolder)
 
 FString FStringTable::GetSystemLocale()
 {
-	wchar_t LocaleName[LOCALE_NAME_MAX_LENGTH];
-
-	if (GetUserDefaultLocaleName(LocaleName, LOCALE_NAME_MAX_LENGTH) > 0)
+	int count = 0;
+	if (SDL_Locale **locales = SDL_GetPreferredLocales(&count))
 	{
-		return FString(LocaleName);
+		FString result;
+		if (count > 0 && locales[0] && locales[0]->language)
+		{
+			result = locales[0]->language;
+			if (locales[0]->country && locales[0]->country[0] != '\0')
+			{
+				result.AppendFormat("-%s", locales[0]->country);
+			}
+		}
+		SDL_free(locales);
+		if (result.IsNotEmpty())
+			return result;
 	}
 
 	return "en-US";

@@ -33,7 +33,6 @@
 #include <csignal>
 
 #include <processenv.h>
-#include <shellapi.h>
 #include <VersionHelpers.h>
 
 #ifdef _MSC_VER
@@ -275,23 +274,6 @@ int DoMain (HINSTANCE hInstance)
 	timeBeginPeriod (TimerPeriod);
 	atexit([](){ timeEndPeriod(TimerPeriod); });
 
-	// Figure out what directory the program resides in.
-	WCHAR progbuff[1024];
-	if (GetModuleFileNameW(nullptr, progbuff, sizeof progbuff) == 0)
-	{
-		MessageBoxA(nullptr, "Fatal", "Could not determine program location.", MB_ICONEXCLAMATION|MB_OK);
-		exit(-1);
-	}
-
-	progbuff[1023] = '\0';
-	if (auto lastsep = wcsrchr(progbuff, '\\'))
-	{
-		lastsep[1] = '\0';
-	}
-
-	progdir = progbuff;
-	FixPathSeperator(progdir);
-
 	SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_IDENTIFIER_STRING, APPID);
 	const FString iconId = FStringf("%d", IDI_ICON1);
 	SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, iconId.GetChars());
@@ -306,6 +288,18 @@ int DoMain (HINSTANCE hInstance)
 	snprintf(BackendBuffer, sizeof(BackendBuffer), "SDL (%d.%d.%d)",
 		SDL_VERSIONNUM_MAJOR(sdlVer), SDL_VERSIONNUM_MINOR(sdlVer), SDL_VERSIONNUM_MICRO(sdlVer));
 
+	// Figure out what directory the program resides in.
+	const char *basepath = SDL_GetBasePath();
+	if (basepath == nullptr)
+	{
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Fatal", "Could not determine program location.", nullptr);
+		SDL_Quit();
+		return -1;
+	}
+
+	progdir = basepath;
+	FixPathSeperator(progdir);
+
 	CoInitialize (NULL);
 	atexit ([](){ CoUninitialize(); }); // beware of calling convention.
 
@@ -315,62 +309,35 @@ int DoMain (HINSTANCE hInstance)
 
 	if (Win32_CheckForRestart())
 	{
-		HMODULE hModule = GetModuleHandleW(NULL);
 		WCHAR path[MAX_PATH];
-		GetModuleFileNameW(hModule, path, MAX_PATH);
+		DWORD pathLen = GetModuleFileNameW(nullptr, path, MAX_PATH);
 
-		// [Sal] The exe name is an argument, too.
-		// We have to manually skip it when using GetCommandLineW.
-		// (I am making my distaste for this feature known)
-		const WCHAR *cmd_line = GetCommandLineW();
-
-		while (*cmd_line == ' ' || *cmd_line == '\t')
+		TArray<FString> argStrings;
+		argStrings.Reserve(__argc);
+		argStrings.Push((pathLen > 0 && pathLen < MAX_PATH) ? FString(path) : FString(__wargv[0]));
+		for (int i = 1; i < __argc; i++)
 		{
-			// skip leading whitespace
-			*cmd_line++;
+			argStrings.Push(FString(__wargv[i]));
 		}
 
-		if (*cmd_line == '"')
+		TArray<const char *> processArgs;
+		processArgs.Reserve(argStrings.Size() + 1);
+		for (const FString &arg : argStrings)
 		{
-			// skip opening quote
-			*cmd_line++;
+			processArgs.Push(arg.GetChars());
+		}
+		processArgs.Push(nullptr);
 
-			// skip until reaching another quote
-			while (*cmd_line)
+		if (SDL_PropertiesID props = SDL_CreateProperties())
+		{
+			SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, processArgs.Data());
+			SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+			if (SDL_Process *proc = SDL_CreateProcessWithProperties(props))
 			{
-				if (*cmd_line == '"')
-				{
-					// skip the closing quote
-					*cmd_line++;
-					break;
-				}
-
-				*cmd_line++;
+				SDL_DestroyProcess(proc);
 			}
+			SDL_DestroyProperties(props);
 		}
-		else
-		{
-			// skip until reaching whitespace
-			while (*cmd_line)
-			{
-				if (*cmd_line == ' ' || *cmd_line == '\t')
-				{
-					break;
-				}
-
-				*cmd_line++;
-			}
-		}
-
-		while (*cmd_line == ' ' || *cmd_line == '\t')
-		{
-			// skip EVEN MORE whitespace
-			*cmd_line++;
-		}
-
-		// cmd_line should be at the first real argument now!
-
-		ShellExecuteW(nullptr, L"open", path, cmd_line, nullptr, SW_SHOWNORMAL);
 	}
 
 	SDL_Quit();
