@@ -290,6 +290,11 @@ jobs:
         if [ -n "$BUILD_OPTS" ]; then
           read -r -a extra_args <<< "$BUILD_OPTS"
         fi
+        if [[ -f build/sdl3.zip ]]; then
+          7z x -y build/sdl3.zip -obuild/sdl3
+          sdl3_dir=$(cygpath -m "$PWD"/build/sdl3/SDL3-*/cmake)
+          extra_args+=( "-DSDL3_DIR=$sdl3_dir" )
+        fi
         cmake \
           -B build \
           -S . \
@@ -353,6 +358,11 @@ jobs:
         unzip_to_staging oalsoft.zip 'bin/Win64/soft_oal.dll$'
         unzip_to_staging sndfile.zip 'bin/sndfile.dll$'
         unzip_to_staging libcurl.zip 'bin/libcurl.*.dll$'
+        sdl3_arch="x64"
+        if [[ "${{ runner.arch }}" == "ARM64" ]]; then
+          sdl3_arch="arm64"
+        fi
+        unzip_to_staging sdl3.zip "lib/${sdl3_arch}/SDL3.dll$"
 
         cd staging
 

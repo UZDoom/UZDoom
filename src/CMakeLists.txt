@@ -50,19 +50,15 @@ endif()
 
 if( WIN32 )
 	set( PROJECT_LIBRARIES
-		Xinput
 		advapi32
 		comctl32
 		comdlg32
 		dbghelp
-		dinput8
 		dwmapi
-		dxguid
 		gdi32
 		ole32
 		oleaut32
 		psapi
-		setupapi
 		user32
 		winmm
 		ws2_32
@@ -72,12 +68,6 @@ if( WIN32 )
 	if( COMPILER_ID STREQUAL "MSVC" )
 		list(APPEND PROJECT_LIBRARIES legacy_stdio_definitions)
 	endif()
-
-	if( COMPILER_ID STREQUAL "GNU" )
-		if( DX_dxguid_LIBRARY )
-			list( APPEND PROJECT_LIBRARIES "${DX_dxguid_LIBRARY}" )
-		endif()
-	endif()
 else()
 	if( APPLE )
 		# Prevent inclusion of fp.h and FixMath.h from Carbon framework
@@ -86,20 +76,11 @@ else()
 		#  - redefinition of 'pi' as different kind of symbol
 		add_definitions( -D__FP__ -D__FIXMATH__ )
 	endif()
+endif()
 
-	if ( NOT WIN32 )
-		option( NO_SDL_JOYSTICK "Disable SDL joystick support (Not applicable to Windows)" OFF )
-		if ( NO_SDL_JOYSTICK )
-			add_definitions( -DNO_SDL_JOYSTICK=1 )
-		endif()
-	endif()
-
-	# Non-Windows version also needs SDL except native OS X backend
-	if( NOT APPLE OR NOT OSX_COCOA_BACKEND )
-		find_package( SDL3 REQUIRED CONFIG COMPONENTS SDL3 )
-		list( APPEND PROJECT_LIBRARIES SDL3::SDL3 )
-	endif()
-
+if( NOT APPLE OR NOT OSX_COCOA_BACKEND )
+	find_package( SDL3 REQUIRED CONFIG COMPONENTS SDL3 )
+	list( APPEND PROJECT_LIBRARIES SDL3::SDL3 )
 endif()
 
 if( NOT NO_OPENAL )
@@ -349,27 +330,10 @@ endif()
 # Start defining source files for ZDoom
 set( PLAT_WIN32_SOURCES
 	win32/i_steam.cpp
-	common/platform/win32/hardware.cpp
-	common/platform/win32/i_input.cpp
-	common/platform/win32/i_keyboard.cpp
-	common/platform/win32/i_mouse.cpp
-	common/platform/win32/i_dijoy.cpp
-	common/platform/win32/i_rawps2.cpp
-	common/platform/win32/i_xinput.cpp
 	common/platform/win32/i_main.cpp
-	common/platform/win32/i_mainwindow.cpp
 	common/platform/win32/i_system.cpp
 	common/platform/win32/i_specialpaths.cpp
-	common/platform/win32/st_start.cpp
-	common/platform/win32/gl_sysfb.cpp
-	common/platform/win32/base_sysfb.cpp
-	common/platform/win32/win32basevideo.cpp
-	common/platform/win32/win32glvideo.cpp
 	)
-
-if (HAVE_VULKAN)
-	list (APPEND PLAT_WIN32_SOURCES common/platform/win32/win32vulkanvideo.cpp )
-endif()
 
 # todo: implement an actual crash catcher for ARM
 # for now this is purely experimental
@@ -411,9 +375,9 @@ set( PLAT_COCOA_SOURCES
 	common/platform/posix/cocoa/st_start.mm )
 
 if( WIN32 )
-	set( SYSTEM_SOURCES_DIR common/platform common/platform/win32 )
-	set( SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} )
-	set( OTHER_SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_SDL_SOURCES} ${PLAT_POSIX_SDL_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
+	set( SYSTEM_SOURCES_DIR common/platform common/platform/win32 common/platform/sdl )
+	set( SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} ${PLAT_SDL_SOURCES} )
+	set( OTHER_SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_POSIX_SDL_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
 
 	message("apple ${COMPILER_ID} ${CMAKE_CXX_COMPILER_ID}")
 	if( NOT ( COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" ) )
