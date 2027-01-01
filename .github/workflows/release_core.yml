@@ -46,6 +46,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
+          submodules: recursive
 
       - name: Update Tag
         if: ${{ inputs.preview }}
@@ -60,10 +61,17 @@ jobs:
           sudo apt-get update
           sudo apt-get -q install -y tarlz
 
+          PFX=UZDoom-${{ inputs.title }}
           cmake -P cmake/UpdateRevision.cmake $PWD/src/gitinfo.h
 
-          git archive --format=tar HEAD > source.tar
-          tar --append src/gitinfo.h -f source.tar
+          git archive --format=tar --prefix=$PFX/ HEAD > source.tar
+          tar --append src/gitinfo.h --transform "s|^|$PFX/|" -f source.tar
+
+          git submodule foreach --quiet --recursive '
+            git archive --format=tar --prefix="'$PFX'/$displaypath/" HEAD > temp.tar
+            tar --concatenate --file="$toplevel/source.tar" temp.tar
+            rm -f temp.tar
+          '
 
           tarlz -z source.tar
 

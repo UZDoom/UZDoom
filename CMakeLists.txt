@@ -131,6 +131,36 @@ list( APPEND CMAKE_MODULE_PATH ${CMAKE_SOURCE_DIR}/cmake )
 include( FindPackageHandleStandardArgs )
 include( CheckSourceCompiles )
 
+# best-effort submodule checkout:
+# only does it once, doesn't overwrite local changes, and warns if something is unexpected.
+option(UPDATE_SUBMODULES ON)
+mark_as_advanced(UPDATE_SUBMODULES)
+find_package(Git)
+if(UPDATE_SUBMODULES AND GIT_FOUND)
+	execute_process(
+		COMMAND ${GIT_EXECUTABLE} submodule status
+		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+		OUTPUT_VARIABLE LINES
+		OUTPUT_STRIP_TRAILING_WHITESPACE
+	)
+	string(REPLACE "\r\n" "\n" LINES "${LINES}")
+	string(REPLACE "\n" ";" LINES "${LINES}")
+	foreach(line IN LISTS LINES)
+		if(line MATCHES "^ *([-+ U])[0-9a-fA-F]+ ([^ \r]+)")
+			if(CMAKE_MATCH_1 STREQUAL "-")
+				execute_process(
+					COMMAND ${GIT_EXECUTABLE} submodule update --init --recursive "${CMAKE_MATCH_2}"
+					WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+				)
+			elseif(CMAKE_MATCH_1 STREQUAL " ")
+				message(STATUS "up-to-date: ${CMAKE_MATCH_2}")
+			else()
+				message(WARNING "skipping submodule ${CMAKE_MATCH_2} (${CMAKE_MATCH_1})")
+			endif()
+		endif()
+	endforeach()
+endif()
+
 # Support cross compiling
 option( FORCE_CROSSCOMPILE "Turn on cross compiling." NO )
 if( FORCE_CROSSCOMPILE )
