@@ -112,6 +112,11 @@ CCMD(vid_list_sdl_render_drivers)
 	}
 }
 
+#ifdef _WIN32
+extern void I_ApplyWin32WindowTheme(void *hwnd, bool dark);
+#endif
+void I_UpdateWindowTheme();
+
 // PRIVATE DATA DEFINITIONS ------------------------------------------------
 
 namespace Priv
@@ -233,6 +238,7 @@ namespace Priv
 		{
 			// Enforce minimum size limit
 			SDL_SetWindowMinimumSize(Priv::window, VID_MIN_WIDTH, VID_MIN_HEIGHT);
+			I_UpdateWindowTheme();
 		}
 	}
 
@@ -351,6 +357,17 @@ private:
 SDL_Window *I_GetSDLWindow()
 {
 	return Priv::window;
+}
+
+void I_UpdateWindowTheme()
+{
+#ifdef _WIN32
+	if (Priv::window != nullptr)
+	{
+		void *hwnd = SDL_GetPointerProperty(SDL_GetWindowProperties(Priv::window), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr);
+		I_ApplyWin32WindowTheme(hwnd, SDL_GetSystemTheme() == SDL_SYSTEM_THEME_DARK);
+	}
+#endif
 }
 
 #ifdef HAVE_VULKAN

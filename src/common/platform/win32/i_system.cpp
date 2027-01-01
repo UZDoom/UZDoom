@@ -39,6 +39,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <dwmapi.h>
 #include <wincrypt.h>
 
 #include <shellapi.h>
@@ -610,4 +611,22 @@ FString FStringTable::GetSystemLocale()
 	}
 
 	return "en-US";
+}
+
+void I_ApplyWin32WindowTheme(void *hwndPtr, bool dark)
+{
+	HWND hwnd = static_cast<HWND>(hwndPtr);
+	if (hwnd == nullptr)
+		return;
+
+	BOOL useDark = dark ? TRUE : FALSE;
+	if (FAILED(DwmSetWindowAttribute(hwnd, 20 /* DWMWA_USE_IMMERSIVE_DARK_MODE */, &useDark, sizeof(useDark))))
+	{
+		DwmSetWindowAttribute(hwnd, 19 /* DWMWA_USE_IMMERSIVE_DARK_MODE_BEFORE_20H1 */, &useDark, sizeof(useDark));
+	}
+
+	if (IsWindowVisible(hwnd))
+	{
+		SetWindowPos(hwnd, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	}
 }

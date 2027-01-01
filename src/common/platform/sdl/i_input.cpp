@@ -234,6 +234,7 @@ static const TMap<SDL_Scancode, uint8_t> KeyScanToDIK(InitKeyScanMap());
 
 extern SDL_Window *I_GetSDLWindow();
 extern void ProcessSDLWindowEvent(const SDL_WindowEvent &);
+extern void I_UpdateWindowTheme();
 #ifdef _WIN32
 extern void Win32_CheckCrashAPC();
 #endif
@@ -449,6 +450,10 @@ void MessagePump (const SDL_Event &sev)
 	{
 	case SDL_EVENT_QUIT:
 		throw CExitEvent(0);
+
+	case SDL_EVENT_SYSTEM_THEME_CHANGED:
+		I_UpdateWindowTheme();
+		break;
 
 	case SDL_EVENT_MOUSE_BUTTON_DOWN:
 	case SDL_EVENT_MOUSE_BUTTON_UP:
