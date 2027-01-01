@@ -215,7 +215,7 @@ jobs:
             verify="echo '${hash} ${file}' | sha256sum -c -"
             if [ -f "$file" ]; then
               printf 'found: %s\n' "$(sha256sum "${file}")"
-              if $verify ; then
+              if bash -c "$verify" ; then
                 echo Skipping
                 continue
               else
