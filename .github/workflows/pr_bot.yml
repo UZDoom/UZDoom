@@ -135,7 +135,6 @@ jobs:
 
             // notify about subtree edits in quibbles section
             const subtrees = [
-              "libraries/Translation/",
             ];
             for (const subtree of subtrees)
             {
