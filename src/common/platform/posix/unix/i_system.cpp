@@ -352,22 +352,6 @@ bool I_PickIWad (bool showwin, FStartupSelectionInfo& info)
 #endif
 }
 
-void I_PutInClipboard (const char *str)
-{
-	SDL_SetClipboardText(str);
-}
-
-FString I_GetFromClipboard (bool use_primary_selection)
-{
-	if(char *ret = SDL_GetClipboardText())
-	{
-		FString text(ret);
-		SDL_free(ret);
-		return text;
-	}
-	return "";
-}
-
 FString I_GetCWD()
 {
 	char* curdir = getcwd(NULL,0);

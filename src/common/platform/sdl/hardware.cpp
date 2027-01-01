@@ -23,7 +23,6 @@
 */
 
 #include <SDL3/SDL.h>
-#include <signal.h>
 
 #include "c_console.h"
 #include "c_dispatch.h"
@@ -36,9 +35,11 @@
 IVideo *Video;
 
 void I_RestartRenderer();
+void I_ResetNativeMouse();
 
 void I_ShutdownGraphics ()
 {
+	I_ResetNativeMouse();
 	if (screen)
 	{
 		DFrameBuffer *s = screen;
@@ -48,6 +49,7 @@ void I_ShutdownGraphics ()
 	if (Video)
 		delete Video, Video = NULL;
 
+	I_SetCursor(nullptr);
 	SDL_QuitSubSystem (SDL_INIT_VIDEO);
 }
 

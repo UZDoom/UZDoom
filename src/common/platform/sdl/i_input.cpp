@@ -48,6 +48,9 @@ bool GUICapture;
 static bool NativeMouse = true;
 
 CVAR (Bool, use_mouse, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+CVAR (Bool, m_swapbuttons, false, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+CVAR (Bool, k_allowfullscreentoggle, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
+CVAR (Bool, k_mergekeys, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG)
 CUSTOM_CVARD (Int, joykey_stop_conflict, -1, CVAR_ARCHIVE|CVAR_GLOBALCONFIG,
 	"Detect joypad/keyboard conflicts, dropping events as needed. "
 	"Useful for handheld PCs such as the SteamDeck. "
@@ -59,6 +62,7 @@ CUSTOM_CVARD (Int, joykey_stop_conflict, -1, CVAR_ARCHIVE|CVAR_GLOBALCONFIG,
 }
 
 extern int WaitingForKey;
+extern bool ToggleFullscreen;
 
 static const SDL_Keycode DIKToKeySym[256] =
 {
@@ -151,7 +155,7 @@ static const SDL_Scancode DIKToKeyScan[256] =
 	SDL_SCANCODE_KP_8,       SDL_SCANCODE_KP_9,         SDL_SCANCODE_KP_MINUS,     SDL_SCANCODE_KP_4,
 	SDL_SCANCODE_KP_5,       SDL_SCANCODE_KP_6,         SDL_SCANCODE_KP_PLUS,      SDL_SCANCODE_KP_1,
 	SDL_SCANCODE_KP_2,       SDL_SCANCODE_KP_3,         SDL_SCANCODE_KP_0,         SDL_SCANCODE_KP_PERIOD,
-	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_F11,
+	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_NONUSBACKSLASH, SDL_SCANCODE_F11,
 	SDL_SCANCODE_F12,        SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
 	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
 	SDL_SCANCODE_UNKNOWN,    SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,      SDL_SCANCODE_UNKNOWN,
@@ -205,9 +209,6 @@ static TMap<SDL_Keycode, uint8_t> InitKeySymMap ()
 		KeySymToDIK[DIKToKeySym[i]] = i;
 	}
 	KeySymToDIK[0] = 0;
-	KeySymToDIK[SDLK_RSHIFT] = DIK_LSHIFT;
-	KeySymToDIK[SDLK_RCTRL] = DIK_LCONTROL;
-	KeySymToDIK[SDLK_RALT] = DIK_LMENU;
 	// Depending on your Linux flavor, you may get SDLK_PRINT or SDLK_SYSREQ
 	KeySymToDIK[SDLK_PRINTSCREEN] = DIK_SYSRQ;
 
@@ -223,6 +224,9 @@ static TMap<SDL_Scancode, uint8_t> InitKeyScanMap ()
 	{
 		KeyScanToDIK[DIKToKeyScan[i]] = i;
 	}
+	KeyScanToDIK[SDL_SCANCODE_UNKNOWN] = 0;
+	KeyScanToDIK[SDL_SCANCODE_PRINTSCREEN] = DIK_SYSRQ;
+	KeyScanToDIK[SDL_SCANCODE_NONUSHASH] = DIK_BACKSLASH;
 
 	return KeyScanToDIK;
 }
@@ -230,6 +234,34 @@ static const TMap<SDL_Scancode, uint8_t> KeyScanToDIK(InitKeyScanMap());
 
 extern SDL_Window *I_GetSDLWindow();
 extern void ProcessSDLWindowEvent(const SDL_WindowEvent &);
+#ifdef _WIN32
+extern void Win32_CheckCrashAPC();
+#endif
+
+void I_PutInClipboard (const char *str)
+{
+	SDL_SetClipboardText(str);
+}
+
+FString I_GetFromClipboard (bool use_primary_selection)
+{
+#ifdef _WIN32
+	if (use_primary_selection)
+		return "";
+#else
+	(void)use_primary_selection;
+#endif
+	if (char *ret = SDL_GetClipboardText())
+	{
+		FString text(ret);
+		SDL_free(ret);
+#ifdef _WIN32
+		text.Substitute("\r\n", "\n");
+#endif
+		return text;
+	}
+	return "";
+}
 
 static void I_CheckGUICapture ()
 {
@@ -291,8 +323,28 @@ static void MouseRead ()
 	PostMouseMove (ix, iy);
 }
 
+void I_ResetNativeMouse ()
+{
+	if (!NativeMouse)
+	{
+		NativeMouse = true;
+		SDL_ShowCursor();
+		if (SDL_Window *win = I_GetSDLWindow())
+		{
+			SDL_SetWindowRelativeMouseMode(win, false);
+		}
+	}
+}
+
 static void I_CheckNativeMouse ()
 {
+	SDL_Window *win = I_GetSDLWindow();
+	if (win == nullptr)
+	{
+		NativeMouse = true;
+		return;
+	}
+
 	bool focus = SDL_GetKeyboardFocus() != NULL;
 
 	bool captureModeInGame = sysCallbacks.CaptureModeInGame && sysCallbacks.CaptureModeInGame();
@@ -305,18 +357,15 @@ static void I_CheckNativeMouse ()
 	{
 		NativeMouse = wantNative;
 		if (wantNative)
-			SDL_ShowCursor();
-		else
-			SDL_HideCursor();
-
-		if (SDL_Window *win = I_GetSDLWindow())
 		{
-			if (wantNative) {
-				SDL_SetWindowRelativeMouseMode (win, false);
-			} else {
-				SDL_GetRelativeMouseState (NULL, NULL);
-				SDL_SetWindowRelativeMouseMode (win, true);
-			}
+			SDL_ShowCursor();
+			SDL_SetWindowRelativeMouseMode (win, false);
+		}
+		else
+		{
+			SDL_HideCursor();
+			SDL_GetRelativeMouseState (NULL, NULL);
+			SDL_SetWindowRelativeMouseMode (win, true);
 		}
 	}
 }
@@ -330,7 +379,6 @@ void MessagePump (const SDL_Event &sev)
 	{
 		const int threshold = 1;
 
-		static SDL_Window *window;
 		static Uint64 eventTimestamp;
 		static bool seenKeyEvent, seenJoyEvent;
 		static int duplicateEvents;
@@ -360,7 +408,6 @@ void MessagePump (const SDL_Event &sev)
 			{
 				case SDL_EVENT_KEY_DOWN:
 					seenKeyEvent = true;
-					if (!window) window = SDL_GetWindowFromID(sev.key.windowID);
 					break;
 				case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
 				case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
@@ -373,6 +420,7 @@ void MessagePump (const SDL_Event &sev)
 				joykey_stop_conflict = 1;
 
 				// TODO: use CustomMessageBox https://github.com/ZDoom/gzdoom/pull/1821
+				SDL_Window *window = I_GetSDLWindow();
 				if (window) SDL_HideWindow(window);
 				SDL_ShowSimpleMessageBox(
 					SDL_MESSAGEBOX_INFORMATION,
@@ -409,7 +457,14 @@ void MessagePump (const SDL_Event &sev)
 		{
 			event.type = sev.type == SDL_EVENT_MOUSE_BUTTON_DOWN ? EV_KeyDown : EV_KeyUp;
 
-			switch (sev.button.button)
+			Uint8 button = sev.button.button;
+			if (m_swapbuttons)
+			{
+				if (button == SDL_BUTTON_LEFT) button = SDL_BUTTON_RIGHT;
+				else if (button == SDL_BUTTON_RIGHT) button = SDL_BUTTON_LEFT;
+			}
+
+			switch (button)
 			{
 			case SDL_BUTTON_LEFT:	event.data1 = KEY_MOUSE1;		break;
 			case SDL_BUTTON_MIDDLE:	event.data1 = KEY_MOUSE3;		break;
@@ -430,12 +485,9 @@ void MessagePump (const SDL_Event &sev)
 		}
 		else if ((sev.button.button >= SDL_BUTTON_LEFT && sev.button.button <= SDL_BUTTON_X2))
 		{
-			float x, y;
-			SDL_GetMouseState(&x, &y);
-
 			event.type = EV_GUI_Event;
-			event.data1 = static_cast<int>(x);
-			event.data2 = static_cast<int>(y);
+			event.data1 = static_cast<int>(sev.button.x);
+			event.data2 = static_cast<int>(sev.button.y);
 
 			screen->ScaleCoordsFromWindow(event.data1, event.data2);
 
@@ -530,6 +582,13 @@ void MessagePump (const SDL_Event &sev)
 	case SDL_EVENT_KEY_DOWN:
 	case SDL_EVENT_KEY_UP:
 		if (joykey_stop_conflict > 0 && sev.type == SDL_EVENT_KEY_DOWN) break;
+		if (k_allowfullscreentoggle && sev.type == SDL_EVENT_KEY_DOWN && !sev.key.repeat
+			&& (sev.key.key == SDLK_RETURN || sev.key.key == SDLK_KP_ENTER)
+			&& (SDL_GetModState() & SDL_KMOD_ALT))
+		{
+			ToggleFullscreen = !ToggleFullscreen;
+			break;
+		}
 		if (!GUICapture)
 		{
 			if (sev.key.repeat)
@@ -539,14 +598,30 @@ void MessagePump (const SDL_Event &sev)
 
 			event.type = sev.type == SDL_EVENT_KEY_DOWN ? EV_KeyDown : EV_KeyUp;
 
+#ifdef _WIN32
+			// Windows historically bound keys by hardware DirectInput scancode, so preserve existing bindings
+			if (const uint8_t *scanDik = KeyScanToDIK.CheckKey (sev.key.scancode); scanDik && *scanDik)
+				event.data1 = *scanDik;
+			else if (const uint8_t *dik = KeySymToDIK.CheckKey (sev.key.key); dik && *dik)
+				event.data1 = *dik;
+#else
 			// Try to look up our key mapped key for conversion to DirectInput.
 			// If that fails, then we'll do a lookup against the scan code,
 			// which may not return the right key, but at least the key should
 			// work in the game.
-			if (const uint8_t *dik = KeySymToDIK.CheckKey (sev.key.key))
+			if (const uint8_t *dik = KeySymToDIK.CheckKey (sev.key.key); dik && *dik)
 				event.data1 = *dik;
-			else if (const uint8_t *dik = KeyScanToDIK.CheckKey (sev.key.scancode))
-				event.data1 = *dik;
+			else if (const uint8_t *scanDik = KeyScanToDIK.CheckKey (sev.key.scancode); scanDik && *scanDik)
+				event.data1 = *scanDik;
+#endif
+
+			if (k_mergekeys)
+			{
+				if (event.data1 == DIK_NUMPADENTER || event.data1 == DIK_RMENU || event.data1 == DIK_RCONTROL)
+					event.data1 &= 0x7F;
+				else if (event.data1 == DIK_RSHIFT)
+					event.data1 = DIK_LSHIFT;
+			}
 
 			if (event.data1)
 			{
@@ -600,6 +675,15 @@ void MessagePump (const SDL_Event &sev)
 			case SDLK_F10:		event.data1 = GK_F10;		break;
 			case SDLK_F11:		event.data1 = GK_F11;		break;
 			case SDLK_F12:		event.data1 = GK_F12;		break;
+			case SDLK_KP_9:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_PGUP;	break;
+			case SDLK_KP_3:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_PGDN;	break;
+			case SDLK_KP_1:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_END;	break;
+			case SDLK_KP_7:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_HOME;	break;
+			case SDLK_KP_4:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_LEFT;	break;
+			case SDLK_KP_6:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_RIGHT;	break;
+			case SDLK_KP_8:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_UP;	break;
+			case SDLK_KP_2:		if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_DOWN;	break;
+			case SDLK_KP_PERIOD:	if (!(kmod & SDL_KMOD_NUM)) event.data1 = GK_DEL;	break;
 			default:
 				if (sev.key.key < 256u)
 				{
@@ -607,7 +691,7 @@ void MessagePump (const SDL_Event &sev)
 				}
 				break;
 			}
-			if (event.data1 < 128)
+			if (event.data1 > 0 && event.data1 < 128)
 			{
 				event.data1 = toupper(event.data1);
 				D_PostEvent (&event);
@@ -619,16 +703,22 @@ void MessagePump (const SDL_Event &sev)
 		if (joykey_stop_conflict > 0 && sev.type == SDL_EVENT_TEXT_INPUT) break;
 		if (GUICapture && sev.text.text)
 		{
-			int size;
-
-			int unichar = utf8_decode((const uint8_t*)sev.text.text, &size);
-			if (size != 4)
+			const uint8_t *p = reinterpret_cast<const uint8_t*>(sev.text.text);
+			const int16_t altDown = !!(SDL_GetModState() & SDL_KMOD_ALT);
+			while (*p != '\0')
 			{
-				event.type = EV_GUI_Event;
-				event.subtype = EV_GUI_Char;
-				event.data1 = (int16_t)unichar;
-				event.data2 = !!(SDL_GetModState() & SDL_KMOD_ALT);
-				D_PostEvent (&event);
+				int size = 0;
+				int unichar = utf8_decode(p, &size);
+				if (size <= 0) break;
+				p += size;
+				if (unichar >= 0 && size != 4)
+				{
+					event.type = EV_GUI_Event;
+					event.subtype = EV_GUI_Char;
+					event.data1 = static_cast<int16_t>(unichar);
+					event.data2 = altDown;
+					D_PostEvent (&event);
+				}
 			}
 		}
 		break;
@@ -698,6 +788,9 @@ void MessagePump (const SDL_Event &sev)
 
 void I_GetEvent ()
 {
+#ifdef _WIN32
+	Win32_CheckCrashAPC();
+#endif
 	SDL_Event sev;
 
 	while (SDL_PollEvent (&sev))

@@ -30,7 +30,9 @@
 #include "cmdlib.h"
 #include "d_eventbase.h"
 #include "i_input.h"
+#include "i_interface.h"
 #include "keydef.h"
+#include "m_argv.h"
 #include "m_joy.h"
 #include "tarray.h"
 #include "zstring.h"
@@ -58,9 +60,12 @@ public:
 	InstanceID(instanceID),
 	Multiplier(JOYSENSITIVITY_DEFAULT),
 	Enabled(true),
+	NumAxes(0),
+	NumHats(0),
 	Haptics(0),
 	HapticsStrength(JOYHAPSTRENGTH_DEFAULT),
-	SettingsChanged(false)
+	SettingsChanged(false),
+	ConfigLoaded(false)
 	{
 		if (SDL_IsGamepad(InstanceID))
 		{
@@ -97,7 +102,7 @@ public:
 				SetDefaultConfig();
 			}
 		}
-		M_LoadJoystickConfig(this);
+		LoadConfigIfNeeded();
 	}
 	~SDLInputJoystick()
 	{
@@ -114,11 +119,21 @@ public:
 		return Device != NULL || Mapping != NULL;
 	}
 
+	void LoadConfigIfNeeded()
+	{
+		if (!ConfigLoaded && !SettingsChanged && IsValid() && sysCallbacks.GetConfig && sysCallbacks.GetConfig() != nullptr)
+		{
+			M_LoadJoystickConfig(this);
+			ConfigLoaded = true;
+		}
+	}
+
 	FString GetName()
 	{
-		return (Mapping)
+		const char *name = (Mapping)
 			? SDL_GetGamepadName(Mapping)
 			: SDL_GetJoystickName(Device);
+		return name ? name : "";
 	}
 	float GetSensitivity()
 	{
@@ -249,7 +264,7 @@ public:
 
 	void Rumble(float high_freq, float low_freq, float left_trig, float right_trig)
 	{
-		uint16_t duration_ms = -1; // turn on for max time (we'll turn it off later ourselves)
+		uint16_t duration_ms = 0xffff; // turn on for max time (we'll turn it off later ourselves)
 
 		if (Haptics & HAPTICS)
 		{
@@ -577,6 +592,7 @@ protected:
 	int					Haptics;
 	float				HapticsStrength;
 	bool 				SettingsChanged;
+	bool				ConfigLoaded;
 
 	friend class SDLInputJoystickManager;
 };
@@ -637,7 +653,7 @@ public:
 	{
 		for(unsigned int i = 0;i < Joysticks.Size();i++)
 		{
-			M_LoadJoystickConfig(Joysticks[i]);
+			Joysticks[i]->LoadConfigIfNeeded();
 			sticks.Push(Joysticks[i]);
 		}
 	}
@@ -678,17 +694,18 @@ static SDLInputJoystickManager *JoystickManager;
 
 void I_StartupJoysticks()
 {
-#ifndef NO_SDL_JOYSTICK
-	if(SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMEPAD))
+	if (Args && Args->CheckParm(FArg_nojoy))
+		return;
+	if (SDL_InitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD))
 		JoystickManager = new SDLInputJoystickManager();
-#endif
 }
 void I_ShutdownInput()
 {
 	if(JoystickManager)
 	{
 		delete JoystickManager;
-		SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_HAPTIC | SDL_INIT_GAMEPAD);
+		JoystickManager = nullptr;
+		SDL_QuitSubSystem(SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD);
 	}
 }
 
@@ -715,9 +732,13 @@ void I_GetAxes(float axes[NUM_AXIS_CODES])
 
 void I_Rumble(double high_freq, double low_freq, double left_trig, double right_trig)
 {
-	if (!use_joystick) return;
+	if (!use_joystick || !JoystickManager) return;
 
-	JoystickManager->Rumble(high_freq, low_freq, left_trig, right_trig);
+	JoystickManager->Rumble(
+		static_cast<float>(high_freq),
+		static_cast<float>(low_freq),
+		static_cast<float>(left_trig),
+		static_cast<float>(right_trig));
 }
 
 void I_ProcessJoysticks()
@@ -738,6 +759,7 @@ void I_JoyConsumeEvent(uint32_t instanceID, event_t * event)
 
 IJoystickConfig *I_UpdateDeviceList()
 {
-	JoystickManager->UpdateDeviceList();
+	if (JoystickManager)
+		JoystickManager->UpdateDeviceList();
 	return NULL;
 }
