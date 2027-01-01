@@ -1,3 +1,6 @@
 [submodule "libraries/libvpx"]
 	path = libraries/libvpx
 	url = https://chromium.googlesource.com/webm/libvpx
+[submodule "libraries/Translation"]
+	path = libraries/Translation
+	url = git@github.com:UZDoom/Translation
