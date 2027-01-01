@@ -87,10 +87,6 @@ FARG(config, "Configuration", "Specifies an alternative configuration file to us
 	"Causes " GAMENAME " to use an alternative configuration file. If configfile does not exist,"
 	" it will be created.");
 
-#ifdef _WIN32
-EXTERN_CVAR (Int, in_mouse)
-#endif
-
 enum ResetBinds
 {
 	V226GamePad = 1 << 0,
@@ -657,10 +653,15 @@ void FGameConfigFile::DoGlobalSetup ()
 		if (EngineLastRunVer < 221)
 		{
 			// Transfer the messed up mouse scaling config to something sane and consistent.
-#ifndef _WIN32
 			double xfact = 3, yfact = 2;
-#else
-			double xfact = in_mouse == 1? 1.5 : 4, yfact = 1;
+#ifdef _WIN32
+			var = FindCVar("in_mouse", NULL);
+			if (var != NULL)
+			{
+				UCVarValue v = var->GetGenericRep(CVAR_Int);
+				xfact = v.Int == 1 ? 1.5 : 4;
+				yfact = 1;
+			}
 #endif
 			var = FindCVar("m_noprescale", NULL);
 			if (var != NULL)
@@ -763,9 +764,30 @@ void FGameConfigFile::DoGlobalSetup ()
 				var->SetGenericRep(1, CVAR_Bool);
 			}
 		}
+
+#ifdef _WIN32
+		if (EngineLastRunVer < 235)
+		{
+			// Win32 used 0 for primary and 1 .. n for specific monitors; SDL3 uses 0 based display indices.
+			var = FindCVar("vid_adapter", NULL);
+			if (var != NULL)
+			{
+				UCVarValue v = var->GetGenericRep(CVAR_Int);
+				if (v.Int > 0)
+				{
+					v.Int -= 1;
+					var->SetGenericRep(v, CVAR_Int);
+				}
+			}
+		}
+#endif
 	}
 
 	OkayToWrite = true;
+
+	// Load saved joystick configurations now that GameConfig is available.
+	TArray<IJoystickConfig *> sticks;
+	I_GetJoysticks(sticks);
 
 	if(QueueWrite)
 	{

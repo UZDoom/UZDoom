@@ -42,12 +42,6 @@ static void* AppleGLGetProcAddress (const char *name)
 
 #if defined(_WIN32)
 
-#ifdef APIENTRY
-#undef APIENTRY
-#endif
-#include <windows.h>
-
-
 #ifdef _MSC_VER
 // disable inlining here because it creates an incredible amount of bloat in this file.
 #ifndef __clang__
@@ -58,80 +52,8 @@ static void* AppleGLGetProcAddress (const char *name)
 #pragma warning(disable: 4996)
 #endif
 
-static int TestPointer(const PROC pTest)
-{
-	ptrdiff_t iTest;
-	if(!pTest) return 0;
-	iTest = (ptrdiff_t)pTest;
-
-	if(iTest == 1 || iTest == 2 || iTest == 3 || iTest == -1) return 0;
-
-	return 1;
-}
-
-static HMODULE opengl32dll;
-static HGLRC(WINAPI* createcontext)(HDC);
-static BOOL(WINAPI* deletecontext)(HGLRC);
-static BOOL(WINAPI* makecurrent)(HDC, HGLRC);
-static PROC(WINAPI* getprocaddress)(LPCSTR name);
-static void CheckOpenGL(void)
-{
-	if (opengl32dll == 0)
-	{
-		opengl32dll = LoadLibraryA("OpenGL32.DLL");
-		if (opengl32dll != 0)
-		{
-			createcontext = (HGLRC(WINAPI*)(HDC)) GetProcAddress(opengl32dll, "wglCreateContext");
-			deletecontext = (BOOL(WINAPI*)(HGLRC)) GetProcAddress(opengl32dll, "wglDeleteContext");
-			makecurrent = (BOOL(WINAPI*)(HDC, HGLRC)) GetProcAddress(opengl32dll, "wglMakeCurrent");
-			getprocaddress = (PROC(WINAPI*)(LPCSTR)) GetProcAddress(opengl32dll, "wglGetProcAddress");
-		}
-		else
-		{
-			// Should this ever happen we have no choice but to hard abort, there is no good way to recover.
-			MessageBoxA(0, "OpenGL32.dll not found", "Fatal error", MB_OK | MB_ICONERROR | MB_TASKMODAL);
-			exit(3);
-		}
-	}
-}
-
-HGLRC zd_wglCreateContext(HDC dc)
-{
-	CheckOpenGL();
-	return createcontext(dc);
-}
-
-BOOL zd_wglDeleteContext(HGLRC context)
-{
-	CheckOpenGL();
-	return deletecontext(context);
-}
-
-BOOL zd_wglMakeCurrent(HDC dc, HGLRC context)
-{
-	CheckOpenGL();
-	return makecurrent(dc, context);
-}
-
-PROC zd_wglGetProcAddress(LPCSTR name)
-{
-	CheckOpenGL();
-	return getprocaddress(name);
-}
-
-static PROC WinGetProcAddress(const char *name)
-{
-	HMODULE glMod = NULL;
-	PROC pFunc = zd_wglGetProcAddress((LPCSTR)name);
-	if(TestPointer(pFunc))
-	{
-		return pFunc;
-	}
-	glMod = GetModuleHandleA("OpenGL32.dll");
-	return (PROC)GetProcAddress(glMod, (LPCSTR)name);
-}
-
-#define IntGetProcAddress(name) WinGetProcAddress(name)
+#include <SDL3/SDL_video.h>
+#define IntGetProcAddress(name) SDL_GL_GetProcAddress((const char*)name)
 #else
 	#if defined(__APPLE__)
 		#define IntGetProcAddress(name) AppleGLGetProcAddress(name)

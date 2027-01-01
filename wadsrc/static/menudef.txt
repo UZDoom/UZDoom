@@ -787,10 +787,7 @@ OptionMenu "MouseOptions" protected
 	Option "$MOUSEMNU_ENABLEMOUSE",		"use_mouse", "YesNo"
 	Option "$MOUSEMNU_MOUSEINMENU",		"m_use_mouse", "MenuMouse", "use_mouse"
 	Option "$MOUSEMNU_SHOWBACKBUTTON",	"m_show_backbutton", "Corners", "use_mouse"
-	IfOption(Windows)
-	{
-		Option "$MOUSEMNU_SWAPBUTTONS", "m_swapbuttons", "YesNo"
-	}
+	Option "$MOUSEMNU_SWAPBUTTONS",		"m_swapbuttons", "YesNo"
 	Option "$MOUSEMNU_CURSOR",			"vid_cursor", "Cursors"
 	Option "$MOUSEMNU_INVCURSOR",		"vid_cursor_invert", "YesNo" //, vid_cursor, "-" :(
 	StaticText 	""
@@ -821,12 +818,6 @@ OptionMenu "JoystickOptionsDefaults" protected
 	Option "$JOYMNU_ENABLE", "use_joystick", "YesNo"
 	Option "$JOYMNU_NOMENU", "m_blockcontrollers", "YesNo"
 	ScaleSlider "$JOYMNU_HAPTICS", "haptics_strength", 0, 10, 1, "$OPTVAL_OFF", 0, "m_simpleoptions_view", 0, Hide
-	IfOption(Windows)
-	{
-		Option "$JOYMNU_DINPUT", "joy_dinput", "YesNo"
-		Option "$JOYMNU_XINPUT", "joy_xinput", "YesNo"
-		Option "$JOYMNU_PS2", "joy_ps2raw", "YesNo"
-	}
 	StaticText ""
 	Slider "$JOYMNU_TURNSPEED",			"cl_analog_sensitivity_yaw", 0, 2.5, 0.1
 	Slider "$JOYMNU_LOOKSPEED",			"cl_analog_sensitivity_pitch", 0, 2.5, 0.1
@@ -1451,7 +1442,7 @@ OptionMenu "VR3DMenu" protected
 {
 	Title "$GLPREFMNU_VRMODE"
 	Option "$GLMNU_3DMODE",               vr_mode,                VRMode
-	IfOption(Windows) {
+	IfOption(Windows, Unix) {
 		Option "$GLPREFMNU_VRQUADSTEREO", vr_enable_quadbuffered, OnOff
 	}
 	Slider "$GLPREFMNU_VRIPD",            vr_ipd,                 0.041, 0.073, 0.001, 3
@@ -1789,7 +1780,7 @@ OptionMenu "MiscOptions" protected
 {
 	Title "$MISCMNU_TITLE"
 	//Indent 220
-	IfOption(Windows)
+	IfOption(Windows, Unix)
 	{
 		Option "$MISCMNU_MERGEKEYS", 			"k_mergekeys", "OnOff"
 		Option "$MISCMNU_WINFULLSCREENTOGGLE",	"k_allowfullscreentoggle", "OnOff"

@@ -52,10 +52,6 @@
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
-EXTERN_CVAR(Bool, joy_ps2raw)
-EXTERN_CVAR(Bool, joy_dinput)
-EXTERN_CVAR(Bool, joy_xinput)
-
 extern const float JOYDEADZONE_DEFAULT = 0.1f; // reduced from 0.25
 
 extern const float JOYSENSITIVITY_DEFAULT = 1.0f;
@@ -79,18 +75,10 @@ extern const CubicBezier JOYCURVE[NUM_JOYCURVE] = {
 
 CUSTOM_CVARD(Bool, use_joystick, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG|CVAR_NOINITCALL, "enables input from the joystick if it is present")
 {
-#ifdef _WIN32
-	joy_ps2raw->Callback();
-	joy_dinput->Callback();
-	joy_xinput->Callback();
-#endif
 }
 
 FARG(nojoy, "Configuration", "Disables joystick support.", "",
-	"Disables joystick support. If you have an old-fashioned gameport (non-USB) device attached,"
-	" it can slow down the game even if you do not intend to use it. Use -nojoy to avoid the"
-	" slowdown that comes from polling it for input. Only the Windows version supports a"
-	" joystick.");
+	"Disables joystick support.");
 
 // PRIVATE DATA DEFINITIONS ------------------------------------------------
 
@@ -142,6 +130,21 @@ bool M_LoadJoystickConfig(IJoystickConfig *joy)
 	joy->SetDefaultConfig();
 	if (!M_SetJoystickConfigSection(joy, false, GameConfig))
 	{
+#ifdef _WIN32
+		// Fall back to legacy Win32 XInput settings ([Joy:XI:<index>]) when
+		// no SDL3 section ([Joy:JS:<index>]) exists yet.
+		FString id = joy->GetIdentifier();
+		if (GameConfig && id.IndexOf("JS:") == 0)
+		{
+			FString legacyId = "Joy:XI:";
+			legacyId += id.Mid(3);
+			if (!GameConfig->SetSection(legacyId.GetChars(), false))
+			{
+				return false;
+			}
+		}
+		else
+#endif
 		return false;
 	}
 
