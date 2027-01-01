@@ -25,6 +25,8 @@
 
 // HEADER FILES ------------------------------------------------------------
 
+#include <SDL3/SDL.h>
+
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -32,16 +34,12 @@
 #include <process.h>
 #include <time.h>
 #include <map>
-#include <codecvt>
 
 #include <stdarg.h>
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <mmsystem.h>
-#include <richedit.h>
 #include <wincrypt.h>
-#include <shlwapi.h>
 
 #include <shellapi.h>
 
@@ -50,22 +48,21 @@
 
 #include "version.h"
 #include "i_sound.h"
-#include "resource.h"
 #include "stats.h"
 #include "v_text.h"
 #include "utf8.h"
 
-#include "i_input.h"
 #include "c_dispatch.h"
 
 #include "v_font.h"
 #include "i_system.h"
-#include "bitmap.h"
+#include "i_net.h"
+#include "st_start.h"
 #include "cmdlib.h"
 #include "i_interface.h"
-#include "i_mainwindow.h"
 #include "stringtable.h"
 
+#include "widgets/errorwindow.h"
 #include "widgets/launcherwindow.h"
 
 // MACROS ------------------------------------------------------------------
@@ -74,14 +71,9 @@
 
 // PUBLIC FUNCTION PROTOTYPES ----------------------------------------------
 
-void DestroyCustomCursor();
 bool isConsoleApp();
 
 // PRIVATE FUNCTION PROTOTYPES ---------------------------------------------
-
-static HCURSOR CreateCompatibleCursor(FBitmap &cursorpic, int leftofs, int topofs);
-static HCURSOR CreateAlphaCursor(FBitmap &cursorpic, int leftofs, int topofs);
-static HCURSOR CreateBitmapCursor(int xhot, int yhot, HBITMAP and_mask, HBITMAP color_mask);
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
@@ -89,18 +81,22 @@ EXTERN_CVAR (Bool, queryiwad);
 // Used on welcome/IWAD screen.
 EXTERN_CVAR (Int, vid_preferbackend)
 EXTERN_CVAR(Bool, longsavemessages)
-EXTERN_CVAR(Bool, vid_cursor_invert);
 
 extern HANDLE StdOut;
 extern bool FancyStdOut;
-extern HINSTANCE g_hInst;
 extern FILE *Logfile;
-extern bool NativeMouse;
 
 // PUBLIC DATA DEFINITIONS -------------------------------------------------
 
 CVAR (String, queryiwad_key, "shift", CVAR_GLOBALCONFIG|CVAR_ARCHIVE);
-CVAR (Bool, con_debugoutput, false, 0);
+
+DEPR_CVAR(Int, in_mouse, 0, "Replaced by SDL3");
+DEPR_CVAR(Bool, joy_dinput, true, "Replaced by SDL3");
+DEPR_CVAR(Bool, joy_xinput, true, "Replaced by SDL3");
+DEPR_CVAR(Bool, joy_ps2raw, true, "Replaced by SDL3");
+DEPR_CVAR(Bool, vid_fsdwmhack, false, "Replaced by SDL3");
+DEPR_CVAR(Int, vid_fsdwmhackalpha, 255, "Replaced by SDL3");
+DEPR_CVAR(Bool, m_hidepointer, true, "Replaced by SDL3");
 
 double PerfToSec, PerfToMillisec;
 
@@ -110,11 +106,53 @@ const char* sys_ostype = "";
 
 // PRIVATE DATA DEFINITIONS ------------------------------------------------
 
-static WadStuff *WadList;
-static int NumWads;
-static int DefaultWad;
+static TArray<FString> g_BufferedConsoleLog;
+static bool g_RestartRequest = false;
 
-static HCURSOR CustomCursor;
+void Win32_CheckCrashAPC()
+{
+	SleepEx(0, TRUE);
+}
+
+FStartupScreen *FStartupScreen::CreateInstance(int max_progress)
+{
+	return new FStartupScreen(max_progress);
+}
+
+void Win32_ShowErrorPane(const char *text)
+{
+	if (StartWindow)
+	{
+		I_NetDone();
+	}
+
+	size_t totalsize = 0;
+	for (const FString &line : g_BufferedConsoleLog)
+		totalsize += line.Len();
+
+	std::string alltext;
+	alltext.reserve(totalsize);
+	for (const FString &line : g_BufferedConsoleLog)
+		alltext.append(line.GetChars(), line.Len());
+
+	g_RestartRequest = ErrorWindow::ExecModal(text, alltext);
+}
+
+bool Win32_CheckForRestart()
+{
+	bool result = g_RestartRequest;
+	g_RestartRequest = false;
+	return result;
+}
+
+void Win32_GetLog(std::function<bool(const void *data, uint32_t size, uint32_t &written)> writeFile)
+{
+	uint32_t wrote = 0;
+	for (const FString &line : g_BufferedConsoleLog)
+	{
+		writeFile(line.GetChars(), static_cast<uint32_t>(line.Len()), wrote);
+	}
+}
 
 //==========================================================================
 //
@@ -295,7 +333,7 @@ static void PrintToStdOut(const char *cpt, HANDLE StdOut)
 
 void I_PrintStr(const char *cp)
 {
-	mainwindow.PrintStr(cp);
+	g_BufferedConsoleLog.Push(cp);
 	PrintToStdOut(cp, StdOut);
 }
 
@@ -329,258 +367,6 @@ bool I_PickIWad(bool showwin, FStartupSelectionInfo& info)
 
 //==========================================================================
 //
-// I_SetCursor
-//
-// Returns true if the cursor was successfully changed.
-//
-//==========================================================================
-
-bool I_SetCursor(FGameTexture *cursorpic)
-{
-	HCURSOR cursor;
-
-	if (cursorpic != NULL && cursorpic->isValid())
-	{
-		auto src = cursorpic->GetTexture()->GetBgraBitmap(nullptr);
-		// Must be no larger than 32x32. (is this still necessary? No, but the limit is dependant on dpi and cursor settings
-		if (src.GetWidth() > 32 || src.GetHeight() > 32)
-		{
-			return false;
-		}
-
-		int xhot = vid_cursor_invert? src.GetWidth()-1: 0;
-		int yhot = 0;
-
-		uint8_t buffer[32*32*4];
-		memset(buffer, 0, 32*32*4);
-		FBitmap bmp(buffer, 32*4, 32, 32);
-		bmp.Blit(0, 0, src, src.GetWidth(), src.GetHeight(), vid_cursor_invert? FBitmap::Transform::MIRROR: FBitmap::Transform::NONE); // expand to 32*32
-
-		cursor = CreateAlphaCursor(bmp, xhot, yhot);
-		if (cursor == NULL)
-		{
-			cursor = CreateCompatibleCursor(bmp, xhot, yhot);
-		}
-		if (cursor == NULL)
-		{
-			return false;
-		}
-		// Replace the existing cursor with the new one.
-		DestroyCustomCursor();
-		CustomCursor = cursor;
-	}
-	else
-	{
-		DestroyCustomCursor();
-		cursor = LoadCursor(NULL, IDC_ARROW);
-	}
-	SetClassLongPtr(mainwindow.GetHandle(), GCLP_HCURSOR, (LONG_PTR)cursor);
-	if (NativeMouse)
-	{
-		POINT pt;
-		RECT client;
-
-		// If the mouse pointer is within the window's client rect, set it now.
-		if (GetCursorPos(&pt) && GetClientRect(mainwindow.GetHandle(), &client) &&
-			ClientToScreen(mainwindow.GetHandle(), (LPPOINT)&client.left) &&
-			ClientToScreen(mainwindow.GetHandle(), (LPPOINT)&client.right))
-		{
-			if (pt.x >= client.left && pt.x < client.right &&
-				pt.y >= client.top && pt.y < client.bottom)
-			{
-				SetCursor(cursor);
-			}
-		}
-	}
-	return true;
-}
-
-//==========================================================================
-//
-// CreateCompatibleCursor
-//
-// Creates a cursor with a 1-bit alpha channel.
-//
-//==========================================================================
-
-static HCURSOR CreateCompatibleCursor(FBitmap &bmp, int leftofs, int topofs)
-{
-	int picwidth = bmp.GetWidth();
-	int picheight = bmp.GetHeight();
-
-	// Create bitmap masks for the cursor from the texture.
-	HDC dc = GetDC(NULL);
-	if (dc == NULL)
-	{
-		return nullptr;
-	}
-	HDC and_mask_dc = CreateCompatibleDC(dc);
-	HDC xor_mask_dc = CreateCompatibleDC(dc);
-	HBITMAP and_mask = CreateCompatibleBitmap(dc, 32, 32);
-	HBITMAP xor_mask = CreateCompatibleBitmap(dc, 32, 32);
-	ReleaseDC(NULL, dc);
-
-	SelectObject(and_mask_dc, and_mask);
-	SelectObject(xor_mask_dc, xor_mask);
-
-	// Initialize with an invisible cursor.
-	SelectObject(and_mask_dc, GetStockObject(WHITE_PEN));
-	SelectObject(and_mask_dc, GetStockObject(WHITE_BRUSH));
-	Rectangle(and_mask_dc, 0, 0, 32, 32);
-	SelectObject(xor_mask_dc, GetStockObject(BLACK_PEN));
-	SelectObject(xor_mask_dc, GetStockObject(BLACK_BRUSH));
-	Rectangle(xor_mask_dc, 0, 0, 32, 32);
-
-	const uint8_t *pixels = bmp.GetPixels();
-
-	// Copy color data from the source texture to the cursor bitmaps.
-	for (int y = 0; y < picheight; ++y)
-	{
-		for (int x = 0; x < picwidth; ++x)
-		{
-			const uint8_t *bgra = &pixels[x*4 + y*bmp.GetPitch()];
-			if (bgra[3] != 0)
-			{
-				SetPixelV(and_mask_dc, x, y, RGB(0,0,0));
-				SetPixelV(xor_mask_dc, x, y, RGB(bgra[2], bgra[1], bgra[0]));
-			}
-		}
-	}
-	DeleteDC(and_mask_dc);
-	DeleteDC(xor_mask_dc);
-
-	// Create the cursor from the bitmaps.
-	return CreateBitmapCursor(leftofs, topofs, and_mask, xor_mask);
-}
-
-//==========================================================================
-//
-// CreateAlphaCursor
-//
-// Creates a cursor with a full alpha channel.
-//
-//==========================================================================
-
-static HCURSOR CreateAlphaCursor(FBitmap &source, int leftofs, int topofs)
-{
-	HDC dc;
-	BITMAPV5HEADER bi;
-	HBITMAP color, mono;
-	void *bits;
-
-	// Find closest integer scale factor for the monitor DPI
-	HDC screenDC = GetDC(0);
-	int dpi = GetDeviceCaps(screenDC, LOGPIXELSX);
-	int scale = max((dpi + 96 / 2 - 1) / 96, 1);
-	ReleaseDC(0, screenDC);
-
-	memset(&bi, 0, sizeof(bi));
-	bi.bV5Size = sizeof(bi);
-	bi.bV5Width = 32 * scale;
-	bi.bV5Height = 32 * scale;
-	bi.bV5Planes = 1;
-	bi.bV5BitCount = 32;
-	bi.bV5Compression = BI_BITFIELDS;
-	bi.bV5RedMask   = 0x00FF0000;
-	bi.bV5GreenMask = 0x0000FF00;
-	bi.bV5BlueMask  = 0x000000FF;
-	bi.bV5AlphaMask = 0xFF000000;
-
-	dc = GetDC(NULL);
-	if (dc == NULL)
-	{
-		return NULL;
-	}
-
-	// Create the DIB section with an alpha channel.
-	color = CreateDIBSection(dc, (BITMAPINFO *)&bi, DIB_RGB_COLORS, &bits, NULL, 0);
-	ReleaseDC(NULL, dc);
-
-	if (color == NULL)
-	{
-		return NULL;
-	}
-
-	// Create an empty mask bitmap, since CreateIconIndirect requires this.
-	mono = CreateBitmap(32 * scale, 32 * scale, 1, 1, NULL);
-	if (mono == NULL)
-	{
-		DeleteObject(color);
-		return NULL;
-	}
-
-	// Copy cursor to the color bitmap. Note that GDI bitmaps are upside down compared
-	// to normal conventions, so we create the FBitmap pointing at the last row and use
-	// a negative pitch so that Blit will use GDI's orientation.
-	if (scale == 1)
-	{
-		FBitmap bmp((uint8_t *)bits + 31 * 32 * 4, -32 * 4, 32, 32);
-		bmp.Blit(0, 0, source);
-	}
-	else
-	{
-		TArray<uint32_t> unscaled;
-		unscaled.Resize(32 * 32);
-		for (int i = 0; i < 32 * 32; i++) unscaled[i] = 0;
-		FBitmap bmp((uint8_t *)&unscaled[0] + 31 * 32 * 4, -32 * 4, 32, 32);
-		bmp.Blit(0, 0, source);
-		uint32_t *scaled = (uint32_t*)bits;
-		for (int y = 0; y < 32 * scale; y++)
-		{
-			for (int x = 0; x < 32 * scale; x++)
-			{
-				scaled[x + y * 32 * scale] = unscaled[x / scale + y / scale * 32];
-			}
-		}
-	}
-
-	return CreateBitmapCursor(leftofs * scale, topofs * scale, mono, color);
-}
-
-//==========================================================================
-//
-// CreateBitmapCursor
-//
-// Create the cursor from the bitmaps. Deletes the bitmaps before returning.
-//
-//==========================================================================
-
-static HCURSOR CreateBitmapCursor(int xhot, int yhot, HBITMAP and_mask, HBITMAP color_mask)
-{
-	ICONINFO iconinfo =
-	{
-		FALSE,		// fIcon
-		(DWORD)xhot,	// xHotspot
-		(DWORD)yhot,	// yHotspot
-		and_mask,	// hbmMask
-		color_mask	// hbmColor
-	};
-	HCURSOR cursor = CreateIconIndirect(&iconinfo);
-
-	// Delete the bitmaps.
-	DeleteObject(and_mask);
-	DeleteObject(color_mask);
-
-	return cursor;
-}
-
-//==========================================================================
-//
-// DestroyCustomCursor
-//
-//==========================================================================
-
-void DestroyCustomCursor()
-{
-	if (CustomCursor != NULL)
-	{
-		DestroyCursor(CustomCursor);
-		CustomCursor = NULL;
-	}
-}
-
-//==========================================================================
-//
 // I_WriteIniFailed
 //
 // Display a message when the config failed to save.
@@ -589,22 +375,40 @@ void DestroyCustomCursor()
 
 bool I_WriteIniFailed(const char* filename)
 {
-	char *lpMsgBuf;
+	WCHAR *lpMsgBuf = nullptr;
 	FString errortext;
 
-	FormatMessageA (FORMAT_MESSAGE_ALLOCATE_BUFFER |
+	FormatMessageW (FORMAT_MESSAGE_ALLOCATE_BUFFER |
 					FORMAT_MESSAGE_FROM_SYSTEM |
 					FORMAT_MESSAGE_IGNORE_INSERTS,
 		NULL,
 		GetLastError(),
 		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT), // Default language
-		(LPSTR)&lpMsgBuf,
+		(LPWSTR)&lpMsgBuf,
 		0,
 		NULL
 	);
-	errortext.Format ("The config file %s could not be written:\n%s", filename, lpMsgBuf);
+	FString sysErr = lpMsgBuf ? FString(lpMsgBuf) : FString("Unknown error");
+	errortext.Format ("The config file %s could not be written:\n%s", filename, sysErr.GetChars());
 	LocalFree (lpMsgBuf);
-	return MessageBoxA(mainwindow.GetHandle(), errortext.GetChars(), GAMENAME " configuration not saved", MB_ICONEXCLAMATION | MB_RETRYCANCEL) == IDRETRY;
+
+	const SDL_MessageBoxButtonData buttons[] =
+	{
+		{ SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Retry" },
+		{ SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 1, "Cancel" },
+	};
+	const SDL_MessageBoxData messageboxdata =
+	{
+		SDL_MESSAGEBOX_WARNING,
+		nullptr,
+		GAMENAME " configuration not saved",
+		errortext.GetChars(),
+		SDL_arraysize(buttons),
+		buttons,
+		nullptr
+	};
+	int buttonid = 1;
+	return SDL_ShowMessageBox(&messageboxdata, &buttonid) && buttonid == 0;
 }
 
 

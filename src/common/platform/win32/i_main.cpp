@@ -23,12 +23,13 @@
 
 // HEADER FILES ------------------------------------------------------------
 
+#include <SDL3/SDL.h>
+
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <mmsystem.h>
 #include <objbase.h>
 #include <commctrl.h>
-#include <richedit.h>
 #include <csignal>
 
 #include <processenv.h>
@@ -44,7 +45,6 @@
 #include <new.h>
 #include <crtdbg.h>
 #endif
-#include "resource.h"
 
 #include "engineerrors.h"
 #include "hardware.h"
@@ -53,7 +53,6 @@
 #include "i_module.h"
 #include "c_console.h"
 #include "version.h"
-#include "i_input.h"
 #include "filesystem.h"
 #include "cmdlib.h"
 #include "s_soundinternal.h"
@@ -65,31 +64,20 @@
 #include "stats.h"
 #include "st_start.h"
 #include "i_interface.h"
+#include "resource.h"
 #include "startupinfo.h"
 #include "printf.h"
-#include "base_sysfb.h"
-
-#include "i_mainwindow.h"
 
 // MACROS ------------------------------------------------------------------
-
-// The main window's title.
-#ifdef _M_X64
-#define X64 " 64-bit"
-#elif _M_ARM64
-#define X64 " ARM-64"
-#else
-#define X64 ""
-#endif
 
 // TYPES -------------------------------------------------------------------
 
 // EXTERNAL FUNCTION PROTOTYPES --------------------------------------------
 
-LRESULT CALLBACK WndProc (HWND, UINT, WPARAM, LPARAM);
 void CreateCrashLog (const char *custominfo, DWORD customsize);
 void DisplayCrashLog ();
-void DestroyCustomCursor();
+void I_StartupJoysticks();
+void I_ShutdownInput();
 int GameMain();
 void SignalHandler(int signal);
 
@@ -99,10 +87,10 @@ void SignalHandler(int signal);
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
-extern const char * const BACKEND = "Win32";
+static char BackendBuffer[32] = "SDL";
+extern const char * const BACKEND = BackendBuffer;
 extern EXCEPTION_POINTERS CrashPointers;
 extern UINT TimerPeriod;
-EXTERN_FARG(0);
 EXTERN_FARG(norun);
 EXTERN_FARG(help);
 EXTERN_FARG(h);
@@ -112,6 +100,11 @@ EXTERN_FARG(version);
 EXTERN_FARG(v);
 
 // PUBLIC DATA DEFINITIONS -------------------------------------------------
+
+extern "C" {
+	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
+	__declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
+}
 
 // The command line arguments.
 FArgs *Args;
@@ -182,11 +175,8 @@ bool isConsoleApp()
 
 int DoMain (HINSTANCE hInstance)
 {
-	LONG WinWidth, WinHeight;
-	int height, width, x, y;
-	RECT cRect;
+	(void)hInstance;
 	TIMECAPS tc;
-	DEVMODE displaysettings;
 
 	signal(SIGINT, SignalHandler);
 	signal(SIGTERM, SignalHandler);
@@ -302,40 +292,28 @@ int DoMain (HINSTANCE hInstance)
 	progdir = progbuff;
 	FixPathSeperator(progdir);
 
-	HDC screenDC = GetDC(0);
-	int dpi = GetDeviceCaps(screenDC, LOGPIXELSX);
-	ReleaseDC(0, screenDC);
-	width = (512 * dpi + 96 / 2) / 96;
-	height = (384 * dpi + 96 / 2) / 96;
-
-	// Many Windows structures that specify their size do so with the first
-	// element. DEVMODE is not one of those structures.
-	memset (&displaysettings, 0, sizeof(displaysettings));
-	displaysettings.dmSize = sizeof(displaysettings);
-	EnumDisplaySettings (NULL, ENUM_CURRENT_SETTINGS, &displaysettings);
-	x = (displaysettings.dmPelsWidth - width) / 2;
-	y = (displaysettings.dmPelsHeight - height) / 2;
-
-	if (Args->CheckParm (FArg_0))
+	SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_IDENTIFIER_STRING, APPID);
+	const FString iconId = FStringf("%d", IDI_ICON1);
+	SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON, iconId.GetChars());
+	SDL_SetHint(SDL_HINT_WINDOWS_INTRESOURCE_ICON_SMALL, iconId.GetChars());
+	if (!SDL_Init(0))
 	{
-		x = y = 0;
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Could not initialize SDL", SDL_GetError(), nullptr);
+		return -1;
 	}
 
-	/* create window */
-	FStringf caption("" GAMENAME " %s " X64 " (%s)", GetVersionString(), GetGitTime());
-	mainwindow.Create(caption, x, y, width, height);
-
-	GetClientRect (mainwindow.GetHandle(), &cRect);
-
-	WinWidth = cRect.right;
-	WinHeight = cRect.bottom;
+	const int sdlVer = SDL_GetVersion();
+	snprintf(BackendBuffer, sizeof(BackendBuffer), "SDL (%d.%d.%d)",
+		SDL_VERSIONNUM_MAJOR(sdlVer), SDL_VERSIONNUM_MINOR(sdlVer), SDL_VERSIONNUM_MICRO(sdlVer));
 
 	CoInitialize (NULL);
 	atexit ([](){ CoUninitialize(); }); // beware of calling convention.
 
+	I_StartupJoysticks();
+
 	int ret = GameMain ();
 
-	if (mainwindow.CheckForRestart())
+	if (Win32_CheckForRestart())
 	{
 		HMODULE hModule = GetModuleHandleW(NULL);
 		WCHAR path[MAX_PATH];
@@ -395,7 +373,8 @@ int DoMain (HINSTANCE hInstance)
 		ShellExecuteW(nullptr, L"open", path, cmd_line, nullptr, SW_SHOWNORMAL);
 	}
 
-	DestroyCustomCursor();
+	SDL_Quit();
+
 	if (ret == 1337) // special exit code for 'norun'.
 	{
 		if (!batchrun)
@@ -405,7 +384,6 @@ int DoMain (HINSTANCE hInstance)
 				DWORD bytes;
 				HANDLE stdinput = GetStdHandle(STD_INPUT_HANDLE);
 
-				ShowWindow(mainwindow.GetHandle(), SW_HIDE);
 				if (StdOut != nullptr) WriteFile(StdOut, "Press any key to exit...", 24, &bytes, nullptr);
 				FlushConsoleInputBuffer(stdinput);
 				SetConsoleMode(stdinput, 0);
@@ -413,7 +391,7 @@ int DoMain (HINSTANCE hInstance)
 			}
 			else if (StdOut == nullptr)
 			{
-				mainwindow.ShowErrorPane("");
+				Win32_ShowErrorPane("");
 			}
 		}
 	}
@@ -423,7 +401,8 @@ int DoMain (HINSTANCE hInstance)
 void I_ShowFatalError(const char *msg)
 {
 	I_ShutdownGraphics ();
-	mainwindow.RestoreConView();
+	I_ShutdownInput();
+	DeleteStartupScreen();
 	S_StopMusic(true);
 
 	if (CVMAbortException::stacktrace.IsNotEmpty())
@@ -433,7 +412,7 @@ void I_ShowFatalError(const char *msg)
 
 	if (!batchrun)
 	{
-		mainwindow.ShowErrorPane(msg);
+		Win32_ShowErrorPane(msg);
 	}
 	else
 	{
@@ -500,7 +479,8 @@ void CALLBACK ExitFatally (ULONG_PTR dummy)
 {
 	SetUnhandledExceptionFilter (ExitMessedUp);
 	I_ShutdownGraphics ();
-	mainwindow.RestoreConView ();
+	I_ShutdownInput ();
+	DeleteStartupScreen ();
 	DisplayCrashLog ();
 	exit(-1);
 }
@@ -689,10 +669,4 @@ int WINAPI wWinMain (HINSTANCE hInstance, HINSTANCE nothing, LPWSTR cmdline, int
 	CloseHandle (MainThread);
 	MainThread = INVALID_HANDLE_VALUE;
 	return ret;
-}
-
-// each platform has its own specific version of this function.
-void I_SetWindowTitle(const char* caption)
-{
-	mainwindow.SetWindowTitle(caption);
 }

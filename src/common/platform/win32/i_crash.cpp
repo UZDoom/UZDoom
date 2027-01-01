@@ -54,7 +54,7 @@
 #include "zstring.h"
 #include "printf.h"
 #include "cmdlib.h"
-#include "i_mainwindow.h"
+#include "i_system.h"
 
 #include <time.h>
 #include <miniz.h>
@@ -455,7 +455,7 @@ HANDLE WriteLogFile()
 			written = tmp;
 			return result == TRUE;
 		};
-		mainwindow.GetLog(writeFile);
+		Win32_GetLog(writeFile);
 	}
 	return file;
 }
