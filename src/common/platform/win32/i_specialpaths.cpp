@@ -108,13 +108,20 @@ bool IsPortable()
 //
 //===========================================================================
 
-FString GetKnownFolder(int shell_folder, REFKNOWNFOLDERID known_folder, bool create)
+FString GetKnownFolder(REFKNOWNFOLDERID known_folder, bool create)
 {
 	PWSTR wpath;
 	if (FAILED(SHGetKnownFolderPath(known_folder, create ? (unsigned)KF_FLAG_CREATE : 0, NULL, &wpath)))
 	{
 		// This should never be triggered unless the OS was compromised
-		I_FatalError("Unable to retrieve known folder.");
+		//
+		// Source - https://stackoverflow.com/a/18114061
+		// Posted by JustinB, modified by community. See post 'Timeline' for change history
+		// Retrieved 2026-12-31, License - CC BY-SA 3.0
+		I_FatalError("Unable to retrieve known folder: {%08lX-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
+			known_folder.Data1, known_folder.Data2, known_folder.Data3,
+			known_folder.Data4[0], known_folder.Data4[1], known_folder.Data4[2], known_folder.Data4[3],
+			known_folder.Data4[4], known_folder.Data4[5], known_folder.Data4[6], known_folder.Data4[7]);
 	}
 	FString path = FString(wpath);
 	FixPathSeperator(path);
@@ -132,7 +139,7 @@ FString GetKnownFolder(int shell_folder, REFKNOWNFOLDERID known_folder, bool cre
 
 FString M_GetAppDataPath(bool create)
 {
-	FString path = GetKnownFolder(CSIDL_LOCAL_APPDATA, FOLDERID_LocalAppData, create);
+	FString path = GetKnownFolder(FOLDERID_LocalAppData, create);
 
 	path += "/" GAMENAMELOWERCASE;
 	if (create)
@@ -152,7 +159,7 @@ FString M_GetAppDataPath(bool create)
 
 FString M_GetCachePath(bool create, FString ns)
 {
-	FString path = GetKnownFolder(CSIDL_LOCAL_APPDATA, FOLDERID_LocalAppData, create);
+	FString path = GetKnownFolder(FOLDERID_LocalAppData, create);
 
 	// Don't use GAME_DIR and such so that ZDoom and its child ports can
 	// share the node cache.
@@ -215,7 +222,7 @@ FString M_GetOldConfigPath(int& type)
 
 	// Check in app data where this was previously stored.
 	// We actually prefer to store the config in a more visible place so this is no longer used.
-	path = GetKnownFolder(CSIDL_APPDATA, FOLDERID_RoamingAppData, true);
+	path = GetKnownFolder(FOLDERID_RoamingAppData, true);
 	path += "/" GAME_DIR "/" GAMENAMELOWERCASE ".ini";
 	type = 1;
 	if (FileExists(path))
@@ -273,7 +280,7 @@ FString M_GetConfigPath(bool for_reading)
 	}
 
 	// Construct a user-specific config name
-	FString path = GetKnownFolder(CSIDL_APPDATA, FOLDERID_Documents, true);
+	FString path = GetKnownFolder(FOLDERID_Documents, true);
 	path += "/My Games/" GAME_DIR;
 	CreatePath(path.GetChars());
 	path += "/" GAMENAMELOWERCASE ".ini";
@@ -334,13 +341,13 @@ FString M_GetScreenshotsPath()
 	}
 	else if (IsWindows8OrGreater())
 	{
-		path = GetKnownFolder(-1, FOLDERID_Screenshots, true);
+		path = GetKnownFolder(FOLDERID_Screenshots, true);
 
 		path << "/" GAMENAME "/";
 	}
 	else
 	{
-		path = GetKnownFolder(CSIDL_MYPICTURES, FOLDERID_Pictures, true);
+		path = GetKnownFolder(FOLDERID_Pictures, true);
 		path << "/Screenshots/" GAMENAME "/";
 	}
 	CreatePath(path.GetChars());
@@ -366,7 +373,7 @@ FString M_GetSavegamesPath()
 	// Try standard Saved Games folder
 	else
 	{
-		path = GetKnownFolder(-1, FOLDERID_SavedGames, true);
+		path = GetKnownFolder(FOLDERID_SavedGames, true);
 		path << "/" GAMENAME "/";
 	}
 	if (netgame)
@@ -394,7 +401,7 @@ FString M_GetDocumentsPath()
 	else
 	{
 		// I assume since this isn't a standard folder, it doesn't have a localized name either.
-		path = GetKnownFolder(CSIDL_PERSONAL, FOLDERID_Documents, true);
+		path = GetKnownFolder(FOLDERID_Documents, true);
 		path << "/My Games/" GAMENAME "/";
 		CreatePath(path.GetChars());
 	}
@@ -422,7 +429,7 @@ FString M_GetDemoPath()
 	// Try defacto My Documents/My Games folder
 	{
 		// I assume since this isn't a standard folder, it doesn't have a localized name either.
-		path = GetKnownFolder(CSIDL_PERSONAL, FOLDERID_Documents, true);
+		path = GetKnownFolder(FOLDERID_Documents, true);
 		path << "/My Games/" GAMENAME "/";
 	}
 
