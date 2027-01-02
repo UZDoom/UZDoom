@@ -95,22 +95,22 @@ jobs:
           }
 
           artifact='artifacts/Windows Release'
-          name='Windows-UZDoom-${{ inputs.title }}-x86_64'
+          name='UZDoom-${{ inputs.title }}-Windows-x86_64'
           move "${artifact}"/*.pdb.zip "${name}.pdb.zip" _
           move "${artifact}"/*.zip "${name}.zip" windows
 
           artifact='artifacts/MacOS Release'
-          name='MacOS-UZDoom-${{ inputs.title }}-ARM64'
+          name='UZDoom-${{ inputs.title }}-MacOS-ARM64'
           move "${artifact}"/*.dmg "${name}.dmg" macos
 
           artifact='artifacts/Linux Release/'
-          name='Linux-UZDoom-${{ inputs.title }}-x86_64'
+          name='UZDoom-${{ inputs.title }}-Linux-x86_64'
           move "${artifact}"/*.zsync "${name}.AppImage.zsync" _
           move "${artifact}"/*.AppImage "${name}.AppImage" linux
 
           if [[ -n "${PREVIEW}" ]]; then
             artifact='artifacts/Linux ARM Release/'
-            name='Linux-UZDoom-${{ inputs.title }}-ARM64'
+            name='UZDoom-${{ inputs.title }}-Linux-ARM64'
             move "${artifact}"/*.zsync "${name}.AppImage.zsync" _
             move "${artifact}"/*.AppImage "${name}.AppImage" linux_arm
           fi
