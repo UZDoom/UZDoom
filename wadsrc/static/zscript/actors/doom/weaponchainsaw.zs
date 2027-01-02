@@ -91,7 +91,7 @@ extend class StateProvider
 		double slope = AimLineAttack (ang, range, t) + spread_z * (Random2[Saw]() / 255.);
 
 		Weapon weap = player.ReadyWeapon;
-		if (weap != null && !(flags & SF_NOUSEAMMO) && !(!t.linetarget && (flags & SF_NOUSEAMMOMISS)) && !weap.bDehAmmo &&
+		if (weap != null && !(flags & SF_NOUSEAMMO) && !(!t.linetarget && (flags & SF_NOUSEAMMOMISS)) && !weap.bDehAmmo && !weap.bDehAmmoPerShot &&
 			invoker == weap && stateinfo != null && stateinfo.mStateType == STATE_Psprite)
 		{
 			if (!weap.DepleteAmmo (weap.bAltFire))

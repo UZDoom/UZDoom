@@ -52,8 +52,8 @@ class Weapon : StateProvider
 	int Crosshair;							// 0 to use player's crosshair
 	bool GivenAsMorphWeapon;
 	bool bAltFire;							// Set when this weapon's alternate fire is used.
-	readonly bool bDehAmmo;					// Uses Doom's original amount of ammo for the respective attack functions so that old DEHACKED patches work as intended.
-											// AmmoUse1 will be set to the first attack's ammo use so that checking for empty weapons still works
+	readonly bool bDehAmmo;					// Uses Doom's original amount of ammo for the respective attack functions so that old DEHACKED/MBF21 patches work as intended.
+	readonly bool bDehAmmoPerShot;			// MBF21 "Ammo per shot" set: ranged attacks use AmmoUse1, while A_Punch and A_Saw consume no ammo.
 	meta int SlotNumber;
 	meta double SlotPriority;
 
@@ -1002,7 +1002,7 @@ class Weapon : StateProvider
 		count1 = (Ammo1 != null) ? Ammo1.Amount : 0;
 		count2 = (Ammo2 != null) ? Ammo2.Amount : 0;
 
-		if (bDehAmmo && Ammo1 == null)
+		if (bDehAmmo && AmmoType1 == null)
 		{
 			lAmmoUse1 = 0;
 		}
@@ -1056,7 +1056,16 @@ class Weapon : StateProvider
 	{
 		if (!(sv_infiniteammo || (Owner.FindInventory ('PowerInfiniteAmmo', true) != null)))
 		{
-			if (checkEnough && !CheckAmmo (altFire ? AltFire : PrimaryFire, false, false, ammouse))
+			int checkcount = -1;
+			if (forceammouse)
+			{
+				checkcount = ammouse;
+			}
+			else if (bDehAmmo && ammouse >= 0)
+			{
+				checkcount = min(ammouse, altFire ? AmmoUse2 : AmmoUse1);
+			}
+			if (checkEnough && !CheckAmmo (altFire ? AltFire : PrimaryFire, false, false, checkcount))
 			{
 				return false;
 			}
