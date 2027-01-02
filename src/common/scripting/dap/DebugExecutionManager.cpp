@@ -26,9 +26,11 @@
 #include <thread>
 // #include "Window.h"
 #include "GameInterfaces.h"
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
 extern void I_GetWindowEvent();
 extern bool win32EnableInput;
+#elif !defined(__APPLE__)
+#include <SDL3/SDL_events.h>
 #endif
 
 namespace DebugServer
@@ -232,19 +234,24 @@ void DebugExecutionManager::WaitWhilePaused(pauseReason pauseReason, VMFrameStac
 	{
 		if (pauseReason > pauseReason::NONE)
 		{
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
 			win32EnableInput = false;
 #endif
 
 			while (m_state == DebuggerState::kPaused)
 			{
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
 				I_GetWindowEvent();
+#elif !defined(__APPLE__)
+				// prevents the window becoming "not responding" and flush input events that come up during pause down the drain
+				SDL_PumpEvents();
+				SDL_FlushEvents(SDL_EVENT_KEY_DOWN, SDL_EVENT_TEXT_EDITING_CANDIDATES);
+				SDL_FlushEvents(SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_WHEEL);
 #endif
 				using namespace std::chrono_literals;
 				std::this_thread::sleep_for(100ms);
 			}
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
 			win32EnableInput = true;
 #endif
 		}

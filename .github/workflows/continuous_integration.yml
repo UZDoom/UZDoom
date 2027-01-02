@@ -286,6 +286,9 @@ jobs:
               libcurl.zip
                 bb0c8b1cfd86738ec66486a307f03b3cdeb0ec22483136e108816a391d5840a5
                 https://curl.se/windows/dl-8.24.0_3/curl-8.24.0_3-win64-mingw.zip
+              sdl3.zip
+                8e2abf2c6a0d91593b1cc9af6da5368f916da7fc8defae1bb1921247ba30954b
+                https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-devel-3.4.22-VC.zip
 
           - name: MacOS
             os: macos-latest
@@ -388,11 +391,20 @@ jobs:
               unzip:p
               gcc:p
               git:p
+              sdl3:p
 
           - name: Windows Clang-CL
             os: windows-latest
             build_opts: -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DUSE_UPDATER=ON
             build_opts_extra:
+            deps_cmdline: *msvc_deps
+            extra_files: *msvc_x86_files
+            build_type: RelWithDebInfo
+
+          - name: Windows SDL3
+            os: windows-latest
+            build_opts: *msvc_opts
+            build_opts_extra: -DFEATURE_WIN32_SDL3=ON
             deps_cmdline: *msvc_deps
             extra_files: *msvc_x86_files
             build_type: RelWithDebInfo
@@ -423,7 +435,7 @@ jobs:
             build_opts: *msvc_opts
             build_opts_extra: ""
             deps_cmdline: *msvc_deps
-            extra_files: ""
+            extra_files: *msvc_x86_files # just here so we don't need to repeat sdl3.zip again
             build_type: RelWithDebInfo
 
           - name: Linux ARM (Testing)

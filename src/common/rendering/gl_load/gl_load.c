@@ -42,11 +42,12 @@ static void* AppleGLGetProcAddress (const char *name)
 
 #if defined(_WIN32)
 
+#ifndef FEATURE_WIN32_SDL3
 #ifdef APIENTRY
 #undef APIENTRY
 #endif
 #include <windows.h>
-
+#endif
 
 #ifdef _MSC_VER
 // disable inlining here because it creates an incredible amount of bloat in this file.
@@ -58,6 +59,10 @@ static void* AppleGLGetProcAddress (const char *name)
 #pragma warning(disable: 4996)
 #endif
 
+#ifdef FEATURE_WIN32_SDL3
+#include <SDL3/SDL_video.h>
+#define IntGetProcAddress(name) SDL_GL_GetProcAddress((const char*)name)
+#else
 static int TestPointer(const PROC pTest)
 {
 	ptrdiff_t iTest;
@@ -132,6 +137,7 @@ static PROC WinGetProcAddress(const char *name)
 }
 
 #define IntGetProcAddress(name) WinGetProcAddress(name)
+#endif
 #else
 	#if defined(__APPLE__)
 		#define IntGetProcAddress(name) AppleGLGetProcAddress(name)

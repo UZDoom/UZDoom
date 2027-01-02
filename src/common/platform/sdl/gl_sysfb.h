@@ -21,8 +21,8 @@
 **
 */
 
-#ifndef __POSIX_SDL_GL_SYSFB_H__
-#define __POSIX_SDL_GL_SYSFB_H__
+#ifndef __SDL_GL_SYSFB_H__
+#define __SDL_GL_SYSFB_H__
 
 #include <SDL3/SDL.h>
 
@@ -69,4 +69,4 @@ protected:
 	SystemGLFrameBuffer() {}
 };
 
-#endif // __POSIX_SDL_GL_SYSFB_H__
+#endif // __SDL_GL_SYSFB_H__

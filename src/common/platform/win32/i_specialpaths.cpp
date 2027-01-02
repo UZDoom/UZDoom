@@ -34,7 +34,9 @@
 #include "findfile.h"
 #include "version.h"	// for GAMENAME
 #include "gstrings.h"
+#ifndef FEATURE_WIN32_SDL3
 #include "i_mainwindow.h"
+#endif
 #include "engineerrors.h"
 #include "zstring.h"
 
@@ -255,7 +257,11 @@ int M_MigrateOldConfig()
 	taskDialogConfig.cButtons = countof(buttons);
 	taskDialogConfig.pszWindowTitle = titlestr;
 	taskDialogConfig.pszContent = infostr;
+#ifdef FEATURE_WIN32_SDL3
+	taskDialogConfig.hwndParent = nullptr;
+#else
 	taskDialogConfig.hwndParent = mainwindow.GetHandle();
+#endif
 	taskDialogConfig.dwFlags = TDF_USE_COMMAND_LINKS;
 	TaskDialogIndirect(&taskDialogConfig, &selection, NULL, NULL);
 	if (selection == IDYES || selection == IDNO) return selection;

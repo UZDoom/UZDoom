@@ -35,7 +35,9 @@
 #include "utf8.h"
 #include "vm.h"
 
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
 extern bool ToggleFullscreen;
+#endif
 
 int eventhead;
 int eventtail;
@@ -81,8 +83,7 @@ void D_ProcessEvents (void)
 		if (ev->type == EV_DeviceChange)
 			UpdateJoystickMenu(I_UpdateDeviceList());
 
-#if defined(__linux__) || defined(_WIN32)
-		// I cannot test on macos, so it is disabled for now
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
 		if ((ev->type == EV_KeyDown && ev->data1 == KEY_ENTER && (ev->data3 & GKM_ALT))
 		|| (ev->type == EV_GUI_Event && ev->subtype == EV_GUI_KeyDown && ev->data1 == GK_RETURN && (ev->data3 & GKM_ALT)))
 		{

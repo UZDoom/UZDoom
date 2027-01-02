@@ -97,7 +97,7 @@ void SignalHandler(int signal);
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
-static char BackendBuffer[32] = "SDL3";
+static char BackendBuffer[32] = "SDL";
 extern const char * const BACKEND = BackendBuffer;
 
 // PUBLIC DATA DEFINITIONS -------------------------------------------------
@@ -202,7 +202,7 @@ int main (int argc, char **argv)
 	}
 
 	const int sdlVer = SDL_GetVersion();
-	snprintf(BackendBuffer, sizeof(BackendBuffer), "SDL3 (%d.%d.%d)",
+	snprintf(BackendBuffer, sizeof(BackendBuffer), "SDL (%d.%d.%d)",
 		SDL_VERSIONNUM_MAJOR(sdlVer), SDL_VERSIONNUM_MINOR(sdlVer), SDL_VERSIONNUM_MICRO(sdlVer));
 
 	Args = new FArgs(argc, argv);

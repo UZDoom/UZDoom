@@ -39,7 +39,6 @@ EXTERN_CVAR(Bool, vid_cursor_invert);
 bool I_SetCursor(FGameTexture *cursorpic)
 {
 	static SDL_Cursor *cursor;
-	static SDL_Surface *cursorSurface;
 
 	if (cursorpic != NULL && cursorpic->isValid())
 	{
@@ -50,40 +49,48 @@ bool I_SetCursor(FGameTexture *cursorpic)
 			return false;
 		}
 
-		SDL_HideCursor();
-		if (cursorSurface == NULL)
-			cursorSurface = SDL_CreateSurface (32, 32, SDL_PIXELFORMAT_ARGB8888);
+		SDL_Surface *cursorSurface = SDL_CreateSurface(32, 32, SDL_PIXELFORMAT_ARGB8888);
+		if (cursorSurface == nullptr)
+		{
+			return false;
+		}
 
-		int xhot = vid_cursor_invert? src.GetWidth()-1: 0;
+		int xhot = vid_cursor_invert ? src.GetWidth() - 1 : 0;
 		int yhot = 0;
 
 		SDL_LockSurface(cursorSurface);
-		uint8_t buffer[32*32*4];
-		memset(buffer, 0, 32*32*4);
-		FBitmap bmp(buffer, 32*4, 32, 32);
-		bmp.Blit(0, 0, src, src.GetWidth(), src.GetHeight(), vid_cursor_invert? FBitmap::Transform::MIRROR: FBitmap::Transform::NONE); // expand to 32*32
-		memcpy(cursorSurface->pixels, bmp.GetPixels(), 32*32*4);
+		uint8_t buffer[32 * 32 * 4];
+		memset(buffer, 0, sizeof(buffer));
+		FBitmap bmp(buffer, 32 * 4, 32, 32);
+		bmp.Blit(0, 0, src, src.GetWidth(), src.GetHeight(), vid_cursor_invert ? FBitmap::Transform::MIRROR : FBitmap::Transform::NONE);
+		memcpy(cursorSurface->pixels, bmp.GetPixels(), sizeof(buffer));
 		SDL_UnlockSurface(cursorSurface);
 
+		for (int scale : { 2, 3, 4 })
+		{
+			if (SDL_Surface *scaled = SDL_ScaleSurface(cursorSurface, 32 * scale, 32 * scale, SDL_SCALEMODE_NEAREST))
+			{
+				SDL_AddSurfaceAlternateImage(cursorSurface, scaled);
+				SDL_DestroySurface(scaled);
+			}
+		}
+
+		const bool wasVisible = SDL_CursorVisible();
+		if (wasVisible)
+			SDL_HideCursor();
 		if (cursor)
-			SDL_DestroyCursor (cursor);
-		cursor = SDL_CreateColorCursor (cursorSurface, xhot, yhot);
-		SDL_SetCursor (cursor);
-		SDL_ShowCursor();
+			SDL_DestroyCursor(cursor);
+		cursor = SDL_CreateColorCursor(cursorSurface, xhot, yhot);
+		SDL_DestroySurface(cursorSurface);
+		SDL_SetCursor(cursor);
+		if (wasVisible)
+			SDL_ShowCursor();
 	}
-	else
+	else if (cursor)
 	{
-		if (cursor)
-		{
-			SDL_SetCursor (NULL);
-			SDL_DestroyCursor (cursor);
-			cursor = NULL;
-		}
-		if (cursorSurface != NULL)
-		{
-			SDL_DestroySurface(cursorSurface);
-			cursorSurface = NULL;
-		}
+		SDL_SetCursor(SDL_GetDefaultCursor());
+		SDL_DestroyCursor(cursor);
+		cursor = NULL;
 	}
 	return true;
 }

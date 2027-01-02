@@ -54,7 +54,11 @@
 #include "zstring.h"
 #include "printf.h"
 #include "cmdlib.h"
+#ifdef FEATURE_WIN32_SDL3
+#include "i_system.h"
+#else
 #include "i_mainwindow.h"
+#endif
 
 #include <time.h>
 #include <miniz.h>
@@ -455,7 +459,11 @@ HANDLE WriteLogFile()
 			written = tmp;
 			return result == TRUE;
 		};
+#ifdef FEATURE_WIN32_SDL3
+		Win32_GetLog(writeFile);
+#else
 		mainwindow.GetLog(writeFile);
+#endif
 	}
 	return file;
 }
