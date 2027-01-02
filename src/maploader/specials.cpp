@@ -46,6 +46,7 @@
 #include "m_random.h"
 
 #include "p_local.h"
+#include "p_maputl.h"
 #include "p_spec.h"
 #include "p_blockmap.h"
 #include "p_lnspec.h"
@@ -872,7 +873,14 @@ void MapLoader::SpawnFriction()
 			}
 			else
 			{
-				length = int(l->Delta().Length());
+				if (Level->i_compatflags2 & (COMPATF2_MBFFRICTION | COMPATF2_BOOMFRICTION))
+				{
+					length = int(P_AproxDistance(l->Delta().X, l->Delta().Y));
+				}
+				else
+				{
+					length = int(l->Delta().Length());
+				}
 			}
 
 			P_SetSectorFriction (Level, l->args[0], length, false);

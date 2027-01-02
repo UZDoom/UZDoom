@@ -2582,6 +2582,7 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 	DVector2 onestep = startmove / steps;
 
 	start = mo->Pos().XY();
+	const DVector2 oldpos = start;
 	step = 1;
 	totalsteps = steps;
 
@@ -2932,7 +2933,15 @@ static double P_XYMovement (AActor *mo, DVector2 scroll)
 		// Reducing player velocity is no longer needed to reduce
 		// bobbing, so ice works much better now.
 
-		double friction = P_GetFriction (mo, NULL);
+		double friction;
+		if ((mo->Level->i_compatflags2 & COMPATF2_BOOMFRICTION) && mo->Pos().XY() == oldpos)
+		{
+			friction = ORIG_FRICTION;
+		}
+		else
+		{
+			friction = P_GetFriction (mo, NULL);
+		}
 
 		mo->Vel.X *= friction;
 		mo->Vel.Y *= friction;
