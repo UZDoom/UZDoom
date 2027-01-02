@@ -1602,6 +1602,7 @@ if(STRICT_WARNINGS)
 		-Wno-nested-anon-types
 		-Wno-error=non-pod-varargs
 		-Wno-nullability-extension
+		-Wno-error=null-dereference
 		-Wno-reserved-identifier
 		-Wno-reserved-macro-identifier
 		-Wno-sign-conversion

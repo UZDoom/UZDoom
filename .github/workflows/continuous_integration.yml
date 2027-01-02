@@ -271,8 +271,8 @@ jobs:
         config: &common_config
           - name: Windows
             os: windows-latest
-            build_opts: &msvc_opts -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DUSE_UPDATER=ON
-            build_opts_extra: ""
+            build_opts: -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DUSE_UPDATER=ON
+            build_opts_extra:
             deps_cmdline: &msvc_deps >-
               winget install --accept-source-agreements --exact --id=Ccache.Ccache &&
               winget install --accept-source-agreements --exact --id=LLVM.LLVM
@@ -389,9 +389,9 @@ jobs:
               gcc:p
               git:p
 
-          - name: Windows Clang-CL
+          - name: Windows MSVC # I'm just here to make sure msvc doesn't break
             os: windows-latest
-            build_opts: -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DUSE_UPDATER=ON
+            build_opts: &msvc_opts -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DUSE_UPDATER=ON
             build_opts_extra:
             deps_cmdline: *msvc_deps
             extra_files: *msvc_x86_files
