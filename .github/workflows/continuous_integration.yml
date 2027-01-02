@@ -401,6 +401,14 @@ jobs:
             extra_files: *msvc_x86_files
             build_type: RelWithDebInfo
 
+          - name: Windows SDL3
+            os: windows-latest
+            build_opts: *msvc_opts
+            build_opts_extra: -DFEATURE_WIN32_SDL3=ON
+            deps_cmdline: *msvc_deps
+            extra_files: *msvc_x86_files
+            build_type: RelWithDebInfo
+
   optional:
     needs:
     - ci-init

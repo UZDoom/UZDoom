@@ -440,14 +440,23 @@ CUSTOM_CVAR(Bool, vid_fullscreen, true, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_
 	setmodeneeded = true;
 }
 
+#if defined(_WIN32) && defined(FEATURE_WIN32_SDL3)
 // SDL3 use borderless fullscreen, this ancient RGBA16F stuff doesnt work anymore
 DEPR_CVAR(Bool, vid_hdr, false, "SDL3 breaks this");
+#else
+CUSTOM_CVAR(Bool, vid_hdr, false, CVAR_ARCHIVE | CVAR_GLOBALCONFIG | CVAR_NOINITCALL)
+{
+	Printf("This won't take effect until " GAMENAME " is restarted.\n");
+}
+#endif
 
 CCMD(vid_listadapters)
 {
 	if (Video != NULL)
 		Video->DumpAdapters();
 }
+
+bool vid_hdr_active = false;
 
 DEFINE_GLOBAL(SmallFont)
 DEFINE_GLOBAL(SmallFont2)

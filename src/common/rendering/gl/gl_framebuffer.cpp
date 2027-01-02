@@ -58,6 +58,8 @@ EXTERN_CVAR(Int, gl_pipeline_depth);
 void gl_LoadExtensions();
 void gl_PrintStartupLog();
 
+extern bool vid_hdr_active;
+
 namespace OpenGLRenderer
 {
 	FGLRenderer *GLRenderer;
@@ -523,6 +525,8 @@ TArray<uint8_t> OpenGLFrameBuffer::GetScreenshotBuffer(int &pitch, ESSType &colo
 
 	// Screenshot should not use gamma correction if it was already applied to rendered image
 	gamma = 1;
+	if (vid_hdr_active && vid_fullscreen)
+		gamma *= 2.2f;
 	return ScreenshotBuffer;
 }
 

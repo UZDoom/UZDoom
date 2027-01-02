@@ -28,10 +28,15 @@ void D_ConfirmSendStats()
 #else // !NO_SEND_STATS
 
 #if defined(_WIN32)
+#ifndef FEATURE_WIN32_SDL3
+#include "i_mainwindow.h"
+#endif
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <winsock2.h>
+#ifdef FEATURE_WIN32_SDL3
 #include <SDL3/SDL.h>
+#endif
 extern const char* sys_ostype;
 #else
 extern FString sys_ostype;
@@ -389,7 +394,9 @@ void D_ConfirmSendStats()
 
 	UCVarValue enabled = { 0 };
 
-#ifdef __APPLE__
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
+	enabled.Int = MessageBoxA(mainwindow.GetHandle(), MESSAGE_TEXT, TITLE_TEXT, MB_ICONQUESTION | MB_YESNO) == IDYES;
+#elif defined __APPLE__
 	const CFStringRef messageString = CFStringCreateWithCStringNoCopy(kCFAllocatorDefault, MESSAGE_TEXT, kCFStringEncodingASCII, kCFAllocatorNull);
 	const CFStringRef titleString = CFStringCreateWithCStringNoCopy(kCFAllocatorDefault, TITLE_TEXT, kCFStringEncodingASCII, kCFAllocatorNull);
 	if (messageString != nullptr && titleString != nullptr)

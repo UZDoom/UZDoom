@@ -52,6 +52,12 @@
 
 // EXTERNAL DATA DECLARATIONS ----------------------------------------------
 
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
+EXTERN_CVAR(Bool, joy_ps2raw)
+EXTERN_CVAR(Bool, joy_dinput)
+EXTERN_CVAR(Bool, joy_xinput)
+#endif
+
 extern const float JOYDEADZONE_DEFAULT = 0.1f; // reduced from 0.25
 
 extern const float JOYSENSITIVITY_DEFAULT = 1.0f;
@@ -75,6 +81,11 @@ extern const CubicBezier JOYCURVE[NUM_JOYCURVE] = {
 
 CUSTOM_CVARD(Bool, use_joystick, true, CVAR_ARCHIVE|CVAR_GLOBALCONFIG|CVAR_NOINITCALL, "enables input from the joystick if it is present")
 {
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
+	joy_ps2raw->Callback();
+	joy_dinput->Callback();
+	joy_xinput->Callback();
+#endif
 }
 
 FARG(nojoy, "Configuration", "Disables joystick support.", "",
@@ -130,7 +141,7 @@ bool M_LoadJoystickConfig(IJoystickConfig *joy)
 	joy->SetDefaultConfig();
 	if (!M_SetJoystickConfigSection(joy, false, GameConfig))
 	{
-#ifdef _WIN32
+#if defined(_WIN32) && defined(FEATURE_WIN32_SDL3)
 		// Fall back to legacy Win32 XInput settings ([Joy:XI:<index>]) when
 		// no SDL3 section ([Joy:JS:<index>]) exists yet.
 		FString id = joy->GetIdentifier();

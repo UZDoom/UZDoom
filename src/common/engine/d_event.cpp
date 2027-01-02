@@ -35,6 +35,10 @@
 #include "utf8.h"
 #include "vm.h"
 
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
+extern bool ToggleFullscreen;
+#endif
+
 int eventhead;
 int eventtail;
 event_t events[MAXEVENTS];
@@ -78,6 +82,15 @@ void D_ProcessEvents (void)
 			continue;
 		if (ev->type == EV_DeviceChange)
 			UpdateJoystickMenu(I_UpdateDeviceList());
+
+#if defined(_WIN32) && !defined(FEATURE_WIN32_SDL3)
+		if ((ev->type == EV_KeyDown && ev->data1 == KEY_ENTER && (ev->data3 & GKM_ALT))
+		|| (ev->type == EV_GUI_Event && ev->subtype == EV_GUI_KeyDown && ev->data1 == GK_RETURN && (ev->data3 & GKM_ALT)))
+		{
+			ToggleFullscreen = !ToggleFullscreen;
+			continue;
+		}
+#endif
 
 		// allow the game to intercept Escape before dispatching it.
 		if (ev->type != EV_KeyDown || ev->data1 != KEY_ESCAPE || !sysCallbacks.WantEscape || !sysCallbacks.WantEscape())

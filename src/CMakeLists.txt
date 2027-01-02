@@ -48,6 +48,11 @@ if( NOT PROJECT_LIBRARIES )
 	set( PROJECT_LIBRARIES "" )
 endif()
 
+set( USE_WIN32_SDL3 OFF )
+if( WIN32 AND "FEATURE_WIN32_SDL3" IN_LIST USED_FEATURES )
+	set( USE_WIN32_SDL3 ON )
+endif()
+
 if( WIN32 )
 	set( PROJECT_LIBRARIES
 		advapi32
@@ -64,8 +69,24 @@ if( WIN32 )
 		wsock32
 	)
 
+	if( NOT USE_WIN32_SDL3 )
+		list( APPEND PROJECT_LIBRARIES
+			Xinput
+			dinput8
+			dxguid
+			oleaut32
+			setupapi
+		)
+	endif()
+
 	if( COMPILER_ID STREQUAL "MSVC" )
 		list(APPEND PROJECT_LIBRARIES legacy_stdio_definitions)
+	endif()
+
+	if( NOT USE_WIN32_SDL3 AND COMPILER_ID STREQUAL "GNU" )
+		if( DX_dxguid_LIBRARY )
+			list( APPEND PROJECT_LIBRARIES "${DX_dxguid_LIBRARY}" )
+		endif()
 	endif()
 else()
 	if( APPLE )
@@ -77,7 +98,7 @@ else()
 	endif()
 endif()
 
-if( NOT APPLE OR NOT OSX_COCOA_BACKEND )
+if( (WIN32 AND USE_WIN32_SDL3) OR (NOT WIN32 AND (NOT APPLE OR NOT OSX_COCOA_BACKEND)) )
 	find_package( SDL3 REQUIRED CONFIG COMPONENTS SDL3 )
 	list( APPEND PROJECT_LIBRARIES SDL3::SDL3 )
 endif()
@@ -327,22 +348,51 @@ else()
 endif()
 
 # Start defining source files for ZDoom
-set( PLAT_WIN32_SOURCES
+set( PLAT_WIN32_COMMON_SOURCES
 	win32/i_steam.cpp
-	common/platform/win32/i_main.cpp
-	common/platform/win32/i_system.cpp
 	common/platform/win32/i_specialpaths.cpp
 	)
 
 # todo: implement an actual crash catcher for ARM
 # for now this is purely experimental
 if (NOT ${TARGET_ARCHITECTURE} MATCHES "arm" )
-	set (PLAT_WIN32_SOURCES ${PLAT_WIN32_SOURCES} common/platform/win32/i_crash.cpp )
+	set (PLAT_WIN32_COMMON_SOURCES ${PLAT_WIN32_COMMON_SOURCES} common/platform/win32/i_crash.cpp )
 endif()
 if (COMPILER_ID STREQUAL "MSVC" AND ${TARGET_ARCHITECTURE} MATCHES "arm")
-	set (PLAT_WIN32_SOURCES ${PLAT_WIN32_SOURCES} common/platform/win32/i_crash_arm.cpp )
+	set (PLAT_WIN32_COMMON_SOURCES ${PLAT_WIN32_COMMON_SOURCES} common/platform/win32/i_crash_arm.cpp )
 	add_definitions( -DNO_SSE -D__ARM__ -DRAPIDJSON_ENDIAN=RAPIDJSON_LITTLEENDIAN)
 endif()
+
+set( PLAT_WIN32_NATIVE_SOURCES
+	common/platform/win32/native/hardware.cpp
+	common/platform/win32/native/i_input.cpp
+	common/platform/win32/native/i_keyboard.cpp
+	common/platform/win32/native/i_mouse.cpp
+	common/platform/win32/native/i_dijoy.cpp
+	common/platform/win32/native/i_rawps2.cpp
+	common/platform/win32/native/i_xinput.cpp
+	common/platform/win32/native/i_main.cpp
+	common/platform/win32/native/i_mainwindow.cpp
+	common/platform/win32/native/i_system.cpp
+	common/platform/win32/native/st_start.cpp
+	common/platform/win32/native/gl_sysfb.cpp
+	common/platform/win32/native/base_sysfb.cpp
+	common/platform/win32/native/win32basevideo.cpp
+	common/platform/win32/native/win32glvideo.cpp
+	)
+if (HAVE_VULKAN)
+	list (APPEND PLAT_WIN32_NATIVE_SOURCES common/platform/win32/native/win32vulkanvideo.cpp )
+endif()
+
+set( PLAT_WIN32_SDL_SOURCES
+	common/platform/win32/sdl/i_main.cpp
+	common/platform/win32/sdl/i_system.cpp
+	)
+
+set( PLAT_WIN32_SOURCES
+	${PLAT_WIN32_COMMON_SOURCES}
+	${PLAT_WIN32_NATIVE_SOURCES}
+	${PLAT_WIN32_SDL_SOURCES} )
 
 set( PLAT_POSIX_SOURCES
 	posix/i_steam.cpp
@@ -374,9 +424,15 @@ set( PLAT_COCOA_SOURCES
 	common/platform/posix/cocoa/st_start.mm )
 
 if( WIN32 )
-	set( SYSTEM_SOURCES_DIR common/platform common/platform/win32 common/platform/sdl )
-	set( SYSTEM_SOURCES ${PLAT_WIN32_SOURCES} ${PLAT_SDL_SOURCES} )
-	set( OTHER_SYSTEM_SOURCES ${PLAT_POSIX_SOURCES} ${PLAT_POSIX_SDL_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
+	if( USE_WIN32_SDL3 )
+		set( SYSTEM_SOURCES_DIR common/platform common/platform/win32 common/platform/win32/sdl common/platform/sdl )
+		set( SYSTEM_SOURCES ${PLAT_WIN32_COMMON_SOURCES} ${PLAT_WIN32_SDL_SOURCES} ${PLAT_SDL_SOURCES} )
+		set( OTHER_SYSTEM_SOURCES ${PLAT_WIN32_NATIVE_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_POSIX_SDL_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
+	else()
+		set( SYSTEM_SOURCES_DIR common/platform/win32 common/platform/win32/native )
+		set( SYSTEM_SOURCES ${PLAT_WIN32_COMMON_SOURCES} ${PLAT_WIN32_NATIVE_SOURCES} )
+		set( OTHER_SYSTEM_SOURCES ${PLAT_WIN32_SDL_SOURCES} ${PLAT_POSIX_SOURCES} ${PLAT_SDL_SOURCES} ${PLAT_POSIX_SDL_SOURCES} ${PLAT_OSX_SOURCES} ${PLAT_COCOA_SOURCES} ${PLAT_UNIX_SOURCES} )
+	endif()
 
 	message("apple ${COMPILER_ID} ${CMAKE_CXX_COMPILER_ID}")
 	if( NOT ( COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_ID MATCHES "Clang" ) )
@@ -506,6 +562,8 @@ file( GLOB HEADER_FILES
 	common/platform/posix/cocoa/*.h
 	common/platform/sdl/*.h
 	common/platform/win32/*.h
+	common/platform/win32/native/*.h
+	common/platform/win32/sdl/*.h
 	common/models/*.h
 	common/textures/*.h
 	common/startscreen/*.h

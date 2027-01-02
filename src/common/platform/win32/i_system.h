@@ -27,7 +27,9 @@
 #define __I_SYSTEM__
 
 #include "basics.h"
+#ifdef FEATURE_WIN32_SDL3
 #include <functional>
+#endif
 #include <thread>
 #include "tarray.h"
 #include "zstring.h"
@@ -53,13 +55,20 @@ void I_StartTic (void);
 class FGameTexture;
 bool I_SetCursor(FGameTexture *cursor);
 
+#ifndef FEATURE_WIN32_SDL3
+// Repaint the pre-game console
+void I_PaintConsole (void);
+#endif
+
 // Print a console string
 void I_PrintStr (const char *cp);
 
+#ifdef FEATURE_WIN32_SDL3
 // Win32 log/error helpers
 void Win32_ShowErrorPane(const char *text);
 bool Win32_CheckForRestart();
 void Win32_GetLog(std::function<bool(const void *data, uint32_t size, uint32_t &written)> writeFile);
+#endif
 
 // Set the title string of the startup window
 void I_SetIWADInfo ();
@@ -80,6 +89,19 @@ TArray<FString> I_GetGogPaths();
 
 // Again for the Bethesda.net Launcher path
 TArray<FString> I_GetBethesdaPath();
+
+#ifndef FEATURE_WIN32_SDL3
+// Damn Microsoft for doing Get/SetWindowLongPtr half-assed. Instead of
+// giving them proper prototypes under Win32, they are just macros for
+// Get/SetWindowLong, meaning they take LONGs and not LONG_PTRs.
+#ifdef _WIN64
+typedef long long WLONG_PTR;
+#elif _MSC_VER
+typedef _W64 long WLONG_PTR;
+#else
+typedef long WLONG_PTR;
+#endif
+#endif
 
 // Wrapper for GetLongPathName
 FString I_GetLongPathName(const FString &shortpath);

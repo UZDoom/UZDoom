@@ -764,30 +764,15 @@ void FGameConfigFile::DoGlobalSetup ()
 				var->SetGenericRep(1, CVAR_Bool);
 			}
 		}
-
-#ifdef _WIN32
-		if (EngineLastRunVer < 235)
-		{
-			// Win32 used 0 for primary and 1 .. n for specific monitors; SDL3 uses 0 based display indices.
-			var = FindCVar("vid_adapter", NULL);
-			if (var != NULL)
-			{
-				UCVarValue v = var->GetGenericRep(CVAR_Int);
-				if (v.Int > 0)
-				{
-					v.Int -= 1;
-					var->SetGenericRep(v, CVAR_Int);
-				}
-			}
-		}
-#endif
 	}
 
 	OkayToWrite = true;
 
+#if !defined(_WIN32) || defined(FEATURE_WIN32_SDL3)
 	// Load saved joystick configurations now that GameConfig is available.
 	TArray<IJoystickConfig *> sticks;
 	I_GetJoysticks(sticks);
+#endif
 
 	if(QueueWrite)
 	{
