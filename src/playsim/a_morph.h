@@ -20,7 +20,6 @@
 
 #include "info.h"
 
-#define MORPHTICS (40*TICRATE)
 #define MAXMORPHHEALTH 30
 
 // Morph style states how morphing affects health and

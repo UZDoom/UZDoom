@@ -153,8 +153,6 @@ static FixedBitArray<NUM_KEYS> DelayedReleases;
 static unsigned int DelayedReleaseTime[NUM_KEYS];
 static FString DelayedReleaseBindings[NUM_KEYS];
 
-static constexpr unsigned int SYNTHETIC_RELEASE_DELAY = 1000 / TICRATE;
-
 static void ClearQueuedPress(unsigned int key)
 {
 	QueuedPresses.Clear(key);
@@ -182,6 +180,8 @@ static bool ExecBinding(FString binding, unsigned int key, bool keyup, bool isDo
 
 void C_TickQueuedInputs()
 {
+	const unsigned int SYNTHETIC_RELEASE_DELAY = 1000 / TICRATE;
+
 	unsigned int nowtime = (unsigned)I_msTime();
 
 	// Flush and execute delayed synthetic releases

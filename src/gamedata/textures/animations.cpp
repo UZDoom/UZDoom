@@ -1066,8 +1066,6 @@ static void AdvanceFrame(uint16_t &frame, uint8_t &AnimType, const FAnimDef &ani
 	}
 }
 
-constexpr double msPerTic = 1'000.0 / TICRATE;
-
 bool FTextureAnimator::InitStandaloneAnimation(FStandaloneAnimation &animInfo, FTextureID tex, uint32_t curTic)
 {
 	animInfo.ok = false;
@@ -1085,7 +1083,8 @@ bool FTextureAnimator::InitStandaloneAnimation(FStandaloneAnimation &animInfo, F
 	{
 		time += pr_animatepictures(anim->Frames[0].SpeedRange);
 	}
-	animInfo.SwitchTic += time / msPerTic;
+
+	animInfo.SwitchTic += time / (1'000.0 / TICRATE);
 	return true;
 }
 
@@ -1109,7 +1108,7 @@ FTextureID FTextureAnimator::UpdateStandaloneAnimation(FStandaloneAnimation &ani
 				time += pr_animatepictures(anim.Frames[speedframe].SpeedRange);
 			}
 
-			animInfo.SwitchTic += time / msPerTic;
+			animInfo.SwitchTic += time / (1'000.0 / TICRATE);
 		}
 		animInfo.CurFrame = frame;
 	}

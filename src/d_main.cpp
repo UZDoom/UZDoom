@@ -26,6 +26,7 @@
 #include "c_cvars.h"
 #include "i_net.h"
 #include "i_soundinternal.h"
+#include <cstdlib>
 
 #ifdef _WIN32
 #include <direct.h>
@@ -333,6 +334,10 @@ FARG(complevel, "Play", "Sets the engine compatibility level.", "boom",
 
 EXTERN_FARG(join);
 EXTERN_FARG(host);
+
+#ifdef FEATURE_TICRATE
+FARG(ticrate, "Other", "Sets game tic rate", "35", "How many times per second the game updates");
+#endif
 
 extern const char * const BACKEND;
 
@@ -4432,7 +4437,14 @@ int GameMain()
 	DisplayBackend::Set(std::move(zwidget));
 
 	int ret = 0;
+#ifdef FEATURE_TICRATE
+	GameTicRate = DEFAULT_TICRATE;
+	const char *req_ticrate = Args->CheckValue(FArg_ticrate);
+	if (req_ticrate) GameTicRate = atoi(req_ticrate);
+	Printf("TICRATE is %d\n", GameTicRate);
+#else
 	GameTicRate = TICRATE;
+#endif
 	I_InitTime();
 
 	ConsoleCallbacks cb = {

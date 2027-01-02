@@ -699,7 +699,7 @@ bool M_Responder (event_t *ev)
 					// Ignore subtle mouse movements to make the menu less finnicky.
 					if (ev->subtype == EV_GUI_MouseMove)
 					{
-						static const int DormantTimer = GameTicRate * 3;
+						const int DormantTimer = GameTicRate * 3;
 						// If the mouse moved < 1% of the screen's height, it's probably the mouse itself bugging out.
 						const float limit = screen->GetHeight() * 0.01f;
 						if (LastMousePos.LastUpdate < 0 || LastMousePos.HeldButtons.Size() ||

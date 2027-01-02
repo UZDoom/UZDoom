@@ -24,6 +24,8 @@ endmacro()
 ## set feature flags like: FEATURE(FOO "does something cool")
 ## these are for indev features to allow for piecemeal PRs
 
+FEATURE(TICRATE "Adds configurable ticrate")
+
 ## END set feature flags here
 
 # when minimum cmake version is >= 3.26, replace all occurrences of `COMPILER_ID` with `CMAKE_CXX_COMPILER_FRONTEND_VARIANT`

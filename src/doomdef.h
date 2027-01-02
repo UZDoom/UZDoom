@@ -54,7 +54,13 @@ typedef enum
 #endif
 
 // State updates, number of tics / second.
+constexpr int DEFAULT_TICRATE = 35;
+#ifndef FEATURE_TICRATE
 constexpr int TICRATE = 35;
+#else
+extern int GameTicRate;
+#define TICRATE GameTicRate
+#endif
 
 // Global constants that were defines.
 enum

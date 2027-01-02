@@ -19,15 +19,8 @@
 
 class StrifeStatusBar : BaseStatusBar
 {
-
-	// Number of tics to move the popscreen up and down.
-	const POP_TIME = (Thinker.TICRATE/8);
-
 	// Popscreen height when fully extended
 	const POP_HEIGHT = 104;
-
-	// Number of tics to scroll keys left
-	const KEY_TIME = (Thinker.TICRATE/3);
 
 	enum eImg
 	{
@@ -179,6 +172,11 @@ class StrifeStatusBar : BaseStatusBar
 	override void Tick ()
 	{
 		Super.Tick ();
+
+		// Number of tics to move the popscreen up and down.
+		int POP_TIME = (GameTicRate/8);
+		// Number of tics to scroll keys left
+		int KEY_TIME = (GameTicRate/3);
 
 		PopHeightChange = 0;
 		if (PendingPop != POP_NoChange)
@@ -336,10 +334,10 @@ class StrifeStatusBar : BaseStatusBar
 			int flags = item.Amount <= 0? DI_ITEM_OFFSETS|DI_DIM : DI_ITEM_OFFSETS;
 			if (item == CPlayer.mo.InvSel)
 			{
-				DrawTexture (Images[CursorImage], (42 + TICRATE*i, 180), flags, 1. - itemflashFade);
+				DrawTexture (Images[CursorImage], (42 + GameTicRate*i, 180), flags, 1. - itemflashFade);
 			}
-			DrawInventoryIcon (item, (48 + TICRATE*i, 182), flags);
-			DrawString(mYelFont, FormatNumber(item.Amount, 3, 5), (75 + TICRATE*i, 191), DI_TEXT_ALIGN_RIGHT);
+			DrawInventoryIcon (item, (48 + GameTicRate*i, 182), flags);
+			DrawString(mYelFont, FormatNumber(item.Amount, 3, 5), (75 + GameTicRate*i, 191), DI_TEXT_ALIGN_RIGHT);
 			i++;
 		}
 	}
@@ -406,13 +404,13 @@ class StrifeStatusBar : BaseStatusBar
 				{
 					if (item == CPlayer.mo.InvSel)
 					{
-						DrawTexture(Images[CursorImage], (-90+i*TICRATE, -3), DI_SCREEN_CENTER_BOTTOM, 0.75);
+						DrawTexture(Images[CursorImage], (-90+i*GameTicRate, -3), DI_SCREEN_CENTER_BOTTOM, 0.75);
 					}
 					if (item.Icon.isValid())
 					{
-						DrawInventoryIcon(item, (-90+i*TICRATE, -5), DI_SCREEN_CENTER_BOTTOM|DI_DIMDEPLETED, 0.75);
+						DrawInventoryIcon(item, (-90+i*GameTicRate, -5), DI_SCREEN_CENTER_BOTTOM|DI_DIMDEPLETED, 0.75);
 					}
-					DrawString(mYelFont, FormatNumber(item.Amount, 3, 5), (-72 + i*TICRATE, -8), DI_TEXT_ALIGN_RIGHT|DI_SCREEN_CENTER_BOTTOM);
+					DrawString(mYelFont, FormatNumber(item.Amount, 3, 5), (-72 + i*GameTicRate, -8), DI_TEXT_ALIGN_RIGHT|DI_SCREEN_CENTER_BOTTOM);
 					++i;
 				}
 			}
@@ -421,6 +419,9 @@ class StrifeStatusBar : BaseStatusBar
 
 	protected void DrawPopScreen (int bottom, double TicFrac)
 	{
+		// Number of tics to scroll keys left
+		int KEY_TIME = (GameTicRate/3);
+
 		String buff;
 		String label;
 		int i;
@@ -438,7 +439,6 @@ class StrifeStatusBar : BaseStatusBar
 
 		screen.DrawTexture (Images[back], true, left, top, DTA_CleanNoMove, true, DTA_Alpha, 0.75);
 		screen.DrawTexture (Images[bars], true, left, top, DTA_CleanNoMove, true);
-
 
 		switch (CurrentPop)
 		{
