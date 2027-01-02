@@ -191,6 +191,8 @@ namespace Priv
 		{
 			// Enforce minimum size limit
 			SDL_SetWindowMinimumSize(Priv::window, VID_MIN_WIDTH, VID_MIN_HEIGHT);
+			// Disable text composition
+			SDL_StopTextInput(Priv::window);
 		}
 	}
 
