@@ -1173,8 +1173,8 @@ DEFINE_ACTION_FUNCTION(FKeyBindings, NameKeys)
 	PARAM_INT(k1);
 	PARAM_INT(k2);
 	PARAM_BOOL(colors);
-	char buffer[120];
-	C_NameKeys(buffer, k1, k2, colors);
+	TArray<int> keysArray = { k1, k2 };
+	FString buffer = C_NameKeys(keysArray.Data(), 2, colors);
 	ACTION_RETURN_STRING(buffer);
 }
 
