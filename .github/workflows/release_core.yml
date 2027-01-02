@@ -77,6 +77,8 @@ jobs:
 
       - name: Rename
         id: files
+        env:
+          PREVIEW: ${{ inputs.preview && 'true' || '' }}
         run: |
           mkdir -p release
           mv source.tar.lz release
@@ -105,6 +107,13 @@ jobs:
           name='Linux-UZDoom-${{ inputs.title }}-x86_64'
           move "${artifact}"/*.zsync "${name}.AppImage.zsync" _
           move "${artifact}"/*.AppImage "${name}.AppImage" linux
+
+          if [[ -n "${PREVIEW}" ]]; then
+            artifact='artifacts/Linux ARM Release/'
+            name='Linux-UZDoom-${{ inputs.title }}-ARM64'
+            move "${artifact}"/*.zsync "${name}.AppImage.zsync" _
+            move "${artifact}"/*.AppImage "${name}.AppImage" linux_arm
+          fi
 
           echo "platforms=$platforms" >> $GITHUB_OUTPUT
 
