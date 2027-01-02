@@ -586,6 +586,9 @@ struct LevelLocals native
 	native readonly int compatflags2;
 	native readonly LevelInfo info;
 
+	native static clearscope int GetDoomEdNum(class<Actor> cls);
+	native static clearscope class<Actor> GetClassEdNum(int EdNum);
+
 	native String GetUDMFString(int type, int index, Name key);
 	native int GetUDMFInt(int type, int index, Name key);
 	native double GetUDMFFloat(int type, int index, Name key);

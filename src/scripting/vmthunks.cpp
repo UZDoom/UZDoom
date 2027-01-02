@@ -2370,6 +2370,43 @@ DEFINE_ACTION_FUNCTION_NATIVE(FLevelLocals, GetAutomapPosition, GetAutomapPositi
 	ACTION_RETURN_VEC2(result);
 }
 
+DEFINE_ACTION_FUNCTION(FLevelLocals, GetDoomEdNum)
+{
+	PARAM_SELF_STRUCT_PROLOGUE(FLevelLocals);
+	PARAM_CLASS_NOT_NULL(type, AActor);
+	int EdNum = 0;
+	FDoomEdMap::Iterator it(DoomEdMap);
+	FDoomEdMap::Pair    *pair;
+	while (it.NextPair(pair))
+	{
+		if (pair->Value.Type == type)
+		{
+			EdNum = pair->Key;
+			break;
+		}
+	}
+	ACTION_RETURN_INT(EdNum);
+}
+
+DEFINE_ACTION_FUNCTION(FLevelLocals, GetClassEdNum)
+{
+	PARAM_SELF_STRUCT_PROLOGUE(FLevelLocals);
+	PARAM_INT(EdNum);
+
+	PClassActor *EdClass;
+	FDoomEdMap::Iterator it(DoomEdMap);
+	FDoomEdMap::Pair    *pair;
+	while (it.NextPair(pair))
+	{
+		if (pair->Key == EdNum)
+		{
+			EdClass = pair->Value.Type;
+			break;
+		}
+	}
+	ACTION_RETURN_POINTER(EdClass);
+}
+
 static int ZGetUDMFInt(FLevelLocals *self, int type, int index, int key)
 {
 	return GetUDMFInt(self,type, index, ENamedName(key));
